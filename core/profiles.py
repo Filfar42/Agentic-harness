@@ -79,6 +79,43 @@ QWEN38_CODING = Profile(
     ),
 )
 
+# Qwen4-35B-A3B (MoE, 3B attivi) con canale di pensiero. Valori della guida
+# Unsloth del 06/12/2026, modo con ragionamento: temperatura 1.0 e non 0.6
+# come la serie 3.x -- e' il valore ufficiale, non un refuso -- e nessuna
+# penalita' di presenza, che sul codice cambierebbe identificatori che devono
+# restare uguali. Il budget e' largo per la stessa ragione del 3.8: un tetto,
+# non una prenotazione, e ``clamp_generation`` lo porta comunque a meta'
+# finestra.
+QWEN4_RAGIONA = Profile(
+    name="Qwen4 (pensiero, codice e agenti)",
+    temperature=1.0,
+    top_p=0.95,
+    top_k=20,
+    presence_penalty=0.0,
+    max_tokens=65536,
+    note=(
+        "Modo con ragionamento della guida Unsloth per Qwen4: e' quello "
+        "indicato anche per il codice e i giri con strumenti, non esiste un "
+        "preset separato. repeat_penalty resta a 1.0 (spento)."
+    ),
+)
+
+# Qwen4 senza ragionamento: risposte brevi, riassunti, estrazione. Qui il freno
+# alle ripetizioni e' la presence_penalty, non la repeat_penalty. Vale per
+# l'alias ``qwen4-veloce`` della guida: chi lo sceglie vuole il pensiero spento.
+QWEN4_VELOCE = Profile(
+    name="Qwen4 (senza pensiero, veloce)",
+    temperature=0.7,
+    top_p=0.8,
+    top_k=20,
+    presence_penalty=1.5,
+    max_tokens=8192,
+    note=(
+        "Modo senza ragionamento della guida Unsloth per Qwen4: va usato con "
+        "il pensiero spento (native_think 'no')."
+    ),
+)
+
 QWEN3_CODER = Profile(
     name="Qwen3-Coder",
     temperature=0.7,
@@ -128,7 +165,7 @@ GENERIC_INSTRUCT = Profile(
 # carattere, quindi `qwen3.5` senza escape combacerebbe anche con `qwen3-5` e,
 # peggio, `qwen3\.5` non deve essere scritto come `qwen35`.
 #
-# Quattro voci e tutte Qwen, di proposito: sono i modelli su cui questo harness
+# Poche voci e tutte Qwen, di proposito: sono i modelli su cui questo harness
 # e' stato **misurato**. Una regola per una famiglia che nessuno ha provato non
 # sarebbe una taratura, sarebbe un numero inventato con l'aria di saperne
 # qualcosa -- e i profili decidono max_tokens e temperatura, cioe' si vede
@@ -137,6 +174,10 @@ GENERIC_INSTRUCT = Profile(
 # capability ``thinking`` dichiarata dal server: un indizio vero invece di una
 # congettura sul nome.
 _RULES: tuple[tuple[re.Pattern[str], Profile], ...] = (
+    # Prima della regola generica di Qwen4: l'alias del modo veloce va
+    # riconosciuto dal nome, perche' punta allo stesso GGUF.
+    (re.compile(r"qwen-?4.*veloce", re.I), QWEN4_VELOCE),
+    (re.compile(r"qwen-?4(?!\d)", re.I), QWEN4_RAGIONA),
     (re.compile(r"qwen-?3\.8", re.I), QWEN38_CODING),
     (re.compile(r"qwen-?3\.5", re.I), QWEN35_CODING),
     (re.compile(r"qwen-?3-?coder", re.I), QWEN3_CODER),
@@ -227,6 +268,15 @@ def kv_mb_per_token(model_info: dict | None) -> float | None:
         if not embedding or not heads:
             return None
         head_dim = embedding // heads
+
+    # Architetture ibride (Qwen3.5/Qwen4: Gated DeltaNet + attenzione, 3:1):
+    # solo uno strato ogni ``full_attention_interval`` ha l'attenzione piena e
+    # quindi un KV cache che cresce col contesto; gli altri tengono uno stato
+    # ricorrente di dimensione fissa. Contarli tutti quadruplicherebbe il
+    # costo e farebbe proporre un contesto quattro volte piu' piccolo.
+    interval = find(".full_attention_interval")
+    if interval and interval > 1:
+        layers = -(-layers // interval)
 
     bytes_per_token = 2 * layers * kv_heads * head_dim * _KV_BYTES_PER_ELEMENT
     return bytes_per_token / (1024 * 1024)

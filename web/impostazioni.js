@@ -294,7 +294,7 @@ const IMP_SEZIONI = [
           },
           {
             k: 'num_gpu', tipo: 'numero', etichetta: 'Layer su GPU', min: 0, max: 999, passo: 1,
-            descr: '999 = tutti. Abbassalo solo se la VRAM non basta.',
+            descr: '999 = decide Ollama (tutto in GPU se ci sta, il resto in RAM). Un numero piu\' basso fissa gli strati in GPU.',
             cerca: 'num_gpu layer gpu offload',
           },
         ],

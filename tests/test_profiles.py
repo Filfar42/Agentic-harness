@@ -123,3 +123,41 @@ def test_applying_a_profile_clamps_the_budget_to_the_window():
     values = profiles.as_settings(profiles.QWEN35_CODING, num_ctx=8192)
     assert values["max_tokens"] <= 8192 // 2
     assert values["top_k"] == 20
+
+
+# --- Qwen4 (06/12/2026) -------------------------------------------------------
+
+
+def test_qwen4_ha_i_suoi_profili_e_non_cade_sul_generico():
+    """Il tag di Unsloth, l'alias col pensiero e quello veloce della guida."""
+    assert profiles.profile_for("hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M") is profiles.QWEN4_RAGIONA
+    assert profiles.profile_for("qwen4-ragiona:latest") is profiles.QWEN4_RAGIONA
+    assert profiles.profile_for("qwen4-veloce") is profiles.QWEN4_VELOCE
+    # Le altre famiglie non cambiano strada.
+    assert profiles.profile_for("qwen3.8:27b") is profiles.QWEN38_CODING
+    assert profiles.profile_for("qwen2.5-coder:7b") is profiles.QWEN25_CODER
+
+
+def test_qwen4_usa_i_campionatori_della_guida():
+    p = profiles.QWEN4_RAGIONA
+    assert (p.temperature, p.top_p, p.top_k, p.presence_penalty) == (1.0, 0.95, 20, 0.0)
+    v = profiles.QWEN4_VELOCE
+    assert (v.temperature, v.top_p, v.top_k, v.presence_penalty) == (0.7, 0.8, 20, 1.5)
+
+
+def test_il_kv_cache_di_un_modello_ibrido_conta_solo_gli_strati_con_attenzione():
+    """Qwen4: 40 strati, attenzione piena uno ogni quattro."""
+    base = {"qwen4moe.block_count": 40, "qwen4moe.attention.head_count_kv": 2,
+            "qwen4moe.attention.key_length": 256}
+    pieno = profiles.kv_mb_per_token(base)
+    ibrido = profiles.kv_mb_per_token({**base, "qwen4moe.full_attention_interval": 4})
+    assert pieno is not None and ibrido is not None
+    assert abs(ibrido * 4 - pieno) < 1e-9
+
+
+def test_num_gpu_999_lascia_decidere_ollama():
+    """35 GB su 32: forzare tutto in GPU fa fallire il caricamento."""
+    assert "num_gpu" not in GenParams(num_gpu=999).ollama_options()
+    assert "num_gpu" not in GenParams(num_gpu=-1).ollama_options()
+    assert GenParams(num_gpu=30).ollama_options()["num_gpu"] == 30
+    assert GenParams(num_gpu=0).ollama_options()["num_gpu"] == 0

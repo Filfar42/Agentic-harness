@@ -677,6 +677,22 @@ o in `IMP_FUORI_MENU` con il motivo.
 - **Corretto:** "Passi per turno" arrivava a 40 mentre il valore in uso era 100,
   quindi il campo nasceva non valido.
 
+**v2.39.0** — Qwen4-35B-A3B su Ollama remoto (PC91, RTX PRO 4500 da 32 GB).
+
+- **`num_gpu` 999 vuol dire "decide Ollama".** Il GGUF UD-Q4_K_M pesa 35 GB:
+  mandare 999 obbligava Ollama a tentare tutto in GPU e il caricamento falliva
+  per memoria. Ora 999 (e i negativi) non vengono inviati e Ollama scarica da
+  solo in RAM quello che non ci sta; un numero piu' basso fissa ancora gli strati.
+- **Profili Qwen4.** `qwen4-ragiona` e il tag `hf.co/unsloth/Qwen4-...`:
+  temperatura 1.0, top_p 0.95, top_k 20, nessuna penalita'. `qwen4-veloce`:
+  0.7 / 0.8 / 20 con presence_penalty 1.5, da usare col pensiero spento.
+- **KV cache delle architetture ibride.** Con `full_attention_interval` nei
+  metadati GGUF si contano solo gli strati con attenzione piena (uno su quattro
+  in Qwen4): prima il costo per token era quattro volte troppo alto.
+- **Contesto consigliato con il modello in parte in RAM.** `/api/ps` con
+  `size` > `size_vram` vuol dire scheda piena per scelta: il profilo conferma
+  `num_ctx` invece di proporre 8192.
+
 **v2.38.1** — i template severi: il GGUF ufficiale di Qwen3.8 non rifiuta piu'
 ogni messaggio.
 
