@@ -230,3 +230,15 @@ def test_diagnosi_per_le_impostazioni(monkeypatch):
     monkeypatch.setattr(sculta_mod, "trova", lambda nome: None)
     assert sculta_mod.diagnosi({}) == {"trovata": False, "motivo": "non_trovata"}
     assert sculta_mod.diagnosi({"sculta_enabled": False})["motivo"] == "spenta"
+
+
+def test_il_figlio_vede_la_cartella_di_node(monkeypatch, tmp_path: Path):
+    """npx.cmd lancia ``node`` per nome: la sua cartella va nel PATH del figlio."""
+    nodejs = tmp_path / "nodejs"
+    nodejs.mkdir()
+    monkeypatch.setattr(sculta_mod, "cartelle_note", lambda: [nodejs])
+    monkeypatch.setenv("PATH", "/usr/bin")
+    env = sculta_mod.ambiente([str(nodejs / "npx.cmd"), "-y", "sculta-3d"])
+    voci = env["PATH"].split(os.pathsep)
+    assert voci[0] == str(nodejs) and voci.count(str(nodejs)) == 1
+    assert voci[-1] == "/usr/bin"

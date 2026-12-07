@@ -154,3 +154,28 @@ def argomenti_eval(
     if view and "--render" in uscite:
         args += ["--view", view]
     return args
+
+
+def ambiente(cmd: list[str]) -> dict[str, str]:
+    """L'ambiente del processo: il PATH con davanti le cartelle di Node.
+
+    ``npx.cmd`` e ``sculta.cmd`` sono script che a loro volta lanciano
+    ``node`` per nome. Trovarli fuori dal PATH non basta: se la cartella di
+    Node non e' nel PATH del figlio, cmd.exe risponde "'node' non e'
+    riconosciuto". Osservato il 07/12/2026, subito dopo aver aggiunto la
+    ricerca nelle cartelle note.
+    """
+    env = dict(os.environ)
+    davanti = [str(Path(cmd[0]).parent)] if cmd else []
+    davanti += [str(c) for c in cartelle_note() if c.is_dir()]
+    attuale = env.get("PATH") or env.get("Path") or ""
+    gia = {voce.rstrip("\\/").lower() for voce in attuale.split(os.pathsep) if voce}
+    nuove = []
+    for voce in davanti:
+        if voce.rstrip("\\/").lower() not in gia and voce not in nuove:
+            nuove.append(voce)
+    valore = os.pathsep.join([*nuove, attuale]) if attuale else os.pathsep.join(nuove)
+    # Su Windows la chiave puo' chiamarsi Path: si riscrive quella che c'e'.
+    chiave = next((k for k in env if k.upper() == "PATH"), "PATH")
+    env[chiave] = valore
+    return env

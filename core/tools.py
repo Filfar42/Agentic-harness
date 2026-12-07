@@ -3525,7 +3525,9 @@ def _lancia_sculta(
     ctx: ToolContext, args: list[str], timeout: int
 ) -> subprocess.CompletedProcess[str]:
     try:
-        return run_bounded(args, cwd=str(ctx.base), timeout=timeout)
+        return run_bounded(
+            args, cwd=str(ctx.base), timeout=timeout, env=sculta_mod.ambiente(args)
+        )
     except subprocess.TimeoutExpired as exc:
         raise WorkspaceError(
             f"Sculta non ha risposto entro {timeout}s. Il primo avvio via npx "
