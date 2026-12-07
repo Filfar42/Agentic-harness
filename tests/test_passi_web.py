@@ -533,3 +533,16 @@ def test_le_vecchie_tendine_dei_tool_non_ci_sono_piu() -> None:
     css = (WEB / "style.css").read_text(encoding="utf-8")
     for vecchio in (".tool-name", ".tool-json", "\n.think {"):
         assert vecchio not in css, vecchio
+
+
+def test_i_pezzi_di_app_js_si_caricano_prima_di_lui() -> None:
+    """``prontezza.js`` e ``anteprima.js`` usano funzioni di app.js solo quando
+    vengono chiamate; app.js invece li chiama all'avvio (``boot``), quindi
+    devono essere gia' caricati."""
+    from tests.sorgente_web import script_della_pagina
+
+    nomi = [p.name for p in script_della_pagina()]
+    assert nomi[-1] == "app.js"
+    assert {"prontezza.js", "anteprima.js"} <= set(nomi[:-1])
+    for p in script_della_pagina():
+        assert p.is_file(), p

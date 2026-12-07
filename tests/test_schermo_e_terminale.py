@@ -27,6 +27,8 @@ from core.tools import PREVIEW_TOOL, ToolContext, dispatch
 fake_docker = sbox.fake_docker
 workspace = sbox.workspace
 
+from tests.sorgente_web import js_della_pagina
+
 WEB = Path(__file__).resolve().parents[1] / "web"
 
 
@@ -248,7 +250,7 @@ def test_allow_same_origin_solo_a_chi_sta_su_un_altra_origine():
     Il test guarda la variabile, non i due casi: cosi' regge anche alla terza
     sorgente, che dovra' comunque passare da li'.
     """
-    js = (WEB / "app.js").read_text(encoding="utf-8")
+    js = js_della_pagina()
     blocco = js[js.index("if (payload.kind === 'app' || FRAME_EXT.includes(ext))"):]
     blocco = blocco[: blocco.index("return;")]
     # Il permesso passa da una condizione sola, che si chiama come la ragione.
