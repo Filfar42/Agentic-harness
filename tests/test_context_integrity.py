@@ -173,3 +173,28 @@ def test_written_versions_have_different_hashes(tmp_path):
     assert len(first["sha256"]) == 64
     assert first["sha256"] != second["sha256"]
     assert second["sha256"] == hashlib.sha256((tmp_path / "a.txt").read_bytes()).hexdigest()
+
+
+def test_il_watchdog_ha_due_interruzioni_per_punto_del_piano(tmp_path, monkeypatch):
+    """Due tagli sul punto 1 esaurivano il watchdog per tutto il turno: dal
+    terzo passo in poi nessuno era piu' protetto. Ora il contatore riparte
+    quando cambia il punto."""
+    monkeypatch.setattr(agent.time, "sleep", lambda _: None)
+    plan = Plan()
+    plan.set_steps(["primo", "secondo"])
+    plan.start("1")
+    ctx = ToolContext(workspace=str(tmp_path), sandbox="host", plan=plan)
+    pensiero = [StreamEvent("reasoning", text="ragionamento " * 3000)]
+    backend = ScriptBackend([
+        pensiero,
+        pensiero,
+        [call("manage_plan", {"action": "complete", "step_id": "1", "note": "fatto"}, "b")],
+        pensiero,
+        [StreamEvent("content", text="terminato")],
+    ])
+    # Dodici passi: il budget dei passi di servizio (un terzo) ne regge quattro.
+    _, events = run(backend, ctx, max_steps=12,
+                    params=GenParams(max_tokens=1000, think="high"))
+    finished = next(e for e in events if isinstance(e, agent.TurnFinished))
+    # Il terzo taglio arriva sul punto 2: prima non arrivava piu'.
+    assert finished.usage["nudges"].get("think_watchdog") == 3
