@@ -119,7 +119,12 @@ MIN_BLOCCHI = 4
 
 # Tetto al riassunto. Deve stare comodamente sotto quello che sostituisce,
 # altrimenti l'operazione non ha senso.
-MAX_TOKEN_RIASSUNTO = 700
+#
+# Era 700. Con Qwen4 due compattazioni su tre lo hanno toccato (561, 700, 700
+# token, su tratti da 6-8k) e ``service_text`` butta una risposta tagliata:
+# la compattazione falliva e ripartiva tre passi dopo. 1.200 resta sotto un
+# sesto del tratto sostituito.
+MAX_TOKEN_RIASSUNTO = 1200
 
 # Lo stato aperto e' un piccolo checkpoint deterministico: non deve tornare a
 # essere l'intera conversazione. Il testo integrale eccedente resta nella

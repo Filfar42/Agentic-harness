@@ -23,7 +23,7 @@ APP_NAME = "Local Agent Harness"
 # preferenze. 2.31.0 e' stato il merge del fork Qwen; 2.32.0 i passi del
 # turno sul telefono; 2.33.0 Ctrl+C che spegne davvero e la sincronizzazione
 # in diretta; 2.34.0 il workspace legato alla conversazione.
-APP_VERSION = "2.38.1"
+APP_VERSION = "2.39.0"
 
 # --- percorsi di persistenza ------------------------------------------------
 DATA_DIR = Path("chat_sessions")
@@ -277,6 +277,12 @@ def chars_per_token(token: int) -> int:
     """
     return max(0, int(float(token) * 3.6))
 
+# Valore di ``num_gpu`` che vuol dire "lascia decidere a Ollama": e' il massimo
+# del campo nelle impostazioni ed era il default, quindi le preferenze gia'
+# salvate passano da sole al comportamento automatico.
+NUM_GPU_AUTO = 999
+
+
 @dataclass(slots=True)
 class GenParams:
     """Parametri di generazione passati al backend."""
@@ -325,8 +331,15 @@ class GenParams:
             "top_k": int(self.top_k),
             "num_ctx": int(self.num_ctx),
             "num_predict": int(self.max_tokens),
-            "num_gpu": int(self.num_gpu),
         }
+        # 999 (il massimo del campo) o un negativo = "decide Ollama". Mandare
+        # 999 a un modello piu' grande della VRAM (Qwen4-35B-A3B Q4_K_M, 35 GB
+        # su una scheda da 32) obbliga Ollama a tentare tutto in GPU invece di
+        # scaricare da solo una parte in RAM: il caricamento fallisce per
+        # memoria. Omesso, Ollama mette in GPU tutto quello che ci sta, che e'
+        # gia' "tutti gli strati" quando il modello entra.
+        if 0 <= int(self.num_gpu) < NUM_GPU_AUTO:
+            opts["num_gpu"] = int(self.num_gpu)
         if self.presence_penalty:
             opts["presence_penalty"] = float(self.presence_penalty)
         # Qui il nome cambia: fuori e' repetition_penalty, sul filo di Ollama
@@ -422,7 +435,10 @@ DEFAULTS: dict[str, Any] = {
     # Ollama dalle versioni recenti: 'max' per progettare, 'low' per le
     # modifiche meccaniche, dove il pensiero lungo e' solo tempo di GPU buttato.
     "native_think": "auto",
-    "max_agent_loops": 12,
+    # Passi per turno. Era 12, tarato su un 27B denso a 30-60 s per passo. Con
+    # Qwen4-35B-A3B un passo dura 6 s di mediana (p90 23 s) e 5 turni su 23 si
+    # sono fermati a 12 con punti del piano ancora aperti (07/12/2026).
+    "max_agent_loops": 24,
     # workspace
     "workspace_dir": os.getcwd(),
     # Cartelle su cui si e' lavorato di recente, la piu' fresca in testa e la
@@ -447,7 +463,12 @@ DEFAULTS: dict[str, Any] = {
     # l'icona sulla schermata home punterebbe a un link scaduto dal riavvio
     # successivo. Una chiave stabile e' quello che rende il ponte una app.
     "mobile_token": "",
-    "confirm_commands": False,
+    # Spegne il guard-rail dei comandi distruttivi di ``run_command``. Si
+    # chiamava ``confirm_commands``: un nome che diceva il contrario di quello
+    # che faceva (``True`` non chiedeva conferma, toglieva il filtro), e che
+    # invitava ad accenderlo "per sicurezza". ``core/settings.py`` rinomina la
+    # chiave vecchia alla lettura.
+    "consenti_comandi_distruttivi": False,
     # Dove girano i comandi di run_command.
     #   docker = container che monta solo il workspace su /work (predefinito)
     #   host   = esecuzione diretta: l'agente vede tutto il disco
@@ -497,6 +518,12 @@ DEFAULTS: dict[str, Any] = {
     # Su un piano lungo il turno si ferma e te lo mostra prima di cominciare:
     # correggerlo costa dieci secondi, valutare trenta passi no.
     "plan_gate": True,
+    # Il primo manage_plan del turno pretende il compito riscritto dal modello:
+    # obiettivo, quando e' fatto, cosa e' ambiguo. Il 07/12/2026 Qwen4 ha letto
+    # "fai un stl con sculta" come "scrivi un generatore STL in Python" e
+    # l'utente ha dovuto chiederlo di nuovo: un "fatto quando" scritto avrebbe
+    # nominato sculta. Vedi ``core/plan.py``, ``Plan.contratto``.
+    "riformula_compito": True,
     # Interrompe un ragionamento che supera il 55% del budget di generazione
     # senza aver chiamato nessun tool. E' la difesa contro il modo di fallire
     # piu' costoso osservato: ottomila token di pensiero e zero azioni.
@@ -559,6 +586,12 @@ DEFAULTS: dict[str, Any] = {
     # essere perduta. Vedi `core/deposito.py`.
     "deposito_risultati": True,
     "deposito_max_mb": 64,
+    # Git ombra: dopo ogni passo che ha toccato il workspace l'harness fa un
+    # commit in un repository nascosto (``chat_sessions/.ombra/``, mai nel
+    # progetto e mai nel suo `.git`). Serve all'undo vero, a sapere cosa e'
+    # cambiato fra un turno e l'altro e a misurare il progresso sul diff.
+    # Vedi ``core/ombra.py``.
+    "git_ombra": True,
     # L'esploratore della delega sa a ogni passo quanti gliene restano, e
     # l'esito di ogni esplorazione resta scritto in `.memoria/.deleghe.json`.
     # Da quei fatti si ricavano al volo due frasi: l'avviso al figlio quando in

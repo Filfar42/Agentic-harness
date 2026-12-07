@@ -294,7 +294,7 @@ const IMP_SEZIONI = [
           },
           {
             k: 'num_gpu', tipo: 'numero', etichetta: 'Layer su GPU', min: 0, max: 999, passo: 1,
-            descr: '999 = tutti. Abbassalo solo se la VRAM non basta.',
+            descr: '999 = decide Ollama (tutto in GPU se ci sta, il resto in RAM). Un numero piu\' basso fissa gli strati in GPU.',
             cerca: 'num_gpu layer gpu offload',
           },
         ],
@@ -319,6 +319,12 @@ const IMP_SEZIONI = [
             descr: 'Da 6 punti in su il turno si ferma e ti mostra il piano: procedi o correggi. Sui '
               + 'compiti corti non si fa vedere.',
             cerca: 'plan_gate cancello piano lungo conferma',
+          },
+          {
+            k: 'riformula_compito', tipo: 'interruttore', etichetta: 'Fagli riscrivere il compito prima del piano',
+            descr: 'Quando apre un piano, il modello scrive con parole sue l\'obiettivo, quando sarà '
+              + 'fatto e cosa è ambiguo. Resta davanti a lui a ogni passo.',
+            cerca: 'riformula_compito obiettivo fatto quando ambiguita riformula',
           },
         ],
       },
@@ -446,6 +452,12 @@ const IMP_SEZIONI = [
             descr: 'Oltre, escono i file più vecchi. 0 = nessun limite.',
             cerca: 'deposito_max_mb spazio tetto megabyte',
           },
+          {
+            k: 'git_ombra', tipo: 'interruttore', etichetta: 'Registra ogni passo in un git ombra',
+            descr: 'Dopo ogni passo che cambia file l\'harness fa un commit in un repository nascosto, '
+              + 'fuori dal progetto: si torna a qualunque passo e si vede cosa è cambiato fra un turno e l\'altro.',
+            cerca: 'git_ombra ombra undo annulla ripristina commit',
+          },
         ],
       },
       {
@@ -505,10 +517,10 @@ const IMP_SEZIONI = [
             cerca: 'sandbox_network rete internet network',
           },
           {
-            k: 'confirm_commands', tipo: 'interruttore', etichetta: 'Consenti comandi distruttivi', pericolo: true,
+            k: 'consenti_comandi_distruttivi', tipo: 'interruttore', etichetta: 'Consenti comandi distruttivi', pericolo: true,
             descr: 'Spento, un filtro blocca <code>rm -rf</code>, <code>format</code> e simili prima che '
               + 'partano.',
-            cerca: 'confirm_commands distruttivi pericolosi rm format guard-rail',
+            cerca: 'consenti_comandi_distruttivi confirm_commands distruttivi pericolosi rm format guard-rail',
           },
         ],
       },

@@ -804,7 +804,7 @@ def client_progetti(monkeypatch, tmp_path):
         "sandbox": "subprocess",
         "image_autobuild": False,
         "docker_image": "",
-        "confirm_commands": False,
+        "consenti_comandi_distruttivi": False,
         "native_think": False,
         "web_search": False,
         "memoria_progetto": True,

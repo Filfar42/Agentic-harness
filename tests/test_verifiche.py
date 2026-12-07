@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from core.agent import RipetizioniTool
+from core.ciclo.avanzamento import Avanzamento, Chiamata
 from core.verifiche import (
     GIUSTIFICATA,
     PARZIALE,
@@ -213,29 +213,38 @@ def test_clear_resta_ma_e_un_reset_esplicito():
 # ---------------------------------------------------------------------------
 
 
+def _fallita(nome: str, args: dict) -> Chiamata:
+    return Chiamata(nome, args, False, {"error": "no"})
+
+
 def test_le_chiamate_fallite_adesso_si_contano():
-    """Il buco fra i due rilevatori esistenti.
+    """Lo stallo osservato: ``manage_plan`` rifiutato, richiamato identico, rifiutato.
 
-    ``registra`` veniva chiamata solo dentro un ``if ok:``, col ragionamento che
-    rifare una chiamata fallita e' legittimo. Lo e' due volte -- un timeout, un
-    container lento. Non lo e' alla terza, ed e' esattamente la forma dello
-    stallo osservato: ``manage_plan`` rifiutato, richiamato identico, rifiutato.
+    Da dicembre lo conta l'arbitro del progresso: tre passi a vuoto di fila con
+    la stessa chiamata fallita hanno la diagnosi ``stallo``.
     """
-    ripetizioni = RipetizioniTool()
+    a = Avanzamento()
     args = {"action": "complete", "step_id": "1"}
-    assert ripetizioni.registra_fallita("manage_plan", args) == 1
-    assert ripetizioni.registra_fallita("manage_plan", args) == 2
-    assert ripetizioni.registra_fallita("manage_plan", args) == RipetizioniTool.SOGLIA_STALLO
-
+    for passo in range(1, 3):
+        assert not a.registra_passo(passo, [_fallita("manage_plan", args)])
+    assert not a.da_avvisare
     # L'ordine delle chiavi non fa una chiamata nuova.
-    assert ripetizioni.registra_fallita("manage_plan", {"step_id": "1", "action": "complete"}) == 4
+    a.registra_passo(3, [_fallita("manage_plan", {"step_id": "1", "action": "complete"})])
+    assert a.da_avvisare
+    assert a.diagnosi is not None and a.diagnosi.forma == "stallo"
+    assert a.diagnosi.oggetto == "manage_plan" and a.diagnosi.quante == 3
 
 
 def test_una_modifica_riuscita_azzera_lo_stallo():
     """Non conta quante volte hai riprovato: conta se in mezzo e' cambiato qualcosa."""
-    ripetizioni = RipetizioniTool()
+    a = Avanzamento()
     args = {"command": "pytest -q"}
-    ripetizioni.registra_fallita("run_command", args)
-    ripetizioni.registra_fallita("run_command", args)
-    ripetizioni.dimentica_fallimenti()
-    assert ripetizioni.registra_fallita("run_command", args) == 1
+    a.registra_passo(1, [_fallita("run_command", args)])
+    a.registra_passo(2, [_fallita("run_command", args)])
+    scrittura = Chiamata("edit_file", {"filepath": "a.py"}, True, {"filepath": "a.py", "sha256": "1"})
+    assert a.registra_passo(3, [scrittura])
+    a.registra_passo(4, [_fallita("run_command", args)])
+    assert a.fallite == {next(iter(a.fallite)): 1}
+    assert a.senza_progresso == 1 and not a.da_avvisare
+    # ...ma il passaggio di consegne ricorda tutti e tre i tentativi.
+    assert a.falliti_ripetuti()[0][2] == 3

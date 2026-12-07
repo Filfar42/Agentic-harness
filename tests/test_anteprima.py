@@ -195,6 +195,31 @@ def test_l_html_arriva_come_html_ma_senza_indovinare(client):
     assert risposta.headers["x-content-type-options"] == "nosniff"
 
 
+@pytest.mark.parametrize("nome", ["pagina.html", "disegno.svg", "pagina.xhtml"])
+def test_un_documento_con_script_ha_l_origine_opaca_anche_fuori_dall_iframe(client, nome):
+    """Il sandbox dell'iframe vale solo dentro l'iframe. La stessa URL aperta
+    in una scheda girava sulla nostra origine e poteva chiamare le API
+    (``POST /api/settings`` con ``sandbox: host``, poi ``POST /api/chat``).
+    La CSP ``sandbox`` sta sulla risposta: vale comunque la si apra."""
+    (client.ws / nome).write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
+    csp = client.get("/api/preview/file", params={"path": nome}).headers.get(
+        "content-security-policy", ""
+    )
+    direttive = [d.strip() for d in csp.split(";")]
+    sandbox = next((d for d in direttive if d.startswith("sandbox")), "")
+    assert sandbox, csp
+    # allow-same-origin annullerebbe tutto: con allow-scripts, la pagina
+    # tornerebbe sulla nostra origine.
+    assert "allow-same-origin" not in sandbox
+
+
+def test_un_file_senza_script_non_riceve_la_csp(client):
+    """Markdown, immagini, PDF: niente script dell'autore, niente sandbox. Il
+    PDF in particolare Chromium non lo mostra in un documento con sandbox."""
+    risposta = client.get("/api/preview/file", params={"path": "report.md"})
+    assert "content-security-policy" not in risposta.headers
+
+
 def test_il_markdown_non_viene_scaricato_ma_letto(client):
     """Servito come text/markdown il browser lo scaricherebbe invece di
     mostrarlo: lo rende il client, con lo stesso markdown della chat."""

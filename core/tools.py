@@ -44,7 +44,7 @@ from .config import Budgets
 from .memory import add_memory, remove_memory
 from .notes import NoteError, Notes
 from . import deposito as deposito_mod
-from .plan import DONE, SKIPPED, Plan, PlanError
+from .plan import DONE, SKIPPED, Plan, PlanError, contratto_da, mancanti_contratto
 from .textutils import smart_truncate, truncate_lines
 from .tool_validation import validate_arguments
 from .jsonsafe import JsonBoundaryError, loads_object
@@ -90,7 +90,25 @@ DANGEROUS_PATTERNS = (
     re.compile(r"\bshutdown\b|\breboot\b", re.I),
     re.compile(r"\bRemove-Item\b.*-Recurse", re.I),
     re.compile(r">\s*/dev/sd[a-z]", re.I),
+    # Le forme di Windows e quelle che non passano da ``rm``. La postazione
+    # dell'utente e' Windows, e la review del 07/12/2026 le ha trovate tutte
+    # libere: ``rmdir /s /q ..``, ``rd /s /q C:\Users``, ``cmd /c "rd /s /q .."``,
+    # ``powershell -c "ri .. -r -fo"``, ``find .. -delete``, ``git clean -fdx``,
+    # ``shutil.rmtree('..')``. Come per ``rm``, si guarda la forma ricorsiva:
+    # ``rd build`` o ``del file.txt`` cancellano una cosa sola e restano liberi.
+    re.compile(r"\b(?:rmdir|rd)\s+(?:/[a-z]\s+)*/s\b", re.I),
+    # PowerShell: ``rm``, ``ri``, ``del``... sono alias di Remove-Item, e
+    # ``-r`` abbrevia ``-Recurse``.
+    re.compile(r"\b(?:Remove-Item|ri|rm|del|erase|rmdir|rd)\b[^|;&\n]*\s-(?:r|recurse)\b", re.I),
+    re.compile(r"\bfind\b[^|;&\n]*\s-delete\b", re.I),
+    # Solo con -f/--force: senza, git clean non cancella niente (-n e' la prova).
+    re.compile(r"\bgit\s+clean\b[^|;&\n]*\s(?:-[a-z]*f|--force)", re.I),
+    re.compile(r"\brmtree\s*\(", re.I),
 )
+# Un'avvertenza che vale per tutta questa lista: in modalita' ``host`` e' una
+# rete, non un confine. Qualunque interprete (``python -c``, ``node -e``) puo'
+# cancellare senza assomigliare a nessuna di queste righe. Il confine vero e'
+# la sandbox Docker, che resta il default.
 
 # Quello che resta vietato **anche dentro la sandbox**, perche' non e' una
 # cancellazione di file: e' un attacco alla macchina o al disco a blocchi. Il
@@ -359,6 +377,12 @@ class ToolContext:
     # comparirebbe in nessun evento; ``agent`` la svuota a tool finiti, quando
     # ha backend, parametri e cronologia sotto mano.
     punti_chiusi: list[dict[str, Any]] = field(default_factory=list)
+    # Il primo manage_plan del turno che apre lavoro (``set``, o ``add`` su un
+    # piano senza punti aperti) pretende il compito riscritto: obiettivo e
+    # fatto_quando. Spento di default -- lo accende il server dall'impostazione
+    # ``riformula_compito`` -- cosi' i test e i sotto-agenti non lo vedono.
+    riformula_compito: bool = False
+    contratto_del_turno: bool = False
     # Il testo intero dei risultati troppo lunghi finisce su disco prima di
     # essere troncato, e il risultato ne porta il percorso. Non cambia di un
     # token quello che entra in contesto: cambia che la coda tagliata smette di
@@ -2754,6 +2778,9 @@ def tool_manage_plan(
     step_id: str = "",
     note: str = "",
     ignore_red: bool = False,
+    obiettivo: str = "",
+    fatto_quando: str = "",
+    ambiguita: str = "",
 ) -> str:
     """Crea e aggiorna il piano di lavoro della conversazione.
 
@@ -2804,6 +2831,29 @@ def tool_manage_plan(
             f"{perche}. La prossima volta puoi ometterlo di nuovo, ma dirlo "
             "costa meno di un fraintendimento."
         )
+    # Il compito riscritto. Un rito, non un invito (vedi ``complete`` e la sua
+    # nota): il primo ``set`` del turno, o un ``add`` che riapre un piano gia'
+    # tutto chiuso -- cioe' una richiesta nuova -- non passa senza. Le voci
+    # scritte in un'altra chiamata dello stesso turno aggiornano quelle salve.
+    contratto = contratto_da(
+        {"obiettivo": obiettivo, "fatto_quando": fatto_quando, "ambiguita": ambiguita}
+    )
+    apre_lavoro = action == "set" or (action == "add" and not ctx.plan.open_steps)
+    if apre_lavoro and ctx.riformula_compito and not ctx.contratto_del_turno:
+        mancanti = mancanti_contratto(contratto)
+        if mancanti:
+            return _err(
+                "Prima di aprire il piano riscrivi il compito con parole tue: "
+                f"manca {', '.join(mancanti)}. Il piano non e' stato toccato.",
+                hint=(
+                    "Richiama manage_plan con gli stessi steps e in piu' "
+                    "obiettivo='cosa vuole davvero l'utente, con i vincoli che "
+                    "ha nominato (tool, file, formato)', fatto_quando='il "
+                    "controllo concreto che dira' che e' finito' e, se c'e', "
+                    "ambiguita='cosa la richiesta non dice e come lo risolvi'. "
+                    "Una frase per voce."
+                ),
+            )
     chiuso_ora: Any = None
     try:
         if action == "set":
@@ -2929,6 +2979,15 @@ def tool_manage_plan(
             )
     except PlanError as exc:
         return _err(str(exc))
+
+    if apre_lavoro and not ctx.contratto_del_turno:
+        # Lavoro nuovo: il compito di prima non vale piu', anche se questa
+        # chiamata non ne scrive uno (con ``riformula_compito`` spento).
+        ctx.plan.contratto = contratto
+        ctx.contratto_del_turno = bool(contratto)
+    elif contratto and action in ("set", "add"):
+        ctx.plan.contratto = {**ctx.plan.contratto, **contratto}
+        ctx.contratto_del_turno = True
 
     ctx.plan_changed()
     # Il piano **non** torna qui dentro. Sta gia' nel blocco di coda, rispedito
@@ -3607,7 +3666,7 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     "search_files": {"pattern", "glob", "subfolder", "output_mode", "context_lines"},
     "run_command": {"command", "timeout_sec"},
     "manage_memory": {"action", "content"},
-    PLAN_TOOL: {"action", "steps", "step_id", "note", "ignore_red"},
+    PLAN_TOOL: {"action", "steps", "step_id", "note", "ignore_red", "obiettivo", "fatto_quando", "ambiguita"},
     NOTES_TOOL: {"action", "text", "ambito"},
     DELEGA_TOOL: {"compito"},
     WIKI_SEARCH_TOOL: {"progetto", "query"},
@@ -3700,7 +3759,57 @@ def dispatch(ctx: ToolContext, name: str, args: dict[str, Any]) -> str:
             "guasto nella risposta.",
         )
 
-    return result
+    return _deposita_risultato_lungo(ctx, name, result)
+
+
+# Tool il cui troncamento non perde niente: ``read_file`` si rilegge per
+# intervalli (``start_line``/``end_line``), e chi deposita gia' da se' porta il
+# suo handle. Per gli altri il taglio in contesto (``compact_result``) era una
+# difesa con perdita senza indirizzo.
+_SENZA_DEPOSITO_GENERICO = frozenset({"read_file", "run_command", "search_files"})
+
+
+def _deposita_risultato_lungo(ctx: ToolContext, name: str, result: str) -> str:
+    """Rete generica del deposito: un risultato oltre il budget lascia un handle.
+
+    ``run_command`` e ``search_files`` depositano da se', con il taglio fatto
+    a mano e la frase giusta dentro il marcatore. Tutti gli altri tool
+    (``web_search``, ``list_files``, ``wiki_search``, ``esplora``...) venivano
+    tagliati solo da ``compact_result`` quando il risultato entrava in
+    contesto, e la parte tagliata non stava da nessuna parte. Qui il testo
+    intero va in ``.deposito/`` e il risultato guadagna la chiave
+    ``deposito``, che ``compact_result`` tiene sempre (``REFERENCE_KEYS``).
+
+    Sotto il budget non cambia niente: nessuna scrittura, stesso risultato.
+    """
+    if (
+        not ctx.deposito_attivo
+        or name in _SENZA_DEPOSITO_GENERICO
+        or len(result or "") <= ctx.budgets.tool_result_max_chars
+    ):
+        return result
+    try:
+        payload = json.loads(result)
+    except (ValueError, RecursionError):
+        return result
+    if not isinstance(payload, dict) or "error" in payload or (
+        payload.keys() & {"deposito", "stdout_deposito", "stderr_deposito"}
+    ):
+        return result
+    parti = []
+    for chiave, valore in payload.items():
+        corpo = valore if isinstance(valore, str) else json.dumps(
+            valore, ensure_ascii=False, indent=1
+        )
+        parti.append(f"## {chiave}\n{corpo}")
+    percorso = deposito_mod.deposita(
+        ctx.base, "\n\n".join(parti), etichetta=name,
+        intestazione=f"risultato intero di {name}",
+    )
+    if not percorso:
+        return result
+    payload["deposito"] = percorso
+    return _ok(payload)
 
 
 # ---------------------------------------------------------------------------
@@ -4096,6 +4205,21 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                             "verifica rossa attuale non e' pertinente al codice "
                             "(es. vincolo o dipendenza di ambiente non disponibile)."
                         ),
+                    },
+                    "obiettivo": {
+                        "type": "string",
+                        "description": (
+                            "Aprendo il piano: la richiesta con parole tue e i "
+                            "vincoli nominati (tool, file, formato)."
+                        ),
+                    },
+                    "fatto_quando": {
+                        "type": "string",
+                        "description": "Il controllo che dira' che e' finito.",
+                    },
+                    "ambiguita": {
+                        "type": "string",
+                        "description": "Cosa la richiesta non dice.",
                     },
                 },
                 "required": ["action"],
