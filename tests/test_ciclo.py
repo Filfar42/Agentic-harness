@@ -60,6 +60,14 @@ def test_dichiarazione_e_richiesta_di_modifica():
     assert segnali.dichiara_completamento("Fatto: ho corretto il bug.")
     assert segnali.chiede_modifiche("correggi il bug in stats.py")
     assert not segnali.chiede_modifiche("cosa fa questa funzione?")
+    # Il giro serale dei log di Qwen4: "scrivi" c'era, ma la richiesta si
+    # dichiarava di sola lettura.
+    giro = ("Sei il revisore del giro serale. Il giro e' di SOLA LETTURA: esporta le "
+            "liste e calcola misure. Se un dato manca, scrivi \"non nei dati\".")
+    assert not segnali.chiede_modifiche(giro)
+    assert not segnali.chiede_modifiche("analizza il modulo, read-only, e scrivi un rapporto")
+    assert not segnali.chiede_modifiche("non toccare i file: scrivi solo cosa cambieresti")
+    assert segnali.chiede_modifiche("scrivi un parser per la sola lettura dei CSV")
 
 
 # ---------------------------------------------------------------------------
