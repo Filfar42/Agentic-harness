@@ -972,7 +972,7 @@ class AppState:
             on_memories_changed=persist,
             on_plan_changed=persist_plan,
             on_notes_changed=persist_notes,
-            allow_dangerous_commands=bool(self.settings["confirm_commands"]),
+            allow_dangerous_commands=bool(self.settings["consenti_comandi_distruttivi"]),
             registri_progetti=self.progetti_con_wiki(),
             # La memoria del progetto si carica una volta per turno e vive nel
             # contesto: cambia quando la cambia il modello (e il tool riscrive

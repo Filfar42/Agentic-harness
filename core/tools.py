@@ -89,7 +89,25 @@ DANGEROUS_PATTERNS = (
     re.compile(r"\bshutdown\b|\breboot\b", re.I),
     re.compile(r"\bRemove-Item\b.*-Recurse", re.I),
     re.compile(r">\s*/dev/sd[a-z]", re.I),
+    # Le forme di Windows e quelle che non passano da ``rm``. La postazione
+    # dell'utente e' Windows, e la review del 07/12/2026 le ha trovate tutte
+    # libere: ``rmdir /s /q ..``, ``rd /s /q C:\Users``, ``cmd /c "rd /s /q .."``,
+    # ``powershell -c "ri .. -r -fo"``, ``find .. -delete``, ``git clean -fdx``,
+    # ``shutil.rmtree('..')``. Come per ``rm``, si guarda la forma ricorsiva:
+    # ``rd build`` o ``del file.txt`` cancellano una cosa sola e restano liberi.
+    re.compile(r"\b(?:rmdir|rd)\s+(?:/[a-z]\s+)*/s\b", re.I),
+    # PowerShell: ``rm``, ``ri``, ``del``... sono alias di Remove-Item, e
+    # ``-r`` abbrevia ``-Recurse``.
+    re.compile(r"\b(?:Remove-Item|ri|rm|del|erase|rmdir|rd)\b[^|;&\n]*\s-(?:r|recurse)\b", re.I),
+    re.compile(r"\bfind\b[^|;&\n]*\s-delete\b", re.I),
+    # Solo con -f/--force: senza, git clean non cancella niente (-n e' la prova).
+    re.compile(r"\bgit\s+clean\b[^|;&\n]*\s(?:-[a-z]*f|--force)", re.I),
+    re.compile(r"\brmtree\s*\(", re.I),
 )
+# Un'avvertenza che vale per tutta questa lista: in modalita' ``host`` e' una
+# rete, non un confine. Qualunque interprete (``python -c``, ``node -e``) puo'
+# cancellare senza assomigliare a nessuna di queste righe. Il confine vero e'
+# la sandbox Docker, che resta il default.
 
 # Quello che resta vietato **anche dentro la sandbox**, perche' non e' una
 # cancellazione di file: e' un attacco alla macchina o al disco a blocchi. Il
