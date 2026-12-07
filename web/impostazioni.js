@@ -704,6 +704,8 @@ const IMP_DOPO = {
   sandbox: () => { refreshSandbox(); refreshReadiness(); },
   docker_image: () => { refreshSandbox(); refreshReadiness(); },
   sandbox_network: () => { refreshSandbox(); refreshReadiness(); },
+  sculta_enabled: () => refreshSandbox(),
+  sculta_cmd: () => refreshSandbox(),
   preview_ports_enabled: () => refreshSandbox(),
   preview_port_base: () => refreshSandbox(),
   preview_port_count: () => refreshSandbox(),
@@ -1854,7 +1856,20 @@ function impDisegnaStatoSandbox() {
     + (nodo.classList.contains('imp-esclusa') ? ' imp-esclusa' : '');
   impAggiornaHtml(nodo, `<span class="imp-stato-punto" aria-hidden="true"></span>`
     + `<div class="imp-stato-testo"><div class="imp-stato-titolo">${esc(titolo)}</div>`
-    + `<div class="imp-stato-dett">${dettaglio}</div></div>`);
+    + `<div class="imp-stato-dett">${dettaglio}</div>`
+    + impTestoSculta(state.sandbox && state.sandbox.sculta) + '</div>');
+}
+
+/** Una riga sul tool sculta: se l'agente lo vede, e se no perche'. */
+function impTestoSculta(info) {
+  if (!info || info.motivo === 'spenta') return '';
+  if (info.trovata) {
+    return `<div class="imp-stato-dett">Sculta: trovata (<code>${esc(info.comando)}</code>), `
+      + 'l\'agente ha il tool <code>sculta</code>.</div>';
+  }
+  return '<div class="imp-stato-dett">Sculta: <b>non trovata</b>, l\'agente non ha il tool '
+    + '<code>sculta</code>. Installa Node (serve <code>npx</code>) o scrivi il comando in '
+    + 'Modellazione 3D qui sotto.</div>';
 }
 
 // Le chiavi che il profilo consigliato scrive (``profiles.as_settings``).

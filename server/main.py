@@ -2901,6 +2901,8 @@ def sandbox_status() -> dict[str, Any]:
     info["network"] = bool(STATE.settings["sandbox_network"])
     porte = STATE.preview_ports()
     info["preview_ports"] = list(porte) if porte else None
+    # Il tool sculta sparisce in silenzio se la CLI non si trova: qui si dice.
+    info["sculta"] = sculta_mod.diagnosi(STATE.settings)
     return info
 
 

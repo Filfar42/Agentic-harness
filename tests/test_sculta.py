@@ -198,3 +198,35 @@ def test_monitor_di_avanzamento():
     assert a.registra_passo(1, [rosso]) is False
     assert a.registra_passo(2, [verde]) is True
     assert a.registra_passo(3, [verde]) is False
+
+
+def test_windows_trova_npx_fuori_dal_path(monkeypatch, tmp_path: Path):
+    """Node installato ma non sul PATH dell'harness: lo si cerca dove sta.
+
+    Si cerca ``npx.cmd`` e non ``npx``: nella cartella di Node c'e' anche lo
+    script bash senza estensione, che CreateProcess non sa lanciare.
+    """
+    nodejs = tmp_path / "nodejs"
+    nodejs.mkdir()
+    (nodejs / "npx").write_text("#!/bin/sh")
+    (nodejs / "npx.cmd").write_text("@echo off")
+    monkeypatch.setattr(shutil, "which", lambda nome: None)
+    monkeypatch.setattr(sculta_mod, "su_windows", lambda: True)
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    for variabile in ("ProgramFiles(x86)", "APPDATA", "LOCALAPPDATA"):
+        monkeypatch.delenv(variabile, raising=False)
+    assert sculta_mod.comando({}) == [str(nodejs / "npx.cmd"), "-y", "sculta-3d"]
+    assert sculta_mod.diagnosi({})["trovata"] is True
+
+    # ...e un sculta installato con npm -g vince su npx
+    npm = tmp_path / "Roaming" / "npm"
+    npm.mkdir(parents=True)
+    (npm / "sculta.cmd").write_text("@echo off")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
+    assert sculta_mod.comando({}) == [str(npm / "sculta.cmd")]
+
+
+def test_diagnosi_per_le_impostazioni(monkeypatch):
+    monkeypatch.setattr(sculta_mod, "trova", lambda nome: None)
+    assert sculta_mod.diagnosi({}) == {"trovata": False, "motivo": "non_trovata"}
+    assert sculta_mod.diagnosi({"sculta_enabled": False})["motivo"] == "spenta"

@@ -25,6 +25,7 @@ chiusa a chiave descritta ad ogni passo costa token e invita a provarla.
 
 from __future__ import annotations
 
+import os
 import shlex
 import shutil
 from pathlib import Path
@@ -69,17 +70,73 @@ def comando(settings: dict[str, Any]) -> list[str] | None:
         # in modalita' POSIX: si spezza a mano solo se serve.
         parti = shlex.split(scritto, posix=False)
         parti = [p[1:-1] if len(p) > 1 and p[0] == p[-1] == '"' else p for p in parti]
-        eseguibile = shutil.which(parti[0]) or (
+        eseguibile = trova(parti[0]) or (
             parti[0] if Path(parti[0]).is_file() else None
         )
         return [eseguibile, *parti[1:]] if eseguibile else None
-    nativo = shutil.which("sculta")
+    nativo = trova("sculta")
     if nativo:
         return [nativo]
-    npx = shutil.which("npx")
+    npx = trova("npx")
     if npx:
         return [npx, "-y", PACCHETTO_NPM]
     return None
+
+
+def su_windows() -> bool:
+    return os.name == "nt"
+
+
+def cartelle_note() -> list[Path]:
+    """Dove Node e npm mettono gli eseguibili su Windows, PATH o non PATH.
+
+    L'harness eredita il PATH del terminale da cui parte: se quel terminale e'
+    stato aperto prima di installare Node, o se l'avvio passa da un
+    collegamento con un ambiente suo, ``C:\\Program Files\\nodejs`` non c'e'
+    e ``shutil.which`` torna ``None`` con Node installato. Osservato il
+    07/12/2026: tool sparito dallo schema e Qwen che ripiega su uno script.
+    """
+    if not su_windows():
+        return []
+    cartelle = []
+    for variabile, sotto in (
+        ("ProgramFiles", "nodejs"),
+        ("ProgramFiles(x86)", "nodejs"),
+        ("APPDATA", "npm"),  # dove finisce ``npm install -g sculta-3d``
+        ("LOCALAPPDATA", "Programs/nodejs"),
+    ):
+        radice = os.environ.get(variabile)
+        if radice:
+            cartelle.append(Path(radice) / sotto)
+    return cartelle
+
+
+def trova(nome: str) -> str | None:
+    """``shutil.which`` e, se fallisce, le cartelle note di Node.
+
+    Su Windows si cerca il ``.cmd`` e non il nome nudo: nella cartella di Node
+    c'e' anche ``npx`` senza estensione, uno script bash che CreateProcess non
+    sa lanciare.
+    """
+    trovato = shutil.which(nome)
+    if trovato:
+        return trovato
+    for cartella in cartelle_note():
+        for estensione in (".cmd", ".exe"):
+            candidato = cartella / f"{nome}{estensione}"
+            if candidato.is_file():
+                return str(candidato)
+    return None
+
+
+def diagnosi(settings: dict[str, Any]) -> dict[str, Any]:
+    """Per le impostazioni: Sculta e' stata trovata, e come?"""
+    cmd = comando(settings)
+    if not settings.get("sculta_enabled", True):
+        return {"trovata": False, "motivo": "spenta"}
+    if cmd is None:
+        return {"trovata": False, "motivo": "non_trovata"}
+    return {"trovata": True, "comando": " ".join(cmd)}
 
 
 def argomenti_eval(
