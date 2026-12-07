@@ -581,6 +581,12 @@ DEFAULTS: dict[str, Any] = {
     # essere perduta. Vedi `core/deposito.py`.
     "deposito_risultati": True,
     "deposito_max_mb": 64,
+    # Git ombra: dopo ogni passo che ha toccato il workspace l'harness fa un
+    # commit in un repository nascosto (``chat_sessions/.ombra/``, mai nel
+    # progetto e mai nel suo `.git`). Serve all'undo vero, a sapere cosa e'
+    # cambiato fra un turno e l'altro e a misurare il progresso sul diff.
+    # Vedi ``core/ombra.py``.
+    "git_ombra": True,
     # L'esploratore della delega sa a ogni passo quanti gliene restano, e
     # l'esito di ogni esplorazione resta scritto in `.memoria/.deleghe.json`.
     # Da quei fatti si ricavano al volo due frasi: l'avviso al figlio quando in
