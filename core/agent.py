@@ -1947,6 +1947,9 @@ class _Generazione:
     answer: str = ""
     reasoning: str = ""
     recovered: bool = False
+    # Il modello ha emesso piu' di ``MAX_TOOL_CALLS_PER_STEP`` chiamate: si
+    # eseguono le prime, e il passo lo dice con una nota.
+    chiamate_scartate: bool = False
 
 
 class _Turno:
@@ -2600,7 +2603,18 @@ class _Turno:
                             yield from rubinetto.aggiorna(parser.reasoning, parser.answer)
                     elif ev.kind == "tool_call" and ev.tool_call:
                         if len(tool_calls) >= MAX_TOOL_CALLS_PER_STEP:
-                            gen.stream_error = "Protocol error: too many tool calls in one step"
+                            # Troncatura, non errore. Prima qui c'era un
+                            # "Protocol error" che nessuna ripresa riconosceva:
+                            # quaranta read_file in un passo (llama-server ha
+                            # ``parallel_tool_calls`` acceso) chiudevano il
+                            # **turno** intero. Le chiamate oltre il tetto non
+                            # entrano mai in cronologia, quindi l'abbinamento
+                            # chiamata-esito resta integro; il modello lo
+                            # sa dalla nota in coda ai risultati (_dopo_tool).
+                            gen.chiamate_scartate = True
+                            close = getattr(events, "close", None)
+                            if callable(close):
+                                close()
                             break
                         tool_calls.append(ev.tool_call)
                     elif ev.kind == "usage" and ev.usage:
@@ -3323,6 +3337,14 @@ class _Turno:
         )):
             self.conta(nota.conteggio)
             ui_messages.append({"role": "user", "content": nota.testo, "hidden": True})
+        if gen.chiamate_scartate:
+            self.conta("chiamate_troncate")
+            ui_messages.append({"role": "user", "hidden": True, "content": (
+                f"{PREFISSO_NOTA_HARNESS} in questo passo hai emesso piu' di "
+                f"{MAX_TOOL_CALLS_PER_STEP} chiamate: ho eseguito le prime "
+                f"{MAX_TOOL_CALLS_PER_STEP}, le altre no. Ripeti solo quelle che "
+                "servono ancora, in passi piu' piccoli."
+            )})
 
         # --- monitor di avanzamento: la chiusura ---------------------------
         if (

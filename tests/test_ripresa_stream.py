@@ -181,3 +181,50 @@ def test_lo_stop_durante_la_pausa_arriva_subito(tmp_path, monkeypatch):
     assert time.monotonic() - inizio < 2.0
     assert eventi[-1].reason == "stopped"
     assert backend.richieste == 1
+
+
+# ---------------------------------------------------------------------------
+# Troppe chiamate in un passo: si tronca, non si chiude il turno
+# ---------------------------------------------------------------------------
+
+
+def test_oltre_il_tetto_di_chiamate_si_eseguono_le_prime_e_il_turno_continua(tmp_path, monkeypatch):
+    """Quaranta read_file in un passo chiudevano il turno con un "Protocol
+    error" che nessuna ripresa riconosceva."""
+    import json
+
+    from core.tools import TOOLS_SCHEMA
+
+    for i in range(40):
+        (tmp_path / f"f{i}.txt").write_text(f"riga {i}\n", encoding="utf-8")
+    tetto = agent_mod.MAX_TOOL_CALLS_PER_STEP
+    chiamate = [
+        StreamEvent("tool_call", tool_call={
+            "id": f"c{i}", "name": "read_file",
+            "arguments": json.dumps({"filepath": f"f{i}.txt"}),
+        })
+        for i in range(40)
+    ]
+    backend = BackendCheCade([chiamate, [StreamEvent("content", text="Letti.")]])
+    monkeypatch.setattr(agent_mod, "PAUSA_RIPRESA_S", 0.0)
+    messaggi = [{"role": "user", "content": "Leggi tutti i file."}]
+    eventi = list(agent_mod.run_turn(
+        backend=backend, params=GenParams(model="fake"), tools_schema=TOOLS_SCHEMA,
+        tool_ctx=ToolContext(workspace=str(tmp_path), sandbox="host"),
+        ui_messages=messaggi, system_prompt="SYS", env_header=None, max_steps=4,
+        enable_nudge=False, require_plan=False, require_summary=False,
+        compact_history=False, auto_preview=False, estratto_pensiero=False,
+        libreria_attiva=False,
+    ))
+    fine = eventi[-1]
+    assert fine.reason == "completed"
+    assert fine.usage["nudges"].get("chiamate_troncate") == 1
+    assistente = next(m for m in messaggi if m.get("tool_calls"))
+    assert len(assistente["tool_calls"]) == tetto
+    risultati = [m for m in messaggi if m.get("role") == "tool"]
+    assert len(risultati) == tetto
+    # Ogni chiamata in cronologia ha il suo risultato, e nessun risultato e'
+    # di una chiamata scartata.
+    assert {m["tool_call_id"] for m in risultati} == {c["id"] for c in assistente["tool_calls"]}
+    nota = next(m for m in messaggi if m.get("hidden") and "le altre no" in m["content"])
+    assert messaggi.index(nota) > messaggi.index(risultati[-1])
