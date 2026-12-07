@@ -1236,8 +1236,20 @@ def drop_oldest_turns(
     *,
     reserved_tokens: int = 0,
     fattore: float = 1.0,
+    richiesta: str | None = None,
 ) -> list[dict]:
     """Sliding window: elimina i turni piu' vecchi mantenendo system + coda.
+
+    ``richiesta`` e' il testo della richiesta del turno in corso: lo scarto
+    non va oltre l'ultimo messaggio ``user`` con quel testo. L'ancora qui sotto
+    e' il **primo** ``user`` della vista -- in una chat lunga quello di ore
+    prima, o il riassunto -- e la richiesta corrente, che sta in mezzo, veniva
+    scartata come un gruppo qualunque: il modello continuava a lavorare senza
+    piu' sapere cosa gli era stato chiesto. Nella vista API i solleciti
+    nascosti sono ``user`` come la richiesta, per questo si confronta il testo
+    e non il ruolo. Se fermarsi li' non basta a rientrare, ci pensa il tetto
+    della finestra (``finestra_piena``): meglio un turno fermato che dice
+    perche' di uno che prosegue senza il compito.
 
     Rimuove sempre gruppi completi (assistant + relativi tool) per non lasciare
     ``tool_call_id`` orfani, che fanno fallire il template di chat.
@@ -1269,9 +1281,15 @@ def drop_oldest_turns(
     )
     tetto = num_ctx * soglia
     obiettivo = num_ctx * max(0.0, soglia - MARGINE_SCARTO)
+    limite = len(resto)
+    if richiesta:
+        for k in range(len(resto) - 1, -1, -1):
+            if resto[k].get("role") == "user" and resto[k].get("content") == richiesta:
+                limite = k
+                break
     i = 0
     if totale > tetto:
-        while i < len(resto) and totale > obiettivo and len(resto) - i > 2:
+        while i < limite and totale > obiettivo and len(resto) - i > 2:
             totale -= costi[i]
             i += 1
             # I risultati seguono la chiamata che li ha chiesti: un ``tool``
@@ -2349,9 +2367,16 @@ class _Turno:
         # Compattazione a soglia, *fra un passo e l'altro*, misurata sulla
         # **finestra efficace** (vedi ``TETTO_TOKEN_DEFAULT``).
         finestra_compat = finestra_efficace(params.num_ctx, self.compact_max_tokens)
+        # La pressione si corregge con ``fattore_stima``, come fa l'ultima
+        # spiaggia qui sotto. Misurata grezza, con un fattore di 1,2 e una
+        # finestra sotto i ~43k token (dove la finestra efficace coincide con
+        # ``num_ctx``) c'era una fascia -- grezzo fra 0,625 e 0,75 -- in cui la
+        # compattazione non scattava e lo scarto dei turni vecchi si': la
+        # difesa con perdita arrivava prima di quella senza. Riprodotto nella
+        # review del 07/12/2026 (16k, pressione grezza 0,736: 13 messaggi -> 10).
         if self.compact_history and step >= st.compattazione_ferma_fino_a and context_pressure(
             api_messages, finestra_compat, reserved_tokens=self.schema_tokens,
-        ) > self.soglia:
+        ) * st.fattore_stima > self.soglia:
             prima_tok = estimate_messages_tokens(api_messages)
             selezionata = None
             if self.selezione in ("regole", "valutatore"):
@@ -2398,6 +2423,7 @@ class _Turno:
             api_messages = drop_oldest_turns(
                 api_messages, params.num_ctx, soglia=margine_sfondamento,
                 reserved_tokens=self.schema_tokens, fattore=st.fattore_stima,
+                richiesta=last_user_request(self.ui_messages),
             )
         # Quanto pesa, secondo la stima, la richiesta che parte davvero: e' il
         # denominatore della calibrazione, a fine stream.
