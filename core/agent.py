@@ -117,12 +117,9 @@ from .ciclo.segnali import (  # noqa: F401 - ri-esportati
     parse_text_tool_calls,
     user_expects_tool_use,
 )
-from .ciclo.stato import (  # noqa: F401 - ri-esportati
+from .ciclo.stato import (
     TOOL_ESPLORATIVI,
-    RipetizioniTool,
-    RitorniDeiFile,
     StatoTurno,
-    _firma,
 )
 
 logger = logging.getLogger(__name__)
@@ -1239,8 +1236,20 @@ def drop_oldest_turns(
     *,
     reserved_tokens: int = 0,
     fattore: float = 1.0,
+    richiesta: str | None = None,
 ) -> list[dict]:
     """Sliding window: elimina i turni piu' vecchi mantenendo system + coda.
+
+    ``richiesta`` e' il testo della richiesta del turno in corso: lo scarto
+    non va oltre l'ultimo messaggio ``user`` con quel testo. L'ancora qui sotto
+    e' il **primo** ``user`` della vista -- in una chat lunga quello di ore
+    prima, o il riassunto -- e la richiesta corrente, che sta in mezzo, veniva
+    scartata come un gruppo qualunque: il modello continuava a lavorare senza
+    piu' sapere cosa gli era stato chiesto. Nella vista API i solleciti
+    nascosti sono ``user`` come la richiesta, per questo si confronta il testo
+    e non il ruolo. Se fermarsi li' non basta a rientrare, ci pensa il tetto
+    della finestra (``finestra_piena``): meglio un turno fermato che dice
+    perche' di uno che prosegue senza il compito.
 
     Rimuove sempre gruppi completi (assistant + relativi tool) per non lasciare
     ``tool_call_id`` orfani, che fanno fallire il template di chat.
@@ -1272,9 +1281,15 @@ def drop_oldest_turns(
     )
     tetto = num_ctx * soglia
     obiettivo = num_ctx * max(0.0, soglia - MARGINE_SCARTO)
+    limite = len(resto)
+    if richiesta:
+        for k in range(len(resto) - 1, -1, -1):
+            if resto[k].get("role") == "user" and resto[k].get("content") == richiesta:
+                limite = k
+                break
     i = 0
     if totale > tetto:
-        while i < len(resto) and totale > obiettivo and len(resto) - i > 2:
+        while i < limite and totale > obiettivo and len(resto) - i > 2:
             totale -= costi[i]
             i += 1
             # I risultati seguono la chiamata che li ha chiesti: un ``tool``
@@ -1693,7 +1708,15 @@ def riepilogo_finale(
         # frase mozzata.
         return ""
     p = replace(params, think=False, temperature=0.2, max_tokens=tetto)
-    return service_text(backend, api, p, should_stop=should_stop)
+    testo = service_text(backend, api, p, should_stop=should_stop)
+    # Senza schema dei tool ma con una cronologia piena di chiamate, Qwen4 a
+    # volte continua il lavoro scrivendo le chiamate nel testo
+    # (``<tool_call><function=manage_plan>...``): il 07/12/2026 l'utente ha
+    # ricevuto come "riepilogo" due chiamate XML e uno script di 40 righe. Non
+    # vengono eseguite e non sono un referto: si tolgono, e se non resta
+    # niente vale come riepilogo mancato.
+    pulito, _scartato = strip_tool_wrappers(testo)
+    return pulito
 
 
 def _nome_livello(think: Any) -> str:
@@ -1910,6 +1933,8 @@ class _Generazione:
     parser: Any
     tool_calls: list[dict[str, Any]]
     stream_error: str | None = None
+    # Il verdetto del transport sull'errore (``StreamEvent.retryable``).
+    errore_riprovabile: bool | None = None
     interrupted: bool = False
     watchdog_hit: bool = False
     done_reason: str = ""
@@ -2352,9 +2377,16 @@ class _Turno:
         # Compattazione a soglia, *fra un passo e l'altro*, misurata sulla
         # **finestra efficace** (vedi ``TETTO_TOKEN_DEFAULT``).
         finestra_compat = finestra_efficace(params.num_ctx, self.compact_max_tokens)
+        # La pressione si corregge con ``fattore_stima``, come fa l'ultima
+        # spiaggia qui sotto. Misurata grezza, con un fattore di 1,2 e una
+        # finestra sotto i ~43k token (dove la finestra efficace coincide con
+        # ``num_ctx``) c'era una fascia -- grezzo fra 0,625 e 0,75 -- in cui la
+        # compattazione non scattava e lo scarto dei turni vecchi si': la
+        # difesa con perdita arrivava prima di quella senza. Riprodotto nella
+        # review del 07/12/2026 (16k, pressione grezza 0,736: 13 messaggi -> 10).
         if self.compact_history and step >= st.compattazione_ferma_fino_a and context_pressure(
             api_messages, finestra_compat, reserved_tokens=self.schema_tokens,
-        ) > self.soglia:
+        ) * st.fattore_stima > self.soglia:
             prima_tok = estimate_messages_tokens(api_messages)
             selezionata = None
             if self.selezione in ("regole", "valutatore"):
@@ -2401,6 +2433,7 @@ class _Turno:
             api_messages = drop_oldest_turns(
                 api_messages, params.num_ctx, soglia=margine_sfondamento,
                 reserved_tokens=self.schema_tokens, fattore=st.fattore_stima,
+                richiesta=last_user_request(self.ui_messages),
             )
         # Quanto pesa, secondo la stima, la richiesta che parte davvero: e' il
         # denominatore della calibrazione, a fine stream.
@@ -2580,6 +2613,7 @@ class _Turno:
                                 self.total_usage[key] = value
                     elif ev.kind == "error":
                         gen.stream_error = ev.text
+                        gen.errore_riprovabile = getattr(ev, "retryable", None)
                         break
 
                     if gen.chiusura_passo is not None:
@@ -2769,11 +2803,19 @@ class _Turno:
         if gen.stream_error:
             # Una chiamata caduta non e' un turno perso: la cronologia e i file
             # sono intatti, manca solo la risposta a questo passo.
+            # Il verdetto del transport, se c'e', vince sul testo. Senza, vale
+            # la regola di prima: il testo, e solo per i backend che non
+            # riprovano da soli.
+            if gen.errore_riprovabile is not None:
+                riprovabile = gen.errore_riprovabile
+            else:
+                riprovabile = errore_riprovabile(gen.stream_error) and not getattr(
+                    self.backend, "manages_retries", False
+                )
             if (
                 step < self.max_steps
                 and st.riprese_stream < MAX_RIPRESE_STREAM
-                and errore_riprovabile(gen.stream_error)
-                and not getattr(self.backend, "manages_retries", False)
+                and riprovabile
                 and st.servizio_disponibile
             ):
                 st.riprese_stream += 1
@@ -2786,8 +2828,11 @@ class _Turno:
                     guasto_backend=True,
                 )
                 # Il caso piu' frequente e' il modello che sta entrando in VRAM.
-                if PAUSA_RIPRESA_S:
-                    time.sleep(PAUSA_RIPRESA_S)
+                # A scatti, non un ``sleep`` intero: uno stop premuto in questo
+                # secondo deve arrivare subito, come in ``_wait_retry``.
+                fine_pausa = time.monotonic() + PAUSA_RIPRESA_S
+                while time.monotonic() < fine_pausa and not self.stopped():
+                    time.sleep(min(0.05, max(0.0, fine_pausa - time.monotonic())))
                 return PROSSIMO
             registra_errore(ui_messages, gen.stream_error)
             yield AgentError(gen.stream_error, guasto_backend=True)
@@ -3100,34 +3145,10 @@ class _Turno:
             duration = time.monotonic() - started
 
             ok = _esito_del_tool(result)
-            # La ripetizione si registra **dopo** l'esecuzione e solo se e'
-            # andata bene: rifare una chiamata che era fallita e' legittimo.
-            if ok:
-                if call["name"] in ("write_file", "edit_file"):
-                    # Una scrittura invalida le letture e i fallimenti...
-                    st.ripetizioni.dimentica_letture()
-                    st.ripetizioni.dimentica_fallimenti()
-                    # ...a meno che il "qualcosa" sia tornare indietro.
-                    ritornato = st.ritorni.registra(result)
-                    if (
-                        ritornato is not None
-                        and ritornato[1] >= RitorniDeiFile.SOGLIA
-                        and not st.scattata("oscillazione")
-                    ):
-                        st.segna("oscillazione")
-                        st.oscillazione_dovuta = ritornato
-                else:
-                    quante = st.ripetizioni.registra(call["name"], args)
-                    if quante >= RipetizioniTool.SOGLIA and not st.scattata("ripetizione"):
-                        st.segna("ripetizione")
-                        st.ripetizione_dovuta = (call["name"], quante)
-            else:
-                # Lo stallo piu' comune -- stesso rifiuto, stessa riga, tre
-                # volte -- non lo vedeva nessuna delle altre difese.
-                quante = st.ripetizioni.registra_fallita(call["name"], args)
-                if quante >= RipetizioniTool.SOGLIA_STALLO and not st.scattata("stallo"):
-                    st.segna("stallo")
-                    st.stallo_dovuto = (call["name"], quante)
+            # Ripetizioni, fallimenti ripetuti e file che tornano indietro non
+            # si contano piu' qui: sono diagnosi dell'arbitro del progresso
+            # (``core/ciclo/avanzamento.py``), che le legge dalle chiamate del
+            # passo in ``_dopo_tool``.
             self.verification.record(call["name"], result)
             # Il guard sui file di test ha bisogno di sapere se c'e' una
             # verifica rossa aperta: qui e' l'unico punto che lo sa.
@@ -3579,8 +3600,18 @@ WATCHDOG_RATIO = 0.55
 # Il primo passo del turno ha piu' spazio perche' e' l'unico che deve davvero
 # decidere; dal secondo in poi si sta eseguendo, e per eseguire bastano poche
 # centinaia di token.
+#
+# Ritaratura del 07/12/2026 su Qwen4-35B-A3B (7 sessioni, 170 passi tracciati,
+# llama-server): pensa molto meno del 3.8 -- mediana 608 caratteri contro
+# 3.394, massimo 9.636 contro 52.480 -- e i passi lunghi stanno dove si decide
+# (``manage_plan`` p90 6.036 caratteri), che con Qwen4 spesso non e' il primo:
+# prima legge, poi pianifica. L'unica interruzione delle 170 e' caduta proprio
+# li', a 2.004 token, al passo 2 dopo una ``read_file``. Su un backend che non
+# sa continuare il pensiero interrotto si butta e si ripaga, quindi il tetto
+# dei passi successivi sale a 3.000 token (10.800 caratteri): sopra ogni passo
+# misurato, e ancora cinque volte sotto le fughe del 3.8.
 THINK_CEILING_FIRST = 5000
-THINK_CEILING_STEP = 2000
+THINK_CEILING_STEP = 3000
 # Due interruzioni per punto del piano (per turno, se il piano non c'e'): il
 # contatore si azzera in ``_prepara`` quando cambia il punto. Alla terza sullo
 # stesso punto il modello ha evidentemente bisogno di quel pensiero: lo si

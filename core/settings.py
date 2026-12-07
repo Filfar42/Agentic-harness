@@ -87,6 +87,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
     # file ha gia' il nome nuovo, e un file mai riscritto continua a funzionare.
     if "vaults" in saved and "progetti" not in saved:
         saved = {**saved, "progetti": saved["vaults"]}
+    saved = rinomina_chiavi(saved)
 
     for key, value in saved.items():
         if key == "system_prompt":
@@ -100,6 +101,23 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
             if tipo_compatibile(value, DEFAULTS[key]):
                 settings[key] = value
     return settings
+
+
+#: Chiavi che hanno cambiato nome: vecchio -> nuovo. Si rinominano alla lettura
+#: e all'importazione, cosi' un file mai riscritto continua a valere.
+RINOMINATE: dict[str, str] = {
+    "confirm_commands": "consenti_comandi_distruttivi",
+}
+
+
+def rinomina_chiavi(valori: dict[str, Any]) -> dict[str, Any]:
+    """Le chiavi vecchie col nome nuovo. Se ci sono tutte e due, vince la nuova."""
+    out = dict(valori)
+    for vecchia, nuova in RINOMINATE.items():
+        if vecchia in out:
+            valore = out.pop(vecchia)
+            out.setdefault(nuova, valore)
+    return out
 
 
 def tipo_compatibile(valore: Any, atteso: Any) -> bool:
@@ -216,6 +234,9 @@ FUORI_DALLO_SCAMBIO: dict[str, str] = {
     "recent_workspaces": "sono percorsi di questa macchina",
     "progetti": "sono percorsi di questa macchina",
     "docker_image": "il nome dell'immagine dipende dal percorso del progetto",
+    # Un file di impostazioni arrivato da fuori non deve poter spegnere il
+    # filtro dei comandi distruttivi: si accende a mano, su questa macchina.
+    "consenti_comandi_distruttivi": "toglie una protezione: si sceglie su questa macchina",
 }
 
 FORMATO_SCAMBIO = "astra-impostazioni"
@@ -265,6 +286,7 @@ def da_importare(dati: Any) -> tuple[dict[str, Any], list[dict[str, str]]]:
         valori = dati
     if not isinstance(valori, dict):
         raise ValueError("Il file non contiene impostazioni: serve un oggetto JSON.")
+    valori = rinomina_chiavi(valori)
 
     applicabili: dict[str, Any] = {}
     ignorate: list[dict[str, str]] = []

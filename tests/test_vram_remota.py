@@ -130,6 +130,38 @@ def test_con_la_vram_dichiarata_il_contesto_viene_calcolato(client, monkeypatch)
     assert info["values"]["num_ctx"] > 8192
 
 
+def test_con_il_modello_in_parte_in_ram_il_contesto_viene_confermato(client, monkeypatch):
+    """Qwen4 Q4_K_M (35 GB) su 32 GB: la scheda e' piena per scelta di Ollama.
+
+    Il libero e' ~0, ma tagliare il contesto non libererebbe niente: Ollama
+    riempirebbe di nuovo la VRAM con altri strati.
+    """
+    monkeypatch.setattr(
+        client.server, "_vram_snapshot",
+        lambda: {"source": "ollama /api/ps", "remote": True, "host": "pc91",
+                 "total": 32768, "used": 31800, "free": 968, "offload": True},
+    )
+    info = client.get("/api/profile").json()
+    assert info["values"]["num_ctx"] == 32768        # non 8192
+
+
+def test_api_ps_segnala_un_modello_scaricato_in_parte_in_ram(client, monkeypatch):
+    server = client.server
+    server.STATE.settings.update({"api_base": "http://10.0.48.135:11434",
+                                  "gpu_total_vram_mb": 32768})
+    backend = server.STATE.backend()
+    gib = 1024 ** 3
+    monkeypatch.setattr(type(backend), "loaded_models", lambda self: [
+        {"name": "qwen4-ragiona:latest", "size": 38 * gib, "size_vram": 31 * gib},
+    ])
+    snap = server._vram_snapshot()
+    assert snap["offload"] is True
+    monkeypatch.setattr(type(backend), "loaded_models", lambda self: [
+        {"name": "qwen3.8:27b", "size": 24 * gib, "size_vram": 24 * gib},
+    ])
+    assert server._vram_snapshot()["offload"] is False
+
+
 def test_il_budget_di_generazione_non_supera_meta_finestra(client, monkeypatch):
     """num_predict e num_ctx condividono la stessa finestra."""
     monkeypatch.setattr(

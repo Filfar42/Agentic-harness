@@ -491,10 +491,12 @@ class AppState:
     def plan(self, session_id: str) -> plan_mod.Plan:
         """Piano di lavoro della conversazione, ricostruito dal disco."""
         session = self.session(session_id)
-        return plan_mod.Plan.from_list(session.get("plan"))
+        return plan_mod.Plan.from_list(session.get("plan"), session.get("contratto"))
 
     def store_plan(self, session_id: str, plan: plan_mod.Plan) -> None:
-        self.session(session_id)["plan"] = plan.to_list()
+        session = self.session(session_id)
+        session["plan"] = plan.to_list()
+        session["contratto"] = dict(plan.contratto)
 
     def notes(self, session_id: str) -> notes_mod.Notes:
         """Foglio di note della conversazione, ricostruito dal disco."""
@@ -970,7 +972,7 @@ class AppState:
             on_memories_changed=persist,
             on_plan_changed=persist_plan,
             on_notes_changed=persist_notes,
-            allow_dangerous_commands=bool(self.settings["confirm_commands"]),
+            allow_dangerous_commands=bool(self.settings["consenti_comandi_distruttivi"]),
             registri_progetti=self.progetti_con_wiki(),
             # La memoria del progetto si carica una volta per turno e vive nel
             # contesto: cambia quando la cambia il modello (e il tool riscrive
@@ -985,6 +987,7 @@ class AppState:
             sandbox_network=bool(self.settings["sandbox_network"]),
             deposito_attivo=bool(self.settings["deposito_risultati"]),
             deposito_max_mb=int(self.settings["deposito_max_mb"]),
+            riformula_compito=bool(self.settings.get("riformula_compito", True)),
         )
 
 
@@ -2407,6 +2410,12 @@ def recommended_profile() -> dict[str, Any]:
 
     if fissato:
         suggested_ctx = int(fissato)
+    elif vram.get("offload"):
+        # Con il modello in parte in RAM la VRAM libera e' ~0 per costruzione:
+        # ``context_for_vram`` proporrebbe 8192 e "applica i consigliati"
+        # taglierebbe il contesto senza liberare niente, perche' Ollama
+        # riempirebbe di nuovo la scheda con altri strati. Si conferma.
+        suggested_ctx = int(STATE.settings["num_ctx"])
     elif free_mb:
         suggested_ctx = profiles.context_for_vram(free_mb, mb_per_token)
     else:
@@ -2525,6 +2534,12 @@ def _vram_snapshot() -> dict[str, Any]:
         "total": declared or None,
         "free": (declared - used_mb) if declared else None,
         "models": [str(m.get("name") or m.get("model") or "") for m in loaded],
+        # Un modello caricato con una parte in RAM (``size`` > ``size_vram``):
+        # la scheda e' piena per scelta di Ollama, non perche' il contesto sia
+        # troppo grande. E' il caso normale di una MoE piu' grande della VRAM.
+        "offload": any(
+            int(m.get("size") or 0) > int(m.get("size_vram") or 0) > 0 for m in loaded
+        ),
     }
     return snapshot
 
@@ -2826,14 +2841,35 @@ def preview_file(path: str) -> FileResponse:
         # Il markdown lo rende il client, con lo stesso renderer della chat:
         # servirlo come text/markdown farebbe scaricare il file al browser.
         media = "text/plain; charset=utf-8"
-    return FileResponse(
-        target,
-        media_type=media or "text/plain; charset=utf-8",
-        # Il tipo dichiarato e' quello che decide come viene interpretato:
-        # lasciare che il browser tiri a indovinare su file scritti dal modello
-        # e' esattamente il caso in cui non si vuole.
-        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
-    )
+    # Il tipo dichiarato e' quello che decide come viene interpretato:
+    # lasciare che il browser tiri a indovinare su file scritti dal modello
+    # e' esattamente il caso in cui non si vuole.
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
+    if (media or "").split(";")[0].strip().lower() in TIPI_CON_SCRIPT:
+        headers["Content-Security-Policy"] = CSP_ANTEPRIMA
+    return FileResponse(target, media_type=media or "text/plain; charset=utf-8", headers=headers)
+
+
+# I tipi che il browser esegue come documento, script compresi. Un file di
+# questi tipi scritto dal modello, servito da questa rotta, sta sulla **stessa
+# origine** delle API dell'harness.
+#
+# Il sandbox dell'iframe senza ``allow-same-origin`` (web/app.js) protegge solo
+# dentro l'iframe: e' un attributo del contenitore, non della risposta. La
+# stessa URL aperta come pagina -- un link che il modello scrive in chat dopo
+# una prompt injection, "apri in una nuova scheda" -- girava con l'origine
+# vera, e da li' poteva fare ``POST /api/settings`` con ``sandbox: host`` e poi
+# ``POST /api/chat``: comandi sulla macchina dell'utente. ``LocalAccessGuard``
+# non puo' accorgersene, perche' la richiesta e' davvero same-origin.
+#
+# La direttiva ``sandbox`` della CSP da' l'origine opaca al documento in
+# qualunque modo venga aperto. Dentro l'iframe non cambia niente: il sandbox
+# era gia' quello. Il PDF resta fuori di proposito: Chromium non lo mostra in
+# un documento con sandbox, e non esegue script dell'autore.
+TIPI_CON_SCRIPT = frozenset({
+    "text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml",
+})
+CSP_ANTEPRIMA = "sandbox allow-scripts allow-forms allow-popups allow-modals"
 
 
 class PreviewHostRequest(BaseModel):

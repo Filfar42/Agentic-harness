@@ -455,9 +455,25 @@ def dichiara_completamento(text: str) -> bool:
     return bool(corpo) and bool(_DICHIARAZIONE.search(corpo))
 
 
+# La richiesta dice da se' che non si tocca niente. Vince sui verbi: nei log
+# di Qwen4 del 06/12 un giro "di SOLA LETTURA" che chiedeva di *scrivere* "non
+# nei dati" nella risposta si e' sentito dire "sul disco non e' cambiato
+# niente" e ha speso un passo a rispondere che non doveva cambiare niente.
+_SOLA_LETTURA = re.compile(
+    r"\b(?:(?:di|in)\s+sola\s+lettura|read[-\s]?only|"
+    r"non\s+(?:modificare|toccare|cambiare|scrivere)\s+(?:nessun|niente|nulla|i\s+file|il\s+codice))",
+    re.I,
+)
+
+
+def dichiara_sola_lettura(text: str) -> bool:
+    """La richiesta dichiara esplicitamente che il lavoro e' di sola lettura?"""
+    return bool(_SOLA_LETTURA.search(text or ""))
+
+
 def chiede_modifiche(text: str) -> bool:
     """La richiesta dell'utente chiede di cambiare qualcosa sul disco?"""
-    return bool(_RADICI_MODIFICA.search(text or ""))
+    return bool(_RADICI_MODIFICA.search(text or "")) and not dichiara_sola_lettura(text)
 
 
 # "continua", "vai avanti", "prosegui"... e varianti con un complemento corto.

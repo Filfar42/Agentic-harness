@@ -842,3 +842,84 @@ def test_fra_due_scatti_la_vista_dei_vecchi_messaggi_non_cambia():
                               compact_old_tools=True, budgets=b)
     if scatto_dopo == scatto_prima:
         assert dopo[: len(prima)] == prima
+
+
+# ---------------------------------------------------------------------------
+# Ordine delle difese e richiesta corrente (review del 07/12/2026)
+# ---------------------------------------------------------------------------
+
+
+def _conversazione_a_pressione(agent_mod, num_ctx: int, minimo: float) -> list[dict]:
+    """Una conversazione di soli testi la cui pressione grezza supera ``minimo``."""
+    msgs: list[dict] = []
+    i = 0
+    while True:
+        msgs += [
+            {"role": "user", "content": f"domanda {i} " + "d" * 2000},
+            {"role": "assistant", "content": f"risposta {i} " + "r" * 2000},
+        ]
+        i += 1
+        api = agent_mod.build_api_messages(msgs, system_prompt="SYS", env_header="ENV")
+        if agent_mod.context_pressure(api, num_ctx) > minimo:
+            return msgs
+
+
+def test_con_il_fattore_di_stima_la_compattazione_viene_prima_dello_scarto(tmp_path, monkeypatch):
+    """Con ``fattore_stima`` 1,2 e una pressione grezza fra 0,625 e 0,75, la
+    compattazione (misurata grezza) non scattava e lo scarto dei turni vecchi
+    (misurato col fattore) si': la difesa con perdita prima di quella senza."""
+    from core import agent as agent_mod
+
+    class StatoCalibrato(agent_mod.StatoTurno):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.fattore_stima = 1.2
+
+    monkeypatch.setattr(agent_mod, "StatoTurno", StatoCalibrato)
+    num_ctx = 16_384
+    msgs = _conversazione_a_pressione(agent_mod, num_ctx, 0.66)
+    msgs.append({"role": "user", "content": "e adesso?"})
+    api = agent_mod.build_api_messages(msgs, system_prompt="SYS", env_header="ENV")
+    grezza = agent_mod.context_pressure(api, num_ctx)
+    assert 0.625 < grezza < 0.75, grezza
+
+    be = BackendDiTurno()
+    list(agent_mod.run_turn(
+        backend=be, params=GenParams(model="fake", num_ctx=num_ctx), tools_schema=[],
+        tool_ctx=ToolContext(workspace=str(tmp_path), sandbox="host"), ui_messages=msgs,
+        system_prompt="SYS", env_header="ENV", max_steps=1,
+        require_summary=False, require_plan=False,
+    ))
+    assert be.riassunti == 1
+
+
+def test_lo_scarto_non_butta_la_richiesta_del_turno_in_corso():
+    """L'ancora dello scarto e' il primo ``user`` della vista: la richiesta
+    corrente, in mezzo, veniva scartata come un gruppo qualunque."""
+    from core.agent import drop_oldest_turns
+
+    richiesta = "rinomina la funzione calcola in somma in tutto il progetto"
+    msgs: list[dict] = [{"role": "system", "content": "S"},
+                        {"role": "user", "content": "la prima domanda di ieri"}]
+    for i in range(6):
+        msgs += [{"role": "assistant", "content": "vecchio " + "v" * 3000},
+                 {"role": "user", "content": f"altra domanda {i}"}]
+    msgs.append({"role": "user", "content": richiesta})
+    for i in range(6):
+        msgs += [
+            {"role": "assistant", "content": "", "tool_calls": [
+                {"id": f"t{i}", "type": "function",
+                 "function": {"name": "read_file", "arguments": "{}"}}]},
+            {"role": "tool", "tool_call_id": f"t{i}", "content": "x" * 6000},
+        ]
+    msgs.append({"role": "user", "content": "<piano>...</piano>"})
+
+    senza = drop_oldest_turns(list(msgs), 8_192)
+    con = drop_oldest_turns(list(msgs), 8_192, richiesta=richiesta)
+    # Il caso di partenza: senza protezione la richiesta sparisce davvero.
+    assert all(m.get("content") != richiesta for m in senza)
+    assert any(m.get("content") == richiesta for m in con)
+    # ...e lo scarto ha comunque tolto la parte vecchia, coppie intere.
+    assert len(con) < len(msgs)
+    ids_chiamate = {c["id"] for m in con for c in m.get("tool_calls") or []}
+    assert {m["tool_call_id"] for m in con if m.get("role") == "tool"} <= ids_chiamate

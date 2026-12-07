@@ -365,27 +365,26 @@ VERIFY_NUDGE = (
     "Fallo adesso, con una chiamata a tool: non rispondere a parole."
 )
 
-# Iniettato quando le ultime chiamate non hanno cambiato niente: stesso errore
-# o stesso rifiuto, nessuna modifica in mezzo.
+# Le tre diagnosi dell'arbitro del progresso (``core/ciclo/avanzamento.py``):
+# dopo ``AVVISA_DOPO`` passi di fila senza effetti nuovi, l'arbitro dice quale
+# forma ha la serie. Fino al 07/12/2026 erano tre reti con un contatore
+# ciascuno sul turno intero; i testi sono gli stessi, cambia chi decide quando
+# sono veri. I primi caratteri restano quelli che ``scripts/analisi_sessioni``
+# usa per riconoscerli.
 #
-# E' il buco che restava fra gli altri due solleciti. ``LOOP_NUDGE`` guarda un
-# comando che fallisce e ``RIPETIZIONE_NUDGE`` una chiamata che riesce e viene
-# rifatta; il caso osservato -- ``manage_plan`` rifiutato, rilanciato, rifiutato
-# di nuovo -- non era ne' l'uno ne' l'altro, perche' le chiamate **fallite** non
-# entravano affatto nel conteggio delle ripetizioni.
-# Iniettato quando un file torna a un contenuto che aveva gia' avuto nello
-# stesso turno: la modifica viene fatta e disfatta. Vedi ``agent.RitorniDeiFile``.
+# Oscillazione: un file torna a un contenuto che aveva gia' avuto nel turno.
 OSCILLAZIONE_NUDGE = (
-    "Il file `{file}` e' tornato {quante} volte a un contenuto che aveva gia' "
-    "avuto in questo turno: stai facendo e disfacendo la stessa modifica.\n"
+    "Il file `{file}` e' tornato a un contenuto che aveva gia' avuto in questo "
+    "turno (ritorni: {quante}), e da allora non e' cambiato niente di "
+    "verificabile: stai facendo e disfacendo la stessa modifica.\n"
     "Fermati prima di riscriverlo. Rileggi l'errore che ti ha fatto cambiare "
     "idea l'ultima volta, scegli UNA delle versioni e verificala con un "
     "comando. Se nessuna delle due passa, il problema non e' in quelle righe: "
     "leggi il file e la riga che il traceback indica."
 )
 
+# Stallo: la stessa chiamata fallita, senza modifiche in mezzo.
 STALLO_NUDGE = (
-
     "Hai chiamato `{tool}` {quante} volte di fila con lo stesso esito e senza "
     "cambiare niente in mezzo: ripetere non lo sbloccera'.\n"
     "Scegline una: (1) leggi con read_file il file che l'errore indica e cambia "
@@ -408,8 +407,8 @@ LOOP_NUDGE = (
     "chiedi con ask_user_question invece di insistere."
 )
 
-# Iniettato quando la stessa chiamata, con gli stessi argomenti, torna per la
-# terza volta nello stesso turno.
+# Ripetizione: la stessa chiamata, con gli stessi argomenti, rifatta senza che
+# niente sia cambiato in mezzo.
 #
 # E' il modo di guasto agentico piu' comune e l'unico che l'harness non
 # copriva: ``VerificationTracker`` guarda i comandi che *falliscono*,
@@ -417,9 +416,9 @@ LOOP_NUDGE = (
 # stessa. Una lettura che riesce e viene rifatta costa un passo e una seconda
 # copia dello stesso file in contesto, e nessuno la vedeva.
 RIPETIZIONE_NUDGE = (
-    "Hai gia' chiamato `{tool}` con questi stessi argomenti {quante} volte in "
-    "questo turno, e il risultato e' stato lo stesso: e' ancora qui sopra nella "
-    "conversazione, scorri indietro e usalo.\n"
+    "Hai gia' chiamato `{tool}` con questi stessi argomenti {quante} volte "
+    "senza che nel frattempo cambiasse niente, e il risultato e' stato lo "
+    "stesso: e' ancora qui sopra nella conversazione, scorri indietro e usalo.\n"
     "Se ti serve qualcosa che quel risultato non conteneva, cambia la chiamata "
     "-- un altro file, un'altra porzione, un altro strumento -- oppure di' cosa "
     "manca invece di richiedere la stessa cosa."
@@ -488,7 +487,8 @@ THINK_WATCHDOG_NUDGE = (
 PLAN_NUDGE = (
     "Questa richiesta contiene piu' azioni distinte e non hai un piano.\n"
     "Scrivilo adesso con manage_plan action='set': 3-8 punti, uno per "
-    "obiettivo verificabile, nell'ordine in cui li affronterai. Non e' "
+    "obiettivo verificabile, nell'ordine in cui li affronterai, e accanto "
+    "obiettivo e fatto_quando: il compito riscritto con parole tue. Non e' "
     "burocrazia: e' l'unico posto dove lo stato del lavoro sopravvive: il tuo "
     "ragionamento viene scartato dal contesto ad ogni turno, il piano no. "
     "Serve anche all'utente, che lo vede aggiornarsi mentre lavori.\n"
@@ -525,7 +525,9 @@ sono un fatto: di' a che punto era il lavoro.
 
 Ogni fatto compare una volta sola e in una sola delle tre sezioni. Niente \
 preamboli, scuse, cronologia, parafrasi di testo gia' mostrato o elenchi di \
-intenzioni. Non promettere di fare qualcosa adesso: adesso e' finita.\
+intenzioni. Non promettere di fare qualcosa adesso: adesso e' finita. \
+Scrivi solo testo per l'utente: una chiamata a tool scritta qui non verrebbe \
+eseguita.\
 """
 
 # Iniettato quando il modello sta esplorando a mano da parecchi passi senza

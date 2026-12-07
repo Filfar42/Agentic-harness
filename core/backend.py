@@ -126,11 +126,20 @@ def errore_del_template(body: str) -> bool:
     return bool(body) and bool(_RX_ERRORE_TEMPLATE.search(body))
 
 
+class BudgetTemporaleEsaurito(httpx.ReadTimeout):
+    """La generazione ha superato la durata massima: non e' un guasto di rete.
+
+    Resta un ``ReadTimeout`` per chi lo cattura gia' come tale; e' una classe a
+    parte perche' il ciclo **non** deve rifare il passo: rifarlo vorrebbe dire
+    pagare un'altra generazione lunga quanto il tetto.
+    """
+
+
 def _checkpoint(should_stop: StopCheck, deadline: float) -> None:
     if should_stop is not None and should_stop():
         raise TransportCancelled("Generazione annullata.")
     if time.monotonic() >= deadline:
-        raise httpx.ReadTimeout("Budget temporale della generazione esaurito.")
+        raise BudgetTemporaleEsaurito("Budget temporale della generazione esaurito.")
 
 
 def _request_timeout(deadline: float, inattivita: float | None = None) -> httpx.Timeout:
@@ -213,10 +222,38 @@ def _stream_with_retries(
                 after = exc.retry_after if isinstance(exc, _HTTPFailure) else ""
                 _wait_retry(_retry_delay(attempt, after), should_stop, deadline)
     except TransportCancelled as exc:
-        yield StreamEvent("error", text=str(exc))
+        yield StreamEvent("error", text=str(exc), retryable=False)
     except (httpx.HTTPError, _HTTPFailure, TransportProtocolError,
             JsonBoundaryError, UnicodeError, TypeError, ValueError, OverflowError) as exc:
-        yield StreamEvent("error", text=f"{type(exc).__name__}: {str(exc)[:600]}")
+        yield StreamEvent("error", text=f"{type(exc).__name__}: {str(exc)[:600]}",
+                          retryable=_il_ciclo_puo_riprovare(exc, emitted))
+
+
+def _il_ciclo_puo_riprovare(exc: BaseException, emitted: bool) -> bool | None:
+    """Dopo questo errore il ciclo agentico puo' rifare il passo?
+
+    Il transport riprova da se' solo **prima** del primo token: dopo,
+    ripetere lo stream duplicherebbe il testo gia' consegnato. Il ciclo invece
+    puo' riprovare sempre, perche' butta il passo intero e lo rifa' da capo.
+    Prima di questo campo il ciclo non riprovava mai sui backend veri (tutti
+    ``manages_retries = True``): una connessione caduta a meta' generazione
+    chiudeva il turno con un errore.
+
+    * caduta di rete o timeout di lettura **dopo** l'output: si', e' il caso
+      che il transport non puo' coprire;
+    * prima dell'output il transport ha gia' fatto i suoi tentativi con
+      backoff: rifarli dal ciclo trasformerebbe un servizio spento in un turno
+      che gira a vuoto -- no;
+    * tetto di durata, errori di protocollo o di parsing: no, rifare il passo
+      darebbe lo stesso esito.
+    """
+    if isinstance(exc, BudgetTemporaleEsaurito):
+        return False
+    if isinstance(exc, (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError)):
+        return emitted
+    if isinstance(exc, (_HTTPFailure, TransportProtocolError, JsonBoundaryError)):
+        return False
+    return None
 
 
 def _response_bytes(
@@ -377,6 +414,11 @@ class StreamEvent:
     text: str = ""
     tool_call: dict[str, Any] | None = None
     usage: dict[str, Any] | None = None
+    # Solo per ``kind == "error"``: il ciclo puo' rifare il passo da capo?
+    # Lo decide il transport, che ha l'eccezione in mano, invece del ciclo che
+    # ne vedrebbe solo il testo. ``None`` = il transport non lo sa, e il ciclo
+    # ricade sul testo (``agent.errore_riprovabile``).
+    retryable: bool | None = None
 
 
 def normalise_base_url(url: str) -> str:

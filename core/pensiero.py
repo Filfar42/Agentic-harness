@@ -55,10 +55,14 @@ from .prompts import PROMPT_ESTRATTO_PENSIERO
 from .inference import service_text
 from .textutils import chars_for_tokens, estrai_think, smart_truncate
 
-# Tetto all'estratto. Piu' stretto del riassunto di compattazione (700) perche'
+# Tetto all'estratto. Piu' stretto del riassunto di compattazione perche'
 # copre un punto solo di piano, non un tratto intero di conversazione: se ne
 # servono di piu', il punto era troppo grosso e il problema sta nel piano.
-MAX_TOKEN_ESTRATTO = 500
+#
+# Era 500. Con Qwen4 3 estratti su 16 lo hanno toccato, e un estratto tagliato
+# si butta intero (``service_text``); quelli riusciti stanno fra 150 e 473
+# token. 800 copre la coda senza cambiare la taglia di quelli normali.
+MAX_TOKEN_ESTRATTO = 800
 
 # Quanto pensiero grezzo si manda in pasto all'estrazione, in frazione della
 # finestra. Un punto lungo puo' aver prodotto centomila caratteri: mandarli

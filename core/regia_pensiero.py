@@ -118,7 +118,7 @@ BUDGET_TOKEN: dict[str | None, dict[str, int]] = {
     INDAGA:   {DECISIONE: 2500, ESECUZIONE: 1500, RECUPERO: 3000},
     DIAGNOSI: {DECISIONE: 6000, ESECUZIONE: 4000, RECUPERO: 6000},
     PROGETTA: {DECISIONE: 6000, ESECUZIONE: 3000, RECUPERO: 6000},
-    None:     {DECISIONE: 5000, ESECUZIONE: 2000, RECUPERO: 5000},
+    None:     {DECISIONE: 5000, ESECUZIONE: 3000, RECUPERO: 5000},
 }
 # Il passo che segue una serie di sole letture in un punto ``indaga``: e' il
 # momento in cui con buona probabilita' si tirano le somme, e la sintesi e' la
