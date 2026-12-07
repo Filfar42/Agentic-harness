@@ -41,6 +41,8 @@ ollama pull qwen3:8b
 run.py                 avvio (uvicorn + apertura del browser); --mobile solleva anche il ponte
 run_mobile.py          il solo ponte del telefono, se il principale gira gia' altrove
 server/main.py         API HTTP e streaming SSE degli eventi dell'agente
+server/stato.py        stato del processo (AppState): impostazioni, sessioni, backend
+server/eventi_sse.py   eventi del ciclo tradotti in SSE, bus degli eventi globali
 server/runner.py       turni in background, slegati dalla connessione
 server/prep.py         lavori lunghi: avvio di Docker, build dell'immagine
 server/nativedialog.py selettore cartelle del sistema operativo
