@@ -8,9 +8,10 @@ far girare un turno intero. Qui lo stato e' un dato: le reti di sicurezza
 (``core/ciclo/reti.py``) lo leggono, il ciclo lo aggiorna, e alla fine del
 turno se ne fa un'istantanea per il turno dopo (``core/ciclo/ripresa.py``).
 
-Dentro ci sono anche i due rilevatori di stallo che prima vivevano in
-``agent.py`` -- ``RipetizioniTool`` e ``RitorniDeiFile`` -- con gli stessi
-nomi: ``agent`` li ri-esporta.
+I due rilevatori di forma che stavano qui -- ``RipetizioniTool`` e
+``RitorniDeiFile`` -- dal 07/12/2026 sono diagnosi dell'arbitro del progresso
+(``core/ciclo/avanzamento.py``): contavano la forma delle chiamate per conto
+loro, e scattavano anche con del lavoro vero in mezzo.
 """
 
 from __future__ import annotations
@@ -24,143 +25,6 @@ from .avanzamento import Avanzamento
 # I tool con cui si guarda e basta. Un passo fatto solo di questi e' una mossa
 # di esplorazione, e l'esplorazione e' esattamente cio' che si puo' delegare.
 TOOL_ESPLORATIVI = ("read_file", "search_files", "list_files")
-
-
-def _firma(name: str, args: dict[str, Any] | None) -> tuple[str, str]:
-    """Identita' di una chiamata a tool.
-
-    Gli argomenti si normalizzano ordinandoli: ``{"a":1,"b":2}`` e
-    ``{"b":2,"a":1}`` sono la stessa chiamata, e un modello che rigenera il JSON
-    non li mette sempre nello stesso ordine.
-    """
-    try:
-        return (name, json.dumps(args or {}, sort_keys=True, ensure_ascii=False))
-    except (TypeError, ValueError):
-        return (name, repr(args))
-
-
-class RipetizioniTool:
-    """Chiamate identiche ripetute nello stesso turno.
-
-    Il modo di guasto piu' comune di un agente non e' il comando che fallisce
-    -- per quello c'e' ``VerificationTracker`` -- ma la chiamata che **riesce**
-    e che il modello rifa' perche' non ha usato il risultato. Costa un passo e
-    una seconda copia dello stesso contenuto in contesto, e nessuna delle altre
-    difese la vede: il tracker guarda solo ``run_command``, e
-    ``esplorazioni_di_fila`` conta le esplorazioni senza accorgersi che sono la
-    stessa.
-    """
-
-    __slots__ = ("_falliti", "_storico_falliti", "_viste")
-
-    # Alla terza, non alla seconda: rileggere un file dopo averlo modificato e'
-    # legittimo, e sollecitare li' sarebbe rumore su un comportamento corretto.
-    SOGLIA = 3
-
-    # Stessa soglia per le chiamate che **falliscono**, e serviva un contatore
-    # separato. Le fallite non entravano affatto nel conteggio -- ``registra``
-    # veniva chiamata solo dentro un ``if ok:`` -- col ragionamento che rifare
-    # una chiamata fallita e' legittimo. Lo e', due volte: un timeout, un
-    # container che parte lento. Non lo e' alla terza, e il caso che ha fatto
-    # girare a vuoto un turno intero era proprio questo: ``manage_plan``
-    # rifiutato per una verifica rossa, richiamato identico, rifiutato di nuovo.
-    SOGLIA_STALLO = 3
-
-    def __init__(self) -> None:
-        self._viste: dict[tuple[str, str], int] = {}
-        self._falliti: dict[tuple[str, str], int] = {}
-        # Tutti i fallimenti del turno, anche quelli "dimenticati" da una
-        # scrittura riuscita: servono al passaggio di consegne, che deve dire
-        # quali strade sono gia' state provate senza esito.
-        self._storico_falliti: dict[tuple[str, str], int] = {}
-
-    def registra(self, name: str, args: dict[str, Any] | None) -> int:
-        """Quante volte questa esatta chiamata e' gia' stata fatta nel turno."""
-        firma = _firma(name, args)
-        self._viste[firma] = self._viste.get(firma, 0) + 1
-        return self._viste[firma]
-
-    def registra_fallita(self, name: str, args: dict[str, Any] | None) -> int:
-        """Quante volte **di fila** questa chiamata e' gia' fallita nel turno."""
-        firma = _firma(name, args)
-        self._falliti[firma] = self._falliti.get(firma, 0) + 1
-        self._storico_falliti[firma] = self._storico_falliti.get(firma, 0) + 1
-        return self._falliti[firma]
-
-    def falliti_ripetuti(self, minimo: int = 2) -> list[tuple[tuple[str, str], int]]:
-        """Le chiamate fallite almeno ``minimo`` volte nel turno, le piu' insistenti prima."""
-        return sorted(
-            ((firma, volte) for firma, volte in self._storico_falliti.items() if volte >= minimo),
-            key=lambda coppia: -coppia[1],
-        )
-
-    def dimentica_letture(self) -> None:
-        """Una scrittura invalida le letture: dopo, rileggere ha senso."""
-        self._viste = {
-            k: v for k, v in self._viste.items() if k[0] not in TOOL_ESPLORATIVI
-        }
-
-    def dimentica_fallimenti(self) -> None:
-        """Dopo una modifica riuscita, ritentare non e' piu' stallo.
-
-        E' la meta' che rende il contatore dei fallimenti un rilevatore di
-        stallo invece di un tetto ai tentativi: quello che conta non e' quante
-        volte hai riprovato, e' se fra un tentativo e l'altro e' cambiato
-        qualcosa.
-        """
-        self._falliti.clear()
-
-
-class RitorniDeiFile:
-    """File che tornano a un contenuto gia' avuto nello stesso turno.
-
-    E' il ping-pong dello StuckDetector di OpenHands ("two different
-    action-observation pairs alternate"), nella forma in cui lo fa un modello
-    piccolo che scrive codice: ``edit_file`` da A a B, il test fallisce,
-    ``edit_file`` da B ad A, il test fallisce in un altro modo, di nuovo da A a
-    B. Ogni modifica riesce, quindi ``RipetizioniTool`` azzera i suoi contatori
-    a ogni passo e lo stallo non si vede. L'impronta del contenuto dopo la
-    scrittura -- che ``write_file`` ed ``edit_file`` restituiscono gia' come
-    ``sha256`` -- lo rende visibile senza rileggere il disco.
-    """
-
-    __slots__ = ("_storia",)
-
-    # Al secondo ritorno: un ritorno solo e' un "annulla" legittimo.
-    SOGLIA = 2
-
-    def __init__(self) -> None:
-        self._storia: dict[str, tuple[list[str], int]] = {}
-
-    def registra(self, risultato: str) -> tuple[str, int] | None:
-        """``(file, ritorni)`` dopo una scrittura riuscita, o None se illeggibile."""
-        try:
-            esito = json.loads(risultato)
-        except (json.JSONDecodeError, TypeError):
-            return None
-        if not isinstance(esito, dict):
-            return None
-        percorso, impronta = esito.get("filepath"), esito.get("sha256")
-        if not isinstance(percorso, str) or not isinstance(impronta, str):
-            return None
-        viste, ritorni = self._storia.get(percorso, ([], 0))
-        # Tornare al contenuto **immediatamente** precedente non e' possibile
-        # (sarebbe una scrittura che non cambia niente); qualunque altro gia'
-        # visto e' un passo indietro.
-        if impronta in viste[:-1]:
-            ritorni += 1
-        viste.append(impronta)
-        self._storia[percorso] = (viste, ritorni)
-        return percorso, ritorni
-
-    def file_scritti(self) -> list[str]:
-        """I file che il turno ha scritto con successo."""
-        return list(self._storia)
-
-    def gia_visto(self, percorso: str, impronta: str) -> bool:
-        """Il file e' gia' stato a questo contenuto, in questo turno?"""
-        viste, _ = self._storia.get(percorso, ([], 0))
-        return impronta in viste
 
 
 @dataclass
@@ -185,12 +49,7 @@ class StatoTurno:
     # Scritture riuscite nel turno (write_file/edit_file): la prova che la
     # rete ``senza_prova`` cerca prima di accettare "fatto".
     scritture_riuscite: int = 0
-    # --- rilevatori dopo i tool -------------------------------------------
-    ripetizioni: RipetizioniTool = field(default_factory=RipetizioniTool)
-    ritorni: RitorniDeiFile = field(default_factory=RitorniDeiFile)
-    ripetizione_dovuta: tuple[str, int] | None = None
-    stallo_dovuto: tuple[str, int] | None = None
-    oscillazione_dovuta: tuple[str, int] | None = None
+    # --- conteggi dopo i tool --------------------------------------------
     esplorazioni_di_fila: int = 0
     # Passi di fila con una sola lettura: il segnale del promemoria di batch.
     letture_singole_di_fila: int = 0
@@ -239,7 +98,7 @@ class StatoTurno:
         """
         falliti = [
             {"tool": nome, "argomenti": _breve(argomenti), "volte": volte}
-            for (nome, argomenti), volte in self.ripetizioni.falliti_ripetuti()
+            for nome, argomenti, volte in self.avanzamento.falliti_ripetuti()
         ]
         pendenti = []
         if verifiche is not None:
@@ -250,18 +109,21 @@ class StatoTurno:
             "passi": passi,
             "verifiche_rosse": pendenti,
             "falliti": falliti[:8],
-            "scritti": sorted(self.ritorni.file_scritti())[:20],
+            "scritti": sorted(self.avanzamento.file_scritti())[:20],
             "solleciti": dict(self.solleciti),
             "senza_progresso": self.avanzamento.senza_progresso,
         }
 
 
-def _breve(argomenti: str, limite: int = 120) -> str:
+def _breve(argomenti: Any, limite: int = 120) -> str:
     """Gli argomenti di una chiamata in una riga leggibile."""
-    try:
-        dati = json.loads(argomenti)
-    except (TypeError, ValueError):
-        return str(argomenti)[:limite]
+    if isinstance(argomenti, str):
+        try:
+            dati = json.loads(argomenti)
+        except (TypeError, ValueError):
+            return str(argomenti)[:limite]
+    else:
+        dati = argomenti
     if isinstance(dati, dict):
         pezzi = []
         for chiave, valore in dati.items():

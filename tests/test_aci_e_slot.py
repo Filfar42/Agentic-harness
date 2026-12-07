@@ -127,18 +127,28 @@ def test_un_comando_muto_lo_dice(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def _scrittura(path: str, sha: str) -> str:
-    return json.dumps({"status": "ok", "filepath": path, "sha256": sha})
+def _scrittura(path: str, sha: str):
+    from core.ciclo.avanzamento import Chiamata
+
+    return Chiamata("edit_file", {"filepath": path}, True, {"filepath": path, "sha256": sha})
 
 
 def test_ritorni_contati():
-    r = agent_mod.RitorniDeiFile()
-    assert r.registra(_scrittura("m.py", "B")) == ("m.py", 0)
-    assert r.registra(_scrittura("m.py", "A")) == ("m.py", 0)
-    assert r.registra(_scrittura("m.py", "B")) == ("m.py", 1)
-    assert r.registra(_scrittura("m.py", "A")) == ("m.py", 2)
-    assert r.registra(_scrittura("x.py", "A")) == ("x.py", 0)
-    assert r.registra('{"error": "no"}') is None
+    from core.ciclo.avanzamento import Avanzamento
+
+    a = Avanzamento()
+    assert a.registra_passo(1, [_scrittura("m.py", "B")])
+    assert a.registra_passo(2, [_scrittura("m.py", "A")])
+    assert not a.registra_passo(3, [_scrittura("m.py", "B")])
+    assert a.ritorni == {"m.py": 1}
+    assert not a.registra_passo(4, [_scrittura("m.py", "A")])
+    assert a.ritorni == {"m.py": 2}
+    # Riscrivere il contenuto che c'e' gia' non e' un ritorno.
+    assert not a.registra_passo(5, [_scrittura("m.py", "A")])
+    assert a.ritorni == {"m.py": 2}
+    assert a.da_avvisare and a.diagnosi.forma == "oscillazione"
+    assert a.diagnosi.oggetto == "m.py" and a.diagnosi.quante == 2
+    assert a.registra_passo(6, [_scrittura("x.py", "A")])
 
 
 class _PingPong:
