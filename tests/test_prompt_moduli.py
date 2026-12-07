@@ -47,11 +47,23 @@ def test_ogni_codice_d_errore_nominato_esiste_nel_codice():
         assert re.search(rf'error_code["\']?\s*[:=]\s*["\']{codice}["\']', sorgente), codice
 
 
-def test_i_campi_della_diagnosi_di_edit_file_esistono():
+def test_i_campi_della_diagnosi_di_edit_file_esistono(tmp_path):
+    """Il modulo ERRORI nomina ``piu_vicino`` e ``aggancio``: edit_file li
+    deve produrre davvero, non solo nominarli nel sorgente."""
+    import json
+
+    from core.tools import ToolContext, tool_edit_file
+
     assert "'piu_vicino'" in sp.ERRORI and "'aggancio'" in sp.ERRORI
-    tools = (CORE / "tools.py").read_text(encoding="utf-8")
-    assert "piu_vicino=vicino" in tools
-    assert 'avviso["aggancio"]' in tools
+    (tmp_path / "m.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    ctx = ToolContext(workspace=str(tmp_path), sandbox="host")
+    mancato = json.loads(tool_edit_file(
+        ctx, filepath="m.py", old_string="def f():\n    return 11", new_string="x"))
+    assert mancato.get("piu_vicino"), mancato
+    tollerato = json.loads(tool_edit_file(
+        ctx, filepath="m.py", old_string="    return 1   ", new_string="    return 2"))
+    assert tollerato.get("aggancio"), tollerato
+    assert "return 2" in (tmp_path / "m.py").read_text(encoding="utf-8")
 
 
 def test_l_avviso_sui_passi_senza_effetto_esiste():

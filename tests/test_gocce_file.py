@@ -125,8 +125,16 @@ def test_regola_dei_file_in_un_solo_posto():
     """
     app_js = (WEB / "app.js").read_text(encoding="utf-8")
     assert app_js.count("function fileTocca(") == 1
-    agent_py = (RADICE / "core" / "agent.py").read_text(encoding="utf-8")
-    assert "file_from_result" not in agent_py
+    # Nessun modulo di ``core`` la ridefinisce, dovunque finisca il codice
+    # dopo uno spezzamento dei file.
+    import importlib
+    import pkgutil
+
+    import core
+
+    for info in pkgutil.walk_packages(core.__path__, "core."):
+        modulo = importlib.import_module(info.name)
+        assert not hasattr(modulo, "file_from_result"), info.name
 
 
 def test_le_gocce_si_disegnano_su_entrambi_i_percorsi():

@@ -197,14 +197,12 @@ def test_app_js_passa_al_cruscotto_ogni_evento_che_gli_serve():
 
 
 def test_la_pagina_carica_il_cruscotto_prima_di_app_js_con_l_impronta():
+    """L'impronta di ogni asset la verifica, sulla pagina servita,
+    ``test_passi_web.test_ogni_asset_della_pagina_servita_ha_l_impronta``."""
     html = HTML.read_text(encoding="utf-8")
     assert html.index("/static/cruscotto.js") < html.index("/static/app.js")
-    assert "/static/cruscotto.css" in html
-    main = (RADICE / "server" / "main.py").read_text(encoding="utf-8")
-    elenco = main[main.index("for nome in (\"app.js\""):]
-    elenco = elenco[: elenco.index("):")]
-    for nome in ("cruscotto.js", "cruscotto.css", "impostazioni.js", "impostazioni.css"):
-        assert nome in elenco, nome
+    for nome in ("cruscotto.css", "impostazioni.js", "impostazioni.css"):
+        assert f"/static/{nome}" in html, nome
 
 
 def test_ogni_id_che_il_cruscotto_cerca_esiste_nella_pagina():

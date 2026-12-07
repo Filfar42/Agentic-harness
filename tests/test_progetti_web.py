@@ -63,10 +63,13 @@ def test_nessuno_chiama_piu_le_rotte_del_vault():
 
 
 def test_gli_asset_dei_progetti_hanno_l_impronta():
-    main = (RADICE / "server" / "main.py").read_text(encoding="utf-8")
-    corpo = main[main.index("def index() -> Response:"):]
-    corpo = corpo[: corpo.index("return Response(")]
-    assert '"progetti.js", "progetti.css"' in corpo
+    from fastapi.testclient import TestClient
+
+    from server import main as server_main
+
+    html = TestClient(server_main.app).get("/").text
+    assert re.search(r"/static/progetti\.js\?v=", html)
+    assert re.search(r"/static/progetti\.css\?v=", html)
 
 
 def test_la_schermata_prende_il_posto_della_chat_e_spegne_la_colonna_di_destra():

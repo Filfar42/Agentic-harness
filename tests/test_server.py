@@ -1049,8 +1049,6 @@ def test_events_stream_yields_hello_then_published_frames_and_unsubscribes(clien
     Non passa da HTTP perche' un SSE infinito con TestClient non ha una
     chiusura netta; il cablaggio della rotta e' verificato nel test sotto.
     """
-    import inspect
-
     from server import main as server_main
 
     bus = server_main.EVENTS
@@ -1071,8 +1069,15 @@ def test_events_stream_yields_hello_then_published_frames_and_unsubscribes(clien
     assert len(bus._subscribers) == prima
 
     # il keepalive deve esistere, senno' proxy e browser chiudono la connessione
-    sorgente = inspect.getsource(bus.stream)
-    assert ": keepalive" in sorgente
+    bus._KEEPALIVE_S = 0.01
+    try:
+        muto = bus.stream()
+        assert _frame(next(muto))["type"] == "hello"
+        assert next(muto) == ": keepalive\n\n"   # nessun evento: batte il cuore
+        muto.close()
+    finally:
+        del bus._KEEPALIVE_S
+    assert len(bus._subscribers) == prima
 
 
 def test_events_route_is_wired_to_the_bus(app_client=None):
