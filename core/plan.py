@@ -106,6 +106,41 @@ MAX_IPOTESI = 6
 MAX_IPOTESI_CHARS = 180
 
 
+# Il compito riscritto dal modello quando apre un piano (``Plan.contratto``).
+# Tre voci corte: e' un promemoria che si rilegge ad ogni passo, non un
+# documento. Sotto ``MIN_CONTRATTO_CHARS`` non e' una riformulazione, e' un
+# campo riempito per passare.
+VOCI_CONTRATTO = ("obiettivo", "fatto_quando", "ambiguita")
+OBBLIGATORIE_CONTRATTO = ("obiettivo", "fatto_quando")
+MAX_CONTRATTO_CHARS = {"obiettivo": 300, "fatto_quando": 240, "ambiguita": 240}
+MIN_CONTRATTO_CHARS = 12
+_ETICHETTE_CONTRATTO = {
+    "obiettivo": "Obiettivo",
+    "fatto_quando": "Fatto quando",
+    "ambiguita": "Ambiguo",
+}
+
+
+def contratto_da(raw: Any) -> dict[str, str]:
+    """Le voci del compito riscritto, pulite e tagliate; vuoto se non c'e'."""
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, str] = {}
+    for voce in VOCI_CONTRATTO:
+        testo = " ".join(str(raw.get(voce) or "").split())
+        if testo:
+            out[voce] = testo[: MAX_CONTRATTO_CHARS[voce]]
+    return out
+
+
+def mancanti_contratto(contratto: dict[str, str]) -> list[str]:
+    """Le voci obbligatorie assenti o troppo corte per dire qualcosa."""
+    return [
+        voce for voce in OBBLIGATORIE_CONTRATTO
+        if len(contratto.get(voce, "")) < MIN_CONTRATTO_CHARS
+    ]
+
+
 def testo_e_tipo(raw: Any) -> tuple[str, str | None]:
     """Un punto come arriva dal modello: stringa con prefisso o oggetto.
 
@@ -150,6 +185,12 @@ class PlanError(ValueError):
 @dataclass
 class Plan:
     steps: list[PlanStep] = field(default_factory=list)
+    # Il compito come l'ha riscritto il modello aprendo il piano: obiettivo,
+    # quando e' fatto, cosa e' ambiguo (``VOCI_CONTRATTO``). Si salva accanto
+    # al piano (chiave ``contratto`` della sessione) e si rende in testa al
+    # blocco di coda. Non sostituisce la richiesta dell'utente, che resta la
+    # fonte: le sta accanto, scritto con le parole di chi deve eseguirla.
+    contratto: dict[str, str] = field(default_factory=dict)
 
     # --- serializzazione ---------------------------------------------------
 
@@ -157,7 +198,7 @@ class Plan:
         return [s.to_dict() for s in self.steps]
 
     @classmethod
-    def from_list(cls, data: Any) -> Plan:
+    def from_list(cls, data: Any, contratto: Any = None) -> Plan:
         """Ricostruisce da disco, scartando in silenzio quello che non torna.
 
         Un file di sessione scritto da una versione precedente non ha il piano,
@@ -191,7 +232,7 @@ class Plan:
                         ][-MAX_IPOTESI:] if isinstance(raw.get("ipotesi"), list) else [],
                     )
                 )
-        return cls(steps=steps)
+        return cls(steps=steps, contratto=contratto_da(contratto))
 
     # --- interrogazione ----------------------------------------------------
 
@@ -491,7 +532,18 @@ def render_block(plan: Plan, *, steps_left: int | None = None) -> str:
         if step.status == DOING and step.ipotesi:
             righe.extend(f"   ipotesi: {h}" for h in step.ipotesi)
 
-    coda = ["<piano_di_lavoro>", *righe, "</piano_di_lavoro>", ""]
+    testa: list[str] = []
+    if plan.contratto:
+        testa = [
+            "<compito>",
+            *(
+                f"{_ETICHETTE_CONTRATTO[voce]}: {plan.contratto[voce]}"
+                for voce in VOCI_CONTRATTO
+                if plan.contratto.get(voce)
+            ),
+            "</compito>",
+        ]
+    coda = [*testa, "<piano_di_lavoro>", *righe, "</piano_di_lavoro>", ""]
 
     corrente = plan.current
     if corrente is not None:

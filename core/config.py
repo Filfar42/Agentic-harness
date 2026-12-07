@@ -435,7 +435,10 @@ DEFAULTS: dict[str, Any] = {
     # Ollama dalle versioni recenti: 'max' per progettare, 'low' per le
     # modifiche meccaniche, dove il pensiero lungo e' solo tempo di GPU buttato.
     "native_think": "auto",
-    "max_agent_loops": 12,
+    # Passi per turno. Era 12, tarato su un 27B denso a 30-60 s per passo. Con
+    # Qwen4-35B-A3B un passo dura 6 s di mediana (p90 23 s) e 5 turni su 23 si
+    # sono fermati a 12 con punti del piano ancora aperti (07/12/2026).
+    "max_agent_loops": 24,
     # workspace
     "workspace_dir": os.getcwd(),
     # Cartelle su cui si e' lavorato di recente, la piu' fresca in testa e la
@@ -505,6 +508,12 @@ DEFAULTS: dict[str, Any] = {
     # Su un piano lungo il turno si ferma e te lo mostra prima di cominciare:
     # correggerlo costa dieci secondi, valutare trenta passi no.
     "plan_gate": True,
+    # Il primo manage_plan del turno pretende il compito riscritto dal modello:
+    # obiettivo, quando e' fatto, cosa e' ambiguo. Il 07/12/2026 Qwen4 ha letto
+    # "fai un stl con sculta" come "scrivi un generatore STL in Python" e
+    # l'utente ha dovuto chiederlo di nuovo: un "fatto quando" scritto avrebbe
+    # nominato sculta. Vedi ``core/plan.py``, ``Plan.contratto``.
+    "riformula_compito": True,
     # Interrompe un ragionamento che supera il 55% del budget di generazione
     # senza aver chiamato nessun tool. E' la difesa contro il modo di fallire
     # piu' costoso osservato: ottomila token di pensiero e zero azioni.
