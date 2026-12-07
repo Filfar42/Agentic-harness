@@ -447,7 +447,12 @@ DEFAULTS: dict[str, Any] = {
     # l'icona sulla schermata home punterebbe a un link scaduto dal riavvio
     # successivo. Una chiave stabile e' quello che rende il ponte una app.
     "mobile_token": "",
-    "confirm_commands": False,
+    # Spegne il guard-rail dei comandi distruttivi di ``run_command``. Si
+    # chiamava ``confirm_commands``: un nome che diceva il contrario di quello
+    # che faceva (``True`` non chiedeva conferma, toglieva il filtro), e che
+    # invitava ad accenderlo "per sicurezza". ``core/settings.py`` rinomina la
+    # chiave vecchia alla lettura.
+    "consenti_comandi_distruttivi": False,
     # Dove girano i comandi di run_command.
     #   docker = container che monta solo il workspace su /work (predefinito)
     #   host   = esecuzione diretta: l'agente vede tutto il disco

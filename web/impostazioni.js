@@ -505,10 +505,10 @@ const IMP_SEZIONI = [
             cerca: 'sandbox_network rete internet network',
           },
           {
-            k: 'confirm_commands', tipo: 'interruttore', etichetta: 'Consenti comandi distruttivi', pericolo: true,
+            k: 'consenti_comandi_distruttivi', tipo: 'interruttore', etichetta: 'Consenti comandi distruttivi', pericolo: true,
             descr: 'Spento, un filtro blocca <code>rm -rf</code>, <code>format</code> e simili prima che '
               + 'partano.',
-            cerca: 'confirm_commands distruttivi pericolosi rm format guard-rail',
+            cerca: 'consenti_comandi_distruttivi confirm_commands distruttivi pericolosi rm format guard-rail',
           },
         ],
       },
