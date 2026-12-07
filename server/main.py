@@ -1354,10 +1354,10 @@ def _selezione_da_impostazioni(settings: dict[str, Any]) -> tuple[str, Any]:
 # Git ombra del workspace (``core/ombra.py``)
 # ---------------------------------------------------------------------------
 
-# I tool dopo i quali vale la pena fotografare il workspace. ``run_command``
-# c'e' perche' un comando puo' scrivere ovunque; se non ha cambiato niente
-# l'istantanea non produce commit.
-EFFETTI_OMBRA = frozenset(ripresa_mod.EFFETTI) | {"preview"}
+# I tool dopo i quali vale la pena fotografare il workspace: li dichiara il
+# registro ``EFFETTI`` in ``core/ciclo/ripresa.py`` (``ombra=True``). Se un
+# tool non ha cambiato niente l'istantanea non produce commit.
+EFFETTI_OMBRA = ripresa_mod.CON_OMBRA
 
 
 def _ombra(session_id: str, workspace: str | None = None) -> ombra_mod.Ombra | None:
@@ -1558,7 +1558,7 @@ def start_turn(
                 # arriva ToolStarted di un tool con effetti, e il tool parte
                 # solo quando il generatore riprende. Salvare qui vuol dire
                 # che un crash durante l'effetto lascia su disco la traccia.
-                if isinstance(event, agent_mod.ToolStarted) and event.name in ripresa_mod.EFFETTI:
+                if isinstance(event, agent_mod.ToolStarted) and event.name in ripresa_mod.CON_DIARIO:
                     STATE.save(session_id)
                 # A terminal result is acknowledged only after persistence.
                 if isinstance(event, agent_mod.TurnFinished):

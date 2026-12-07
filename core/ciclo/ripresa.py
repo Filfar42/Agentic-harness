@@ -14,8 +14,9 @@ Tre pezzi, un'idea sola: **cio' che il turno sa non deve morire con il turno**.
    poteva chiudere con "i test passano" senza rilanciarli -- nessuna rete lo
    vedeva. Nei log di agosto i "continua" sono 54.
 
-2. **Diario degli effetti.** Prima di ``write_file``, ``edit_file`` e
-   ``run_command`` il ciclo accoda un record ``intento`` (con lo sha del file,
+2. **Diario degli effetti.** Prima di ogni tool che nel registro ``EFFETTI``
+   ha ``diario`` acceso (``write_file``, ``edit_file``, ``run_command``,
+   ``sculta``) il ciclo accoda un record ``intento`` (con lo sha del file,
    se e' un file) e il server salva. Se il processo muore durante l'effetto,
    al turno dopo si sa che la chiamata era partita.
 
@@ -36,6 +37,8 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -46,9 +49,93 @@ from .segnali import e_una_prosecuzione
 RIPRENDIBILI = frozenset({
     "max_steps", "stallo", "stopped", "finestra_piena", "reasoning_budget", "error",
 })
-# I tool con un effetto sul mondo: prima di eseguirli si scrive l'intento.
-EFFETTI = frozenset({"write_file", "edit_file", "run_command"})
 RUOLO_INTENTO = "intento"
+
+
+# ---------------------------------------------------------------------------
+# Registro degli effetti: cosa fa ogni tool al mondo, detto in un posto solo
+# ---------------------------------------------------------------------------
+#
+# Prima di questo registro la stessa conoscenza stava in quattro punti: una
+# frozenset qui, un ``| {"preview"}`` nel server per il git ombra, due rami
+# ``if nome in ("write_file", "edit_file")`` in ``intento`` e in
+# ``_esito_orfano``. Il bug concreto che ne veniva: ``sculta`` con ``out``
+# scrive file nel workspace ma non era in nessuno dei due elenchi, quindi
+# niente istantanea ombra dopo l'export e niente intento in diario; e un
+# ``pytest`` interrotto a meta' tornava al modello con "controlla il suo
+# effetto prima di rilanciarlo", un passo sprecato su un comando che non ha
+# effetti da controllare. Un tool nuovo ora deve dichiararsi qui o in
+# ``SENZA_EFFETTI``: lo pretende ``tests/test_registro_effetti.py``.
+
+
+def _filepath(args: dict[str, Any]) -> list[str]:
+    percorso = str(args.get("filepath") or "")
+    return [percorso] if percorso else []
+
+
+def _uscite_sculta(args: dict[str, Any]) -> list[str]:
+    uscite = args.get("out") or []
+    if isinstance(uscite, str):
+        uscite = [uscite]
+    return [str(u) for u in uscite if u][:20]
+
+
+def _comando(args: dict[str, Any]) -> dict[str, Any]:
+    return {"command": str(args.get("command") or "")[:300]}
+
+
+def _verifica_ripetibile(args: dict[str, Any]) -> bool:
+    # Import pigro: ``core.tools`` importa questo pacchetto.
+    from ..tools import looks_like_verification
+
+    return looks_like_verification(str(args.get("command") or ""))
+
+
+@dataclass(frozen=True)
+class Effetto:
+    """L'effetto di un tool sul mondo, in forma dichiarativa.
+
+    - ``diario``: prima di eseguirlo si accoda l'``intento`` e il server salva,
+      cosi' un crash durante l'effetto lascia la traccia che era partito.
+    - ``ombra``: dopo l'esecuzione il server fotografa il workspace nel git
+      ombra (un'istantanea senza cambiamenti non produce commit).
+    - ``percorsi``: i file che la chiamata puo' scrivere, ricavati dagli
+      argomenti. L'intento ne prende lo sha prima; la riparazione di un'orfana
+      lo confronta con quello di adesso.
+    - ``campi``: cosa copiare dagli argomenti nell'intento (es. il comando).
+    - ``ripetibile``: se un'orfana si puo' rilanciare senza controllare niente
+      prima (un test, un lint: misurano, non cambiano).
+    """
+
+    diario: bool = True
+    ombra: bool = True
+    percorsi: Callable[[dict[str, Any]], list[str]] | None = None
+    campi: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    ripetibile: Callable[[dict[str, Any]], bool] | None = None
+
+
+EFFETTI: dict[str, Effetto] = {
+    "write_file": Effetto(percorsi=_filepath),
+    "edit_file": Effetto(percorsi=_filepath),
+    # Un comando puo' scrivere ovunque: niente percorsi, ma istantanea ombra.
+    "run_command": Effetto(campi=_comando, ripetibile=_verifica_ripetibile),
+    # L'anteprima avvia un server che puo' generare file (build, cache).
+    # Niente diario: rilanciarla dopo un crash e' innocuo.
+    "preview": Effetto(diario=False),
+    # Con ``out`` esporta file nel workspace (STL, GLB...).
+    "sculta": Effetto(percorsi=_uscite_sculta),
+}
+
+# I tool che non toccano il workspace. Stato dell'harness (piano, note,
+# memoria globale) o sola lettura: il diario e l'ombra non servono.
+SENZA_EFFETTI = frozenset({
+    "list_files", "read_file", "search_files", "web_search", "wiki_search",
+    "esplora", "manage_plan", "manage_notes", "manage_memory",
+})
+
+# Le viste che usano il ciclo e il server.
+CON_DIARIO = frozenset(n for n, e in EFFETTI.items() if e.diario)
+CON_OMBRA = frozenset(n for n, e in EFFETTI.items() if e.ombra)
 
 
 # ---------------------------------------------------------------------------
@@ -116,13 +203,29 @@ def intento(call_id: str, nome: str, args: dict[str, Any], workspace: str) -> di
         "content": "",
         "ts": time.time(),
     }
-    if nome in ("write_file", "edit_file"):
-        filepath = str(args.get("filepath") or "")
-        record["filepath"] = filepath
-        record["sha_prima"] = _impronta(workspace, filepath)
-    elif nome == "run_command":
-        record["command"] = str(args.get("command") or "")[:300]
+    effetto = EFFETTI.get(nome)
+    if effetto is None:
+        return record
+    if effetto.campi is not None:
+        record.update(effetto.campi(args))
+    percorsi = effetto.percorsi(args) if effetto.percorsi is not None else []
+    if len(percorsi) == 1:
+        # La forma storica a un file: le sessioni salvate la usano gia'.
+        record["filepath"] = percorsi[0]
+        record["sha_prima"] = _impronta(workspace, percorsi[0])
+    elif percorsi:
+        record["impronte"] = {p: _impronta(workspace, p) for p in percorsi}
     return record
+
+
+def _impronte_del_record(record: dict[str, Any]) -> dict[str, str | None]:
+    """Le impronte di prima, in entrambe le forme del record."""
+    impronte = record.get("impronte")
+    if isinstance(impronte, dict):
+        return {str(k): v for k, v in impronte.items()}
+    if "sha_prima" in record and record.get("filepath"):
+        return {str(record["filepath"]): record.get("sha_prima")}
+    return {}
 
 
 def ripara_orfani(ui_messages: list[dict[str, Any]], workspace: str = "") -> int:
@@ -195,10 +298,12 @@ def _esito_orfano(call: dict[str, Any], record: dict[str, Any] | None, workspace
             "error_code": "esito_sconosciuto",
             "retryable": False,
         }
-        if nome in ("write_file", "edit_file"):
-            prima = record.get("sha_prima")
-            adesso = _impronta(workspace, str(record.get("filepath") or args.get("filepath") or ""))
-            corpo["filepath"] = record.get("filepath")
+        effetto = EFFETTI.get(nome)
+        impronte = _impronte_del_record(record)
+        if len(impronte) == 1:
+            filepath, prima = next(iter(impronte.items()))
+            adesso = _impronta(workspace, filepath)
+            corpo["filepath"] = filepath
             corpo["sha_prima"] = prima
             corpo["sha_adesso"] = adesso
             if prima == adesso:
@@ -210,6 +315,20 @@ def _esito_orfano(call: dict[str, Any], record: dict[str, Any] | None, workspace
                     "Rileggi il file con read_file prima di rifare la modifica: "
                     "potrebbe essere gia' applicata."
                 )
+        elif impronte:
+            cambiati = sorted(p for p, sha in impronte.items() if _impronta(workspace, p) != sha)
+            corpo["file_cambiati"] = cambiati
+            if cambiati:
+                corpo["effetto"] = "avvenuto in parte o del tutto: alcuni file sono cambiati"
+                corpo["hint"] = "Controlla i file cambiati prima di ripetere la chiamata."
+            else:
+                corpo["effetto"] = "non avvenuto: nessun file e' cambiato"
+                corpo["hint"] = "Nessun file e' cambiato: puoi ripetere la chiamata."
+        elif effetto is not None and effetto.ripetibile is not None and effetto.ripetibile(args):
+            # Un test o un lint interrotto non ha lasciato effetti da
+            # controllare: dire "controlla prima" costa un passo per niente.
+            corpo["retryable"] = True
+            corpo["hint"] = "Era una verifica (test, lint, build): rilanciala."
         else:
             corpo["hint"] = (
                 "Il comando era partito: controlla il suo effetto prima di rilanciarlo."

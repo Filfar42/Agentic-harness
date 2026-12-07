@@ -3147,7 +3147,7 @@ class _Turno:
             # Niente ``hidden``: quel flag vuol dire "sollecito dell'harness al
             # modello"; l'intento non arriva ne' al modello ne' alla UI, che
             # ignorano il ruolo ``intento``.
-            if call["name"] in ripresa_mod.EFFETTI:
+            if call["name"] in ripresa_mod.CON_DIARIO:
                 ui_messages.append(ripresa_mod.intento(
                     call["id"], call["name"], args,
                     str(getattr(tool_ctx, "workspace", "") or ""),
