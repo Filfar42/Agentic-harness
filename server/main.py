@@ -54,6 +54,7 @@ from core import cruscotto as cruscotto_mod
 from core.ciclo import ripresa as ripresa_mod
 from core import memory as memory_mod
 from core import notes as notes_mod
+from core import ombra as ombra_mod
 from core import skills as skills_mod
 from core import plan as plan_mod
 from core import profiles
@@ -1338,6 +1339,46 @@ def _selezione_da_impostazioni(settings: dict[str, Any]) -> tuple[str, Any]:
     return "spenta", None
 
 
+# ---------------------------------------------------------------------------
+# Git ombra del workspace (``core/ombra.py``)
+# ---------------------------------------------------------------------------
+
+# I tool dopo i quali vale la pena fotografare il workspace. ``run_command``
+# c'e' perche' un comando puo' scrivere ovunque; se non ha cambiato niente
+# l'istantanea non produce commit.
+EFFETTI_OMBRA = frozenset(ripresa_mod.EFFETTI) | {"preview"}
+
+
+def _ombra(session_id: str, workspace: str | None = None) -> ombra_mod.Ombra | None:
+    """L'ombra della conversazione, o ``None`` se spenta o senza workspace.
+
+    Il repository sta dentro ``DATA_DIR`` (``chat_sessions/.ombra/``) e non
+    nel workspace: e' stato dell'harness come le conversazioni, e i test che
+    spostano ``DATA_DIR`` spostano anche lei.
+    """
+    if not bool(STATE.settings.get("git_ombra", True)):
+        return None
+    cartella = str(workspace or STATE.settings.get("workspace_dir") or "")
+    if not cartella or not Path(cartella).is_dir() or not ombra_mod.git_disponibile():
+        return None
+    return ombra_mod.Ombra(cartella, session_id, radice=session_mod.DATA_DIR / ".ombra")
+
+
+def _nota_ombra_inizio(trovata: ombra_mod.Istantanea) -> str:
+    """Cosa e' cambiato nel workspace fra l'ultimo passo registrato e adesso."""
+    elenco = ", ".join(trovata.percorsi[:12])
+    altri = trovata.file - min(trovata.file, 12)
+    if altri > 0:
+        elenco += f" e altri {altri}"
+    return (
+        "<workspace_cambiato>\nDall'ultimo passo registrato in questa conversazione "
+        f"il workspace e' cambiato fuori dal turno ({trovata.file} file, "
+        f"+{trovata.aggiunte} -{trovata.tolte} righe): {elenco}. Puo' averlo fatto "
+        "l'utente o un turno interrotto. Prima di modificare uno di questi file "
+        "rileggilo.\n</workspace_cambiato>"
+    )
+
+
 def start_turn(
     session_id: str,
     web_search: bool = False,
@@ -1412,6 +1453,36 @@ def start_turn(
             ):
                 STATE.save(session_id, riscrivi=True)
             selezione_turno, valutatore_turno = _selezione_da_impostazioni(turn_state.settings)
+            # Git ombra: prima del turno si fotografa lo stato trovato. Se la
+            # conversazione aveva gia' un passo registrato e il workspace e'
+            # diverso, qualcuno l'ha cambiato fuori dal turno (l'utente, o un
+            # turno morto a meta' di un effetto): il modello lo deve sapere
+            # prima di scrivere su file che ricorda diversi.
+            ombra = _ombra(session_id, str(getattr(tool_ctx_turno, "workspace", "") or ""))
+            ombra_inizio = ombra.punta() if ombra else None
+            if ombra is not None:
+                trovata = ombra.istantanea("inizio turno: stato trovato")
+                if trovata is not None:
+                    ombra_inizio = trovata.sha
+                    if trovata.padre and trovata.file:
+                        messages.append({
+                            "role": "user", "hidden": True, "kind": "workspace_cambiato",
+                            "content": _nota_ombra_inizio(trovata),
+                        })
+                        for percorso in trovata.percorsi:
+                            STATE.known(session_id).discard(percorso)
+            ombra_effetti: list[str] = []
+            ombra_passo = 0
+
+            def fotografa() -> None:
+                """Un commit per il passo appena finito, se ha avuto effetti."""
+                if ombra is None or not ombra_effetti:
+                    return
+                scatto = ombra.istantanea(ombra_mod.messaggio_passo(ombra_passo, ombra_effetti))
+                ombra_effetti.clear()
+                if scatto is not None:
+                    runner.emit(sse("ombra", {"passo": ombra_passo, **scatto.come_dict()}))
+
             events = agent_mod.run_turn(
                 backend=turn_state.backend(),
                 params=params_turno,
@@ -1457,6 +1528,15 @@ def start_turn(
             registro = cruscotto_mod.Registro()
             for event in events:
                 registro.osserva(event)
+                # Il generatore e' fermo finche' consumiamo l'evento: fra un
+                # passo e l'altro il workspace e' in uno stato coerente.
+                if isinstance(event, (agent_mod.StepStarted, agent_mod.AwaitingUserInput,
+                                      agent_mod.TurnFinished)):
+                    fotografa()
+                if isinstance(event, agent_mod.StepStarted):
+                    ombra_passo = event.step
+                if isinstance(event, agent_mod.ToolFinished) and event.name in EFFETTI_OMBRA:
+                    ombra_effetti.append(event.name)
                 # Le metriche dal vivo sono volatili: all'arretrato basta
                 # l'ultima. Quella definitiva di fine passo resta, come ogni
                 # altro evento.
@@ -1471,9 +1551,16 @@ def start_turn(
                     STATE.save(session_id)
                 # A terminal result is acknowledged only after persistence.
                 if isinstance(event, agent_mod.TurnFinished):
-                    STATE.session(session_id)["checkpoint"] = (
-                        getattr(event, "checkpoint", None) or None
-                    )
+                    checkpoint = getattr(event, "checkpoint", None) or None
+                    if ombra is not None and isinstance(checkpoint, dict):
+                        # Il progresso del turno misurato sul diff, non sulla
+                        # forma delle chiamate: file e righe davvero cambiati.
+                        fine = ombra.punta()
+                        checkpoint["ombra"] = {
+                            "inizio": ombra_inizio, "fine": fine,
+                            **ombra.differenza(ombra_inizio, fine),
+                        }
+                    STATE.session(session_id)["checkpoint"] = checkpoint
                     session_mod.record_turn_telemetry(
                         STATE.session(session_id), getattr(event, "telemetry", {}),
                         reason=event.reason, steps=event.steps,
@@ -2217,6 +2304,71 @@ def delete_session(session_id: str) -> dict[str, Any]:
     # fino al riavvio dell'app.
     smonta_se_serve()
     return open_payload(STATE.last_opened)
+
+
+class RipristinoOmbraRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    sha: str = Field(pattern=r"^[0-9a-fA-F]{7,64}$")
+
+
+@app.get("/api/sessions/{session_id}/ombra")
+def ombra_elenco(session_id: str, limite: int = 100) -> dict[str, Any]:
+    """I passi registrati nel git ombra di questa conversazione, dal piu' recente."""
+    STATE.session(session_id)  # 404 se non esiste
+    ombra = _ombra(session_id, STATE.workspace_di(session_id) or None)
+    if ombra is None:
+        return {"session_id": session_id, "disponibile": False, "commit": []}
+    return {
+        "session_id": session_id,
+        "disponibile": True,
+        "workspace": str(ombra.workspace),
+        "commit": ombra.elenco(max(1, min(int(limite), 500))),
+    }
+
+
+@app.post("/api/sessions/{session_id}/ombra/ripristina")
+@serialized_admission
+def ombra_ripristina(session_id: str, request: RipristinoOmbraRequest) -> dict[str, Any]:
+    """Riporta i file del workspace a un passo registrato: l'undo vero.
+
+    Il ripristino e' annullabile (prima si fotografa lo stato da cui si parte)
+    e finisce nella cronologia come nota nascosta: la conversazione ricorda
+    scritture che non ci sono piu', e una cronologia che lo tace e' una frase
+    falsa su cui il modello agirebbe al turno dopo.
+    """
+    if RUNNERS.is_running(session_id):
+        raise HTTPException(409, "Un turno e' in corso in questa conversazione.")
+    messages = STATE.messages(session_id)
+    if agent_mod.pending_question(messages):
+        raise HTTPException(409, "C'e' una domanda dell'agente in attesa di risposta.")
+    ombra = _ombra(session_id, STATE.workspace_di(session_id) or None)
+    if ombra is None:
+        raise HTTPException(409, "Git ombra spento o non disponibile.")
+    try:
+        esito = ombra.ripristina(request.sha)
+    except ombra_mod.ErroreOmbra as exc:
+        raise HTTPException(400, str(exc)) from exc
+    scatto = esito.get("istantanea") or {}
+    percorsi = list(scatto.get("percorsi") or [])
+    for percorso in percorsi:
+        STATE.known(session_id).discard(percorso)
+    if scatto:
+        elenco = ", ".join(percorsi[:12]) + (
+            f" e altri {len(percorsi) - 12}" if len(percorsi) > 12 else "")
+        messages.append({
+            "role": "user", "hidden": True, "kind": "ombra_ripristino",
+            "ts": time.time(),
+            "content": (
+                "<workspace_ripristinato>\nL'utente ha riportato i file del workspace "
+                f"allo stato del commit {esito['a'][:10]}: {scatto.get('file', 0)} file "
+                f"cambiati ({elenco}). Le modifiche fatte dopo quel punto non ci sono "
+                "piu' sul disco, anche se la cronologia le racconta: prima di "
+                "modificare uno di questi file rileggilo.\n</workspace_ripristinato>"
+            ),
+        })
+        STATE.save(session_id)
+    EVENTS.publish("turn", session_id=session_id, running=False)
+    return {"session_id": session_id, **esito}
 
 
 # ---------------------------------------------------------------------------

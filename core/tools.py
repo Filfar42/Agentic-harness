@@ -3548,7 +3548,57 @@ def dispatch(ctx: ToolContext, name: str, args: dict[str, Any]) -> str:
             "guasto nella risposta.",
         )
 
-    return result
+    return _deposita_risultato_lungo(ctx, name, result)
+
+
+# Tool il cui troncamento non perde niente: ``read_file`` si rilegge per
+# intervalli (``start_line``/``end_line``), e chi deposita gia' da se' porta il
+# suo handle. Per gli altri il taglio in contesto (``compact_result``) era una
+# difesa con perdita senza indirizzo.
+_SENZA_DEPOSITO_GENERICO = frozenset({"read_file", "run_command", "search_files"})
+
+
+def _deposita_risultato_lungo(ctx: ToolContext, name: str, result: str) -> str:
+    """Rete generica del deposito: un risultato oltre il budget lascia un handle.
+
+    ``run_command`` e ``search_files`` depositano da se', con il taglio fatto
+    a mano e la frase giusta dentro il marcatore. Tutti gli altri tool
+    (``web_search``, ``list_files``, ``wiki_search``, ``esplora``...) venivano
+    tagliati solo da ``compact_result`` quando il risultato entrava in
+    contesto, e la parte tagliata non stava da nessuna parte. Qui il testo
+    intero va in ``.deposito/`` e il risultato guadagna la chiave
+    ``deposito``, che ``compact_result`` tiene sempre (``REFERENCE_KEYS``).
+
+    Sotto il budget non cambia niente: nessuna scrittura, stesso risultato.
+    """
+    if (
+        not ctx.deposito_attivo
+        or name in _SENZA_DEPOSITO_GENERICO
+        or len(result or "") <= ctx.budgets.tool_result_max_chars
+    ):
+        return result
+    try:
+        payload = json.loads(result)
+    except (ValueError, RecursionError):
+        return result
+    if not isinstance(payload, dict) or "error" in payload or (
+        payload.keys() & {"deposito", "stdout_deposito", "stderr_deposito"}
+    ):
+        return result
+    parti = []
+    for chiave, valore in payload.items():
+        corpo = valore if isinstance(valore, str) else json.dumps(
+            valore, ensure_ascii=False, indent=1
+        )
+        parti.append(f"## {chiave}\n{corpo}")
+    percorso = deposito_mod.deposita(
+        ctx.base, "\n\n".join(parti), etichetta=name,
+        intestazione=f"risultato intero di {name}",
+    )
+    if not percorso:
+        return result
+    payload["deposito"] = percorso
+    return _ok(payload)
 
 
 # ---------------------------------------------------------------------------

@@ -446,6 +446,12 @@ const IMP_SEZIONI = [
             descr: 'Oltre, escono i file più vecchi. 0 = nessun limite.',
             cerca: 'deposito_max_mb spazio tetto megabyte',
           },
+          {
+            k: 'git_ombra', tipo: 'interruttore', etichetta: 'Registra ogni passo in un git ombra',
+            descr: 'Dopo ogni passo che cambia file l\'harness fa un commit in un repository nascosto, '
+              + 'fuori dal progetto: si torna a qualunque passo e si vede cosa è cambiato fra un turno e l\'altro.',
+            cerca: 'git_ombra ombra undo annulla ripristina commit',
+          },
         ],
       },
       {

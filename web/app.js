@@ -1308,6 +1308,39 @@ function attaccatoAUnoStream() {
   return Boolean(state.attachAbort) && !state.attachAbort.signal.aborted;
 }
 
+function notaOmbra(event) {
+  const n = Number(event.file) || 0;
+  const nodo = el('div', 'notice ombra',
+    esc(`Passo ${event.passo} registrato: ${n} file (+${event.aggiunte || 0} −${event.tolte || 0})`));
+  if (!event.padre) return nodo;
+  const sessionId = state.sessionId;
+  const bottone = el('button', 'ombra-annulla', 'Torna a prima di questo passo');
+  bottone.type = 'button';
+  let armato = false;
+  bottone.addEventListener('click', async () => {
+    if (!armato) {
+      armato = true;
+      bottone.textContent = 'Conferma: riporta i file';
+      return;
+    }
+    bottone.disabled = true;
+    try {
+      const esito = await api(`/api/sessions/${encodeURIComponent(sessionId)}/ombra/ripristina`, {
+        method: 'POST', body: JSON.stringify({ sha: event.padre }),
+      });
+      bottone.replaceWith(el('span', 'ombra-esito',
+        esc(`Ripristinato: ${esito.ripristinati} file riscritti, ${esito.tolti} tolti.`)));
+    } catch (err) {
+      bottone.disabled = false;
+      armato = false;
+      bottone.textContent = 'Torna a prima di questo passo';
+      nodo.append(el('span', 'ombra-esito', esc(`Non riuscito: ${err.message}`)));
+    }
+  });
+  nodo.append(' ', bottone);
+  return nodo;
+}
+
 function handleEvent(event, turn, status, setStatus) {
   // L'ora del server viaggia su ogni frame (server/main.py, ``sse``): le
   // durate dei blocchi di lavoro si misurano con quella.
@@ -1332,6 +1365,12 @@ function handleEvent(event, turn, status, setStatus) {
       // Avvisi dell'harness, non del modello: immagini entrate in contesto,
       // allegati esclusi. Vanno visti, ma non confusi con una risposta.
       turn.append(el('div', 'notice', esc(event.message)));
+      break;
+    case 'ombra':
+      // Git ombra (core/ombra.py): il passo ha cambiato dei file ed e' stato
+      // registrato. Il pulsante riporta i file a prima del passo; due clic,
+      // perche' riscrive il disco. Il ripristino stesso e' annullabile.
+      turn.append(notaOmbra(event));
       break;
     case 'reasoning':
       if (event.append) turn.appendThinking(event.append);
