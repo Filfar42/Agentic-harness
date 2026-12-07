@@ -56,7 +56,8 @@ core/
   strumenti/           schemi di function calling, guard-rail dei comandi, anteprima, ricerca online
   backend.py           transport Ollama nativo + fallback OpenAI-compatible
   prompts.py           system prompt ed environment header
-  agent.py             ciclo agentico a eventi, contesto, sospensione
+  agent.py             ciclo agentico a eventi (ri-esporta ciclo/)
+  ciclo/               stato, reti, avanzamento, ripresa, eventi, messaggi, cronologia
   context.py           riduzione strutturata dei risultati e riferimenti recuperabili
   inference.py         chiamate ausiliarie cancellabili, senza pubblicare output parziali
   telemetry.py         tempi e token di ogni chiamata, separati per scopo
