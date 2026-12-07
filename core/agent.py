@@ -1933,6 +1933,8 @@ class _Generazione:
     parser: Any
     tool_calls: list[dict[str, Any]]
     stream_error: str | None = None
+    # Il verdetto del transport sull'errore (``StreamEvent.retryable``).
+    errore_riprovabile: bool | None = None
     interrupted: bool = False
     watchdog_hit: bool = False
     done_reason: str = ""
@@ -2603,6 +2605,7 @@ class _Turno:
                                 self.total_usage[key] = value
                     elif ev.kind == "error":
                         gen.stream_error = ev.text
+                        gen.errore_riprovabile = getattr(ev, "retryable", None)
                         break
 
                     if gen.chiusura_passo is not None:
@@ -2792,11 +2795,19 @@ class _Turno:
         if gen.stream_error:
             # Una chiamata caduta non e' un turno perso: la cronologia e i file
             # sono intatti, manca solo la risposta a questo passo.
+            # Il verdetto del transport, se c'e', vince sul testo. Senza, vale
+            # la regola di prima: il testo, e solo per i backend che non
+            # riprovano da soli.
+            if gen.errore_riprovabile is not None:
+                riprovabile = gen.errore_riprovabile
+            else:
+                riprovabile = errore_riprovabile(gen.stream_error) and not getattr(
+                    self.backend, "manages_retries", False
+                )
             if (
                 step < self.max_steps
                 and st.riprese_stream < MAX_RIPRESE_STREAM
-                and errore_riprovabile(gen.stream_error)
-                and not getattr(self.backend, "manages_retries", False)
+                and riprovabile
                 and st.servizio_disponibile
             ):
                 st.riprese_stream += 1
@@ -2809,8 +2820,11 @@ class _Turno:
                     guasto_backend=True,
                 )
                 # Il caso piu' frequente e' il modello che sta entrando in VRAM.
-                if PAUSA_RIPRESA_S:
-                    time.sleep(PAUSA_RIPRESA_S)
+                # A scatti, non un ``sleep`` intero: uno stop premuto in questo
+                # secondo deve arrivare subito, come in ``_wait_retry``.
+                fine_pausa = time.monotonic() + PAUSA_RIPRESA_S
+                while time.monotonic() < fine_pausa and not self.stopped():
+                    time.sleep(min(0.05, max(0.0, fine_pausa - time.monotonic())))
                 return PROSSIMO
             registra_errore(ui_messages, gen.stream_error)
             yield AgentError(gen.stream_error, guasto_backend=True)
