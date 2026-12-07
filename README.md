@@ -52,7 +52,8 @@ core/
   textutils.py         parser <think> incrementale, troncamento, stima token
   session.py           persistenza sessioni (scrittura atomica, debounced)
   memory.py            memoria a lungo termine
-  tools.py             tool, sandbox del workspace, schemi di function calling
+  tools.py             tool, sandbox del workspace, dispatcher (ri-esporta strumenti/)
+  strumenti/           schemi di function calling, guard-rail dei comandi, anteprima, ricerca online
   backend.py           transport Ollama nativo + fallback OpenAI-compatible
   prompts.py           system prompt ed environment header
   agent.py             ciclo agentico a eventi, contesto, sospensione
