@@ -242,33 +242,47 @@ def test_una_finestra_senza_spazio_chiude_il_turno_invece_di_generare():
 # ---------------------------------------------------------------------------
 
 
-def test_la_stessa_chiamata_ripetuta_viene_riconosciuta():
-    from core.agent import RipetizioniTool
+def _ok(nome: str, args: dict, esito: dict):
+    from core.ciclo.avanzamento import Chiamata
 
-    r = RipetizioniTool()
-    assert r.registra("read_file", {"filepath": "a.py"}) == 1
-    assert r.registra("read_file", {"filepath": "a.py"}) == 2
-    assert r.registra("read_file", {"filepath": "b.py"}) == 1
-    assert r.registra("read_file", {"filepath": "a.py"}) == 3
+    return Chiamata(nome, args, True, esito)
+
+
+def test_la_stessa_chiamata_ripetuta_viene_riconosciuta():
+    from core.ciclo.avanzamento import Avanzamento
+
+    a = Avanzamento()
+    lettura = _ok("read_file", {"filepath": "a.py"}, {"filepath": "a.py", "content": "x"})
+    assert a.registra_passo(1, [lettura])
+    assert a.registra_passo(2, [_ok("read_file", {"filepath": "b.py"},
+                                    {"filepath": "b.py", "content": "y"})])
+    for passo in range(3, 6):
+        assert not a.registra_passo(passo, [lettura])
+    assert a.da_avvisare
+    assert a.diagnosi.forma == "ripetizione" and a.diagnosi.quante == 4
 
 
 def test_l_ordine_delle_chiavi_non_fa_due_chiamate_diverse():
     """Un modello che rigenera il JSON non mette gli argomenti nello stesso ordine."""
-    from core.agent import RipetizioniTool
+    from core.ciclo.avanzamento import Avanzamento
 
-    r = RipetizioniTool()
-    r.registra("search_files", {"pattern": "x", "glob": "*.py"})
-    assert r.registra("search_files", {"glob": "*.py", "pattern": "x"}) == 2
+    a = Avanzamento()
+    esito = {"match_count": 1, "matches": ["a.py:1"]}
+    assert a.registra_passo(1, [_ok("search_files", {"pattern": "x", "glob": "*.py"}, esito)])
+    assert not a.registra_passo(2, [_ok("search_files", {"glob": "*.py", "pattern": "x"}, esito)])
 
 
 def test_una_scrittura_rende_di_nuovo_sensata_la_rilettura():
-    from core.agent import RipetizioniTool
+    """A6 della review del 07/12: read, write, read di nuovo e' progresso."""
+    from core.ciclo.avanzamento import Avanzamento
 
-    r = RipetizioniTool()
-    r.registra("read_file", {"filepath": "a.py"})
-    r.registra("read_file", {"filepath": "a.py"})
-    r.dimentica_letture()
-    assert r.registra("read_file", {"filepath": "a.py"}) == 1
+    a = Avanzamento()
+    assert a.registra_passo(1, [_ok("read_file", {"filepath": "a.py"},
+                                    {"filepath": "a.py", "content": "x = 1"})])
+    assert a.registra_passo(2, [_ok("edit_file", {"filepath": "a.py"},
+                                    {"filepath": "a.py", "sha256": "2"})])
+    assert a.registra_passo(3, [_ok("read_file", {"filepath": "a.py"},
+                                    {"filepath": "a.py", "content": "x = 2"})])
 
 
 def test_l_esito_del_tool_non_si_legge_per_sottostringa(tmp_path):

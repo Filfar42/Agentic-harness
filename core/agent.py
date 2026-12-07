@@ -117,12 +117,9 @@ from .ciclo.segnali import (  # noqa: F401 - ri-esportati
     parse_text_tool_calls,
     user_expects_tool_use,
 )
-from .ciclo.stato import (  # noqa: F401 - ri-esportati
+from .ciclo.stato import (
     TOOL_ESPLORATIVI,
-    RipetizioniTool,
-    RitorniDeiFile,
     StatoTurno,
-    _firma,
 )
 
 logger = logging.getLogger(__name__)
@@ -3092,34 +3089,10 @@ class _Turno:
             duration = time.monotonic() - started
 
             ok = _esito_del_tool(result)
-            # La ripetizione si registra **dopo** l'esecuzione e solo se e'
-            # andata bene: rifare una chiamata che era fallita e' legittimo.
-            if ok:
-                if call["name"] in ("write_file", "edit_file"):
-                    # Una scrittura invalida le letture e i fallimenti...
-                    st.ripetizioni.dimentica_letture()
-                    st.ripetizioni.dimentica_fallimenti()
-                    # ...a meno che il "qualcosa" sia tornare indietro.
-                    ritornato = st.ritorni.registra(result)
-                    if (
-                        ritornato is not None
-                        and ritornato[1] >= RitorniDeiFile.SOGLIA
-                        and not st.scattata("oscillazione")
-                    ):
-                        st.segna("oscillazione")
-                        st.oscillazione_dovuta = ritornato
-                else:
-                    quante = st.ripetizioni.registra(call["name"], args)
-                    if quante >= RipetizioniTool.SOGLIA and not st.scattata("ripetizione"):
-                        st.segna("ripetizione")
-                        st.ripetizione_dovuta = (call["name"], quante)
-            else:
-                # Lo stallo piu' comune -- stesso rifiuto, stessa riga, tre
-                # volte -- non lo vedeva nessuna delle altre difese.
-                quante = st.ripetizioni.registra_fallita(call["name"], args)
-                if quante >= RipetizioniTool.SOGLIA_STALLO and not st.scattata("stallo"):
-                    st.segna("stallo")
-                    st.stallo_dovuto = (call["name"], quante)
+            # Ripetizioni, fallimenti ripetuti e file che tornano indietro non
+            # si contano piu' qui: sono diagnosi dell'arbitro del progresso
+            # (``core/ciclo/avanzamento.py``), che le legge dalle chiamate del
+            # passo in ``_dopo_tool``.
             self.verification.record(call["name"], result)
             # Il guard sui file di test ha bisogno di sapere se c'e' una
             # verifica rossa aperta: qui e' l'unico punto che lo sa.

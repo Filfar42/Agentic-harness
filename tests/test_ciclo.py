@@ -60,6 +60,14 @@ def test_dichiarazione_e_richiesta_di_modifica():
     assert segnali.dichiara_completamento("Fatto: ho corretto il bug.")
     assert segnali.chiede_modifiche("correggi il bug in stats.py")
     assert not segnali.chiede_modifiche("cosa fa questa funzione?")
+    # Il giro serale dei log di Qwen4: "scrivi" c'era, ma la richiesta si
+    # dichiarava di sola lettura.
+    giro = ("Sei il revisore del giro serale. Il giro e' di SOLA LETTURA: esporta le "
+            "liste e calcola misure. Se un dato manca, scrivi \"non nei dati\".")
+    assert not segnali.chiede_modifiche(giro)
+    assert not segnali.chiede_modifiche("analizza il modulo, read-only, e scrivi un rapporto")
+    assert not segnali.chiede_modifiche("non toccare i file: scrivi solo cosa cambieresti")
+    assert segnali.chiede_modifiche("scrivi un parser per la sola lettura dei CSV")
 
 
 # ---------------------------------------------------------------------------
@@ -208,6 +216,105 @@ def test_il_riorientamento_concede_l_uscita_e_scatta_una_volta():
     assert stato.uscita_concessa
     assert "read_file(a.py)" in note[0].testo
     assert reti.note_dopo_tool(c) == []
+
+
+# ---------------------------------------------------------------------------
+# Arbitro del progresso (07/12/2026): una misura sola, le forme sono diagnosi
+# ---------------------------------------------------------------------------
+
+
+def _piano(azione: str, **extra: Any) -> av.Chiamata:
+    return _chiamata("manage_plan", {"action": azione, **extra}, {"status": "ok"})
+
+
+def test_il_piano_da_solo_non_azzera_il_contatore():
+    """A7 della review: add/skip all'infinito teneva il turno vivo per sempre."""
+    a = av.Avanzamento()
+    assert a.registra_passo(1, [_piano("set", steps=["a", "b"])]), "il primo set conta"
+    for passo in range(2, 2 + av.CHIUDI_DOPO):
+        testo = f"verifica X, tentativo {passo}"
+        a.registra_passo(passo, [_piano("add" if passo % 2 else "skip", steps=[testo])])
+    assert a.da_chiudere
+
+
+def test_il_piano_dopo_un_effetto_vero_conta_ancora():
+    a = av.Avanzamento()
+    a.registra_passo(1, [_piano("set", steps=["a", "b"])])
+    scrittura = _chiamata("write_file", {"filepath": "a.py"}, {"filepath": "a.py", "sha256": "1"})
+    assert a.registra_passo(2, [scrittura])
+    assert a.registra_passo(3, [_piano("complete", note="fatto")])
+    assert not a.registra_passo(4, [_piano("complete", note="fatto anche b")]), (
+        "due chiusure senza lavoro in mezzo: la seconda non e' progresso")
+
+
+def test_i_comandi_composti_muti_non_sono_progresso():
+    """A6.2: prima contava solo il primo token, quindi ``cd x && ls`` era progresso."""
+    for comando in ("cd src && ls", "cmd /c dir", "cd /work; cat a.py | grep x",
+                    'powershell -Command "Get-ChildItem"'):
+        assert av.comando_muto(comando), comando
+    for comando in ("cd src && pytest", "cmd /c python gen.py", "ls && make"):
+        assert not av.comando_muto(comando), comando
+
+
+def test_le_varianti_di_un_comando_riuscito_non_sono_progresso():
+    """A6.3: ``pytest -q`` e poi ``pytest -q -x`` e' la forma di stallo della docstring."""
+    a = av.Avanzamento()
+    ok = {"esito": "ok"}
+    assert a.registra_passo(1, [_chiamata("run_command", {"command": "pytest -q"}, ok)])
+    for passo, comando in enumerate(("cd /work && pytest -x", "uv run pytest -v",
+                                     "python -m pytest --maxfail=1"), start=2):
+        assert not a.registra_passo(passo, [_chiamata("run_command", {"command": comando}, ok)])
+    assert a.registra_passo(5, [_chiamata("run_command", {"command": "pytest tests/test_a.py"}, ok)])
+
+
+def test_un_tool_rilanciato_dopo_aver_cambiato_il_suo_input_e_progresso():
+    """Il falso positivo dei log di Qwen4 del 07/12: ``sculta`` rilanciato dopo
+    un ``edit_file`` al sorgente si sentiva dire "il risultato e' stato lo stesso"."""
+    a = av.Avanzamento()
+    gira = _chiamata("sculta", {"file": "torre.sculta"}, {"ok": True})
+    assert a.registra_passo(1, [gira])
+    for passo, sha in ((2, "1"), (4, "2"), (6, "3")):
+        modifica = _chiamata("edit_file", {"filepath": "torre.sculta"},
+                             {"filepath": "torre.sculta", "sha256": sha})
+        assert a.registra_passo(passo, [modifica])
+        assert a.registra_passo(passo + 1, [gira])
+    assert a.senza_progresso == 0 and a.diagnosi is None
+    assert not a.registra_passo(8, [gira]), "rilanciarlo e basta, invece, no"
+
+
+def test_l_avviso_scatta_una_volta_per_serie_e_solo_con_una_forma():
+    a = av.Avanzamento()
+    # Tre passi a vuoto tutti diversi: nessuna forma, nessun avviso.
+    for passo, comando in enumerate(("ls", "pwd", "cd x && dir"), start=1):
+        a.registra_passo(passo, [_chiamata("run_command", {"command": comando}, {"esito": "ok"})])
+    assert a.senza_progresso == 3 and a.diagnosi is None and not a.da_avvisare
+    # Una serie con una forma: avvisa, una volta.
+    b = av.Avanzamento()
+    fallita = _chiamata("run_command", {"command": "pytest"}, {"esito": "FALLITO"}, ok=False)
+    for passo in range(1, 4):
+        b.registra_passo(passo, [fallita])
+    stato = StatoTurno(max_passi=30, max_passi_di_servizio=8, avanzamento=b)
+    contesto = reti.ContestoDopo(stato=stato, passo=4, max_passi=30, recuperate=False,
+                                 tool_ctx=SimpleNamespace(plan=[1]), require_plan=False)
+    note = reti.note_dopo_tool(contesto)
+    assert [n.conteggio for n in note] == ["stallo"]
+    assert "`run_command` 3 volte" in note[0].testo
+    b.registra_passo(5, [fallita])
+    assert reti.note_dopo_tool(contesto) == []
+    # Un effetto vero riarma l'avviso.
+    b.registra_passo(6, [_chiamata("write_file", {"filepath": "a.py"},
+                                   {"filepath": "a.py", "sha256": "1"})])
+    assert not b.avvisato
+
+
+def test_la_stessa_lettura_riceve_un_avviso_poi_il_riorientamento(tmp_path):
+    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    passi = [[_call("read_file", {"filepath": "a.py"}, f"r{i}")] for i in range(40)]
+    _eventi, messaggi, _ = _gira(tmp_path, passi, "trova il bug in a.py", max_steps=40,
+                                 require_summary=False)
+    nascosti = [m["content"] for m in messaggi if m.get("hidden")]
+    assert sum("Hai gia' chiamato `read_file`" in t for t in nascosti) == 1
+    assert sum("non e' cambiato niente di verificabile" in t for t in nascosti) == 1
 
 
 # ---------------------------------------------------------------------------

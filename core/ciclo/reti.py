@@ -74,6 +74,7 @@ from .segnali import (
     looks_like_unexecuted_action,
     user_expects_tool_use,
 )
+from .avanzamento import comando_muto
 from .stato import StatoTurno
 
 # Quante volte l'harness insiste perche' una verifica rossa venga riparata,
@@ -418,6 +419,15 @@ class ContestoDopo:
     esempio_delega: Callable[[], str] = lambda: ""
 
 
+# I testi delle tre forme sono quelli di sempre: cambia chi decide quando
+# dirli. ``{oggetto}`` e' il file per l'oscillazione, il tool per le altre due.
+_TESTI_DIAGNOSI = {
+    "oscillazione": OSCILLAZIONE_NUDGE.replace("{file}", "{oggetto}"),
+    "stallo": STALLO_NUDGE.replace("{tool}", "{oggetto}"),
+    "ripetizione": RIPETIZIONE_NUDGE.replace("{tool}", "{oggetto}"),
+}
+
+
 def note_dopo_tool(c: ContestoDopo) -> list[Nota]:
     """Le note da accodare dopo i risultati, nell'ordine in cui vanno lette."""
     st = c.stato
@@ -426,18 +436,15 @@ def note_dopo_tool(c: ContestoDopo) -> list[Nota]:
     if c.recuperate and not st.scattata("json_leak"):
         st.segna("json_leak")
         note.append(Nota("json_leak", JSON_LEAK_NUDGE))
-    if st.ripetizione_dovuta is not None:
-        nome_tool, quante = st.ripetizione_dovuta
-        st.ripetizione_dovuta = None
-        note.append(Nota("ripetizione", RIPETIZIONE_NUDGE.format(tool=nome_tool, quante=quante)))
-    if st.stallo_dovuto is not None:
-        nome_tool, quante = st.stallo_dovuto
-        st.stallo_dovuto = None
-        note.append(Nota("stallo", STALLO_NUDGE.format(tool=nome_tool, quante=quante)))
-    if st.oscillazione_dovuta is not None:
-        nome_file, quante = st.oscillazione_dovuta
-        st.oscillazione_dovuta = None
-        note.append(Nota("oscillazione", OSCILLAZIONE_NUDGE.format(file=nome_file, quante=quante)))
+    # L'arbitro del progresso: una nota sola, che dice la forma della serie a
+    # vuoto in corso (file che torna indietro, errore che si ripete, chiamata
+    # rifatta). Prima erano tre reti, ognuna col suo contatore sul turno intero.
+    diagnosi = st.avanzamento.diagnosi if st.avanzamento.da_avvisare else None
+    if diagnosi is not None and ancora:
+        st.avanzamento.avvisato = True
+        st.segna(diagnosi.forma)
+        note.append(Nota(diagnosi.forma, _TESTI_DIAGNOSI[diagnosi.forma].format(
+            oggetto=diagnosi.oggetto, quante=diagnosi.quante)))
     if (
         c.require_plan and c.enable_nudge and st.multi_step and not st.scattata("piano")
         and not c.tool_ctx.plan and ancora
@@ -473,8 +480,7 @@ def e_una_possibile_scrittura(nome: str, args: dict[str, Any], ok: bool) -> bool
         return True
     if nome == "run_command":
         comando = str(args.get("command") or "")
-        primo = comando.strip().split(" ", 1)[0].rsplit("/", 1)[-1] if comando.strip() else ""
-        muti = {"ls", "dir", "cat", "head", "tail", "echo", "pwd", "which", "find", "grep", "rg",
-                "wc", "tree", "git"}
-        return not looks_like_verification(comando) and primo not in muti
+        if not comando.strip() or comando.strip().split(" ", 1)[0].rsplit("/", 1)[-1] == "git":
+            return False
+        return not looks_like_verification(comando) and not comando_muto(comando)
     return False

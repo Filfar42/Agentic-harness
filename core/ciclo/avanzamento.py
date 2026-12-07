@@ -1,55 +1,118 @@
-"""Monitor di avanzamento: il turno misura se sta andando da qualche parte.
+"""L'arbitro del progresso: il turno misura se sta andando da qualche parte.
 
 Perche' esiste
 --------------
-Le reti contro lo stallo che c'erano gia' -- ripetizione, stallo, oscillazione,
-loop -- riconoscono ciascuna **una forma** di giro a vuoto (la stessa chiamata
-tre volte, lo stesso comando rosso, lo stesso file che torna indietro) e
-scattano **una volta per turno**. Un modello che gira a vuoto variando la forma
--- un ``pytest -q`` e poi un ``pytest -q -x``, una ricerca e poi un'altra, la
-stessa lettura dopo una scrittura inutile -- non ne incontra nessuna, e consuma
-i passi fino al tetto. Nei log di agosto 27 turni sono finiti esattamente al
-tetto (30 o 20) e 54 messaggi dell'utente sono un "continua"; oggi il tetto
-nelle impostazioni e' 100.
+Fino al 07/12/2026 contro il giro a vuoto c'erano quattro reti, ognuna con il
+suo contatore e la sua soglia: ``ripetizione`` (la stessa chiamata riuscita
+tre volte), ``stallo`` (la stessa chiamata fallita tre volte), ``oscillazione``
+(un file che torna a un contenuto gia' avuto) e questo monitor. Le prime tre
+guardavano **la forma** delle chiamate e scattavano una volta per turno; il
+monitor guardava **l'effetto**. Interagivano male:
 
-Qui non si guarda la forma delle chiamate ma il loro **effetto**: a ogni passo
-si chiede se e' successa almeno una cosa verificabile che prima non c'era. Una
-lettura di un file mai letto (o riletto dopo che e' cambiato), una scrittura
-che porta un file a un contenuto mai visto nel turno, una verifica che passa a
-verde per la prima volta, un punto del piano chiuso, una ricerca che trova
-qualcosa di nuovo, un'esplorazione delegata che torna con un referto. Se per
-``RIORIENTA_DOPO`` passi di fila non succede niente, l'harness lo dice con i
-fatti e offre tre uscite; se si arriva a ``CHIUDI_DOPO``, chiude il turno con
-un riepilogo invece di lasciarlo girare.
+* La ripetizione contava le chiamate identiche sull'intero turno, anche con
+  del lavoro vero in mezzo. Nei log di Qwen4 del 07/12 e' scattata una volta
+  sola, ed era un falso positivo: ``sculta`` rilanciato con gli stessi
+  argomenti dopo un ``edit_file`` al file sorgente -- il gesto giusto -- si e'
+  sentito dire "il risultato e' stato lo stesso", che era falso.
+* Il piano azzerava ``senza_progresso``: ``add`` e ``skip`` contavano sempre,
+  quindi un modello che "riorganizza" invece di lavorare non arrivava mai alle
+  soglie (A7 della review del 07/12).
+* Una rilettura dopo una scrittura non contava come progresso perche' la
+  chiave della lettura intera (``a.py:-``) non veniva dimenticata (A6).
+
+Adesso c'e' un arbitro solo. A ogni passo chiede: e' successa almeno una cosa
+verificabile che prima non c'era? Se no, il passo e' "a vuoto". Le reti di
+forma non contano piu' niente da sole: sono **diagnosi** che l'arbitro usa per
+dire *perche'* i passi sono a vuoto, con i testi di sempre.
+
+Le soglie, sui passi a vuoto di fila:
+
+* ``AVVISA_DOPO`` (3): se la serie ha una forma riconoscibile -- un file
+  tornato indietro, la stessa chiamata fallita, la stessa chiamata rifatta
+  senza che niente cambiasse -- lo si dice con i fatti. E' la soglia che le
+  tre reti di forma avevano gia' (terza ripetizione, terzo fallimento); se la
+  serie non ha una forma riconoscibile si tace e si aspetta la soglia dopo.
+* ``RIORIENTA_DOPO`` (6): i fatti e tre uscite, e da li' una chiusura onesta
+  non viene piu' rimandata indietro (``uscita_concessa``).
+* ``CHIUDI_DOPO`` (10): il turno si chiude con un riepilogo.
+
+Le soglie sono costanti con il loro perche', non impostazioni: 6 e 10 stanno
+sopra la mediana dei passi di un turno misurata sui log di agosto (3) e sotto
+il p90 (29). Nei log di Qwen4 del 06-07/12 (22 turni, tetto a 12 passi) la
+serie piu' lunga di passi a vuoto e' stata 3, e in quel punto il modello stava
+davvero ripetendo un ``py_compile`` rosso identico.
+
+Cosa e' progresso
+-----------------
+Un **effetto nuovo**, non una chiamata nuova:
+
+* una scrittura che porta un file a un contenuto mai visto nel turno;
+* una lettura che restituisce un contenuto mai visto per quel file e quella
+  porzione (quindi rileggere dopo una modifica conta, rileggere uguale no);
+* una ricerca o un elenco con un risultato mai visto e non vuoto;
+* un ``run_command`` riuscito, che non sia solo un elenco o una stampa, con
+  un'identita' mai riuscita prima (``pytest -q`` e ``pytest -v -x`` sono la
+  stessa, come in ``core/verifiche.py``);
+* un tool esterno (``esplora``, ``web_search``, ``wiki_search``, ``preview``)
+  con argomenti nuovi;
+* un tool che l'arbitro non conosce per nome (per esempio ``sculta``) che
+  riesce con argomenti nuovi **da quando il disco e' cambiato l'ultima
+  volta**: rilanciarlo dopo aver modificato il suo input e' progresso,
+  rilanciarlo e basta no;
+* la contabilita' -- piano, note, memoria -- solo se dall'ultima volta che ha
+  contato c'e' stato almeno un effetto vero. Il primo ``set`` del turno
+  conta; un ciclo ``add``/``skip`` senza lavoro in mezzo no.
 
 Riferimenti: lo StuckDetector di OpenHands (forme ripetute) e la regola di
 Anthropic sui compiti lunghi ("progresso incrementale verificabile"). La
-scelta di misurare l'effetto e non la forma e' di questo progetto: e' la
-stessa regola per cui il pensiero si regola su cio' che e' gia' successo.
-
-Le soglie sono costanti con il loro perche', non impostazioni: 6 e 10 stanno
-sopra la mediana dei passi di un turno misurata sui log (3) e sotto il p90 (29),
-e un'esplorazione legittima produce progresso a ogni lettura nuova.
+scelta di misurare l'effetto e non la forma e' di questo progetto.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-# Passi di fila senza progresso dopo i quali l'harness lo dice e offre le uscite.
+from ..verifiche import identita_e_ambito
+
+# Passi a vuoto di fila dopo i quali, se la serie ha una forma riconoscibile,
+# l'arbitro dice quale.
+AVVISA_DOPO = 3
+# ...dopo i quali lo dice con i fatti e offre le uscite.
 RIORIENTA_DOPO = 6
 # ...e dopo i quali chiude il turno con un riepilogo.
 CHIUDI_DOPO = 10
 
 # Comandi che non dicono niente di nuovo quando riescono: elencare, stampare un
-# file, cercare con grep. Un loro successo non e' progresso.
+# file, cercare con grep. Un loro successo non e' progresso. Vale per **ogni**
+# pezzo di una riga composta: ``cd src && ls`` e' muto, ``cd src && pytest`` no.
 _COMANDI_MUTI = frozenset({
-    "ls", "dir", "cat", "head", "tail", "echo", "pwd", "which", "type", "find",
-    "grep", "rg", "wc", "tree", "stat", "file", "less", "more",
+    "ls", "dir", "cat", "head", "tail", "echo", "pwd", "which", "where", "type",
+    "find", "grep", "rg", "wc", "tree", "stat", "file", "less", "more", "cd",
+    "true", "printf", "get-childitem", "gci", "get-content", "gc", "select-string",
 })
+# Involucri che lanciano un altro comando: si guarda dentro.
+_INVOLUCRI = re.compile(
+    r"^\s*(?:cmd(?:\.exe)?\s+/[ck]|powershell(?:\.exe)?\s+(?:-\w+\s+)*-c(?:ommand)?|"
+    r"pwsh(?:\.exe)?\s+(?:-\w+\s+)*-c(?:ommand)?|bash\s+-c|sh\s+-c)\s+",
+    re.IGNORECASE,
+)
+_SEPARATORI = re.compile(r"\s*(?:&&|\|\||;|\|)\s*")
+# Opzioni che non cambiano *cosa* un comando fa, solo quando si ferma o quanto
+# parla. Si aggiungono a quelle cosmetiche di ``core/verifiche.py``.
+_OPZIONI_DI_FERMATA = frozenset({"-x", "--exitfirst"})
+
+# Tool di contabilita': registrano lo stato del lavoro, non lo fanno avanzare.
+CONTABILITA = frozenset({"manage_plan", "manage_notes", "manage_memory"})
+_ESTERNI = frozenset({"esplora", "web_search", "wiki_search", "preview"})
+_CONOSCIUTI = frozenset({
+    "write_file", "edit_file", "read_file", "search_files", "list_files", "run_command",
+    "ask_user_question",
+}) | CONTABILITA | _ESTERNI
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +125,21 @@ class Chiamata:
     esito: dict[str, Any]
 
 
+@dataclass(frozen=True, slots=True)
+class Diagnosi:
+    """Perche' gli ultimi passi sono a vuoto, quando ha una forma riconoscibile.
+
+    ``forma`` e' il nome storico della rete (``oscillazione``, ``stallo``,
+    ``ripetizione``): resta quello perche' lo leggono la telemetria e gli
+    script di analisi. ``oggetto`` e' il file o il tool, ``quante`` il conteggio
+    da dire al modello.
+    """
+
+    forma: str
+    oggetto: str
+    quante: int
+
+
 def leggi_esito(risultato: str) -> dict[str, Any]:
     try:
         dati = json.loads(risultato)
@@ -70,21 +148,83 @@ def leggi_esito(risultato: str) -> dict[str, Any]:
     return dati if isinstance(dati, dict) else {}
 
 
+def _firma(nome: str, args: dict[str, Any] | None) -> str:
+    """Identita' di una chiamata: gli argomenti ordinati, cosi' l'ordine delle
+    chiavi che il modello rigenera non fa due chiamate diverse."""
+    try:
+        return nome + json.dumps(args or {}, sort_keys=True, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return nome + repr(args)
+
+
+def _impronta(valore: Any) -> str:
+    try:
+        testo = json.dumps(valore, sort_keys=True, ensure_ascii=False)
+    except (TypeError, ValueError):
+        testo = repr(valore)
+    return hashlib.sha256(testo.encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def comando_muto(comando: str) -> bool:
+    """Il comando si limita a guardare? Ogni pezzo di una riga composta deve esserlo."""
+    comando = " ".join((comando or "").split())
+    if not comando:
+        return True
+    while True:
+        dentro = _INVOLUCRI.sub("", comando, count=1)
+        if dentro == comando:
+            break
+        comando = dentro.strip().strip("\"'")
+    for grezzo in _SEPARATORI.split(comando):
+        pezzo = grezzo.strip().strip("\"'()")
+        if not pezzo:
+            continue
+        primo = pezzo.split(" ", 1)[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if primo.endswith(".exe"):
+            primo = primo[:-4]
+        if primo not in _COMANDI_MUTI:
+            return False
+    return True
+
+
+def identita_comando(comando: str) -> str:
+    """L'identita' di ``core/verifiche.py``, senza le opzioni di fermata."""
+    identita = identita_e_ambito(comando)[0]
+    pezzi = identita.split(" ")
+    return " ".join(p for p in pezzi
+                    if p not in _OPZIONI_DI_FERMATA and not p.startswith("--maxfail"))
+
+
 @dataclass
 class Avanzamento:
-    """Passi senza progresso e memoria di cio' che e' gia' stato visto."""
+    """Passi a vuoto, e memoria di cio' che e' gia' successo nel turno."""
 
     senza_progresso: int = 0
     passi: int = 0
     ultimo_progresso: int = 0
     riorientato: bool = False
-    # File letti da quando sono stati scritti l'ultima volta.
+    avvisato: bool = False
+    # Effetti gia' visti.
     letti: set[str] = field(default_factory=set)
     impronte: dict[str, set[str]] = field(default_factory=dict)
+    ultima_impronta: dict[str, str] = field(default_factory=dict)
+    ritorni: dict[str, int] = field(default_factory=dict)
     ricerche: set[str] = field(default_factory=set)
     comandi_riusciti: set[str] = field(default_factory=set)
     esterni: set[str] = field(default_factory=set)
     piani: set[str] = field(default_factory=set)
+    # Il disco e' cambiato quante volte? Le firme si contano per epoca: rifare
+    # una chiamata dopo una modifica non e' ripeterla.
+    epoca: int = 0
+    firme: dict[str, int] = field(default_factory=dict)
+    fallite: dict[str, int] = field(default_factory=dict)
+    # Tutti i fallimenti del turno, anche di epoche passate: servono al
+    # passaggio di consegne (quali strade sono gia' state provate senza esito).
+    storico_fallite: dict[str, tuple[str, dict[str, Any], int]] = field(default_factory=dict)
+    # La contabilita' ha gia' contato dall'ultimo effetto vero?
+    contabilita_spesa: bool = False
+    # Le forme viste nella serie di passi a vuoto in corso.
+    forme: list[Diagnosi] = field(default_factory=list)
     # Le ultime chiamate, per il testo del sollecito: dire *cosa* non ha
     # prodotto niente vale piu' di dire che non ha prodotto niente.
     ultime: list[str] = field(default_factory=list)
@@ -93,18 +233,30 @@ class Avanzamento:
     def registra_passo(self, passo: int, chiamate: Iterable[Chiamata]) -> bool:
         """Registra il passo e dice se ha fatto progredire il lavoro."""
         self.passi += 1
-        progresso = False
+        reale = contabile = False
+        forme: list[Diagnosi] = []
         for c in chiamate:
-            if self._e_progresso(c):
-                progresso = True
+            if self._e_progresso(c, forme):
+                if c.nome in CONTABILITA:
+                    contabile = True
+                else:
+                    reale = True
             self.ultime.append(_descrivi(c))
         self.ultime = self.ultime[-5:]
+        progresso = reale or (contabile and not self.contabilita_spesa)
+        if reale:
+            self.contabilita_spesa = False
+        elif contabile:
+            self.contabilita_spesa = True
         if progresso:
             self.senza_progresso = 0
             self.ultimo_progresso = passo
             self.riorientato = False
+            self.avvisato = False
+            self.forme = []
         else:
             self.senza_progresso += 1
+            self.forme.extend(forme)
         return progresso
 
     def passo_a_vuoto(self, descrizione: str = "") -> None:
@@ -114,75 +266,140 @@ class Avanzamento:
         if descrizione:
             self.ultime = [*self.ultime, descrizione][-5:]
 
-    def _e_progresso(self, c: Chiamata) -> bool:
+    def _cambia_disco(self) -> None:
+        self.epoca += 1
+        self.firme.clear()
+        self.fallite.clear()
+
+    def _e_progresso(self, c: Chiamata, forme: list[Diagnosi]) -> bool:
+        nome, args, esito = c.nome, c.args or {}, c.esito or {}
+        firma = _firma(nome, args)
         if not c.ok:
+            volte = self.fallite.get(firma, 0) + 1
+            self.fallite[firma] = volte
+            precedente = self.storico_fallite.get(firma)
+            self.storico_fallite[firma] = (nome, dict(args), (precedente[2] if precedente else 0) + 1)
+            if volte >= 2:
+                forme.append(Diagnosi("stallo", nome, volte))
             return False
-        nome, args, esito = c.nome, c.args, c.esito
+        vista = self.firme.get(firma, 0) + 1
+        self.firme[firma] = vista
+
         if nome in ("write_file", "edit_file"):
             percorso = str(esito.get("filepath") or args.get("filepath") or "")
             impronta = str(esito.get("sha256") or "")
-            if not percorso:
+            if not percorso or not impronta:
                 return False
-            self.letti.discard(percorso)
             visti = self.impronte.setdefault(percorso, set())
-            nuovo = bool(impronta) and impronta not in visti
-            if impronta:
-                visti.add(impronta)
+            nuovo = impronta not in visti
+            if not nuovo and impronta != self.ultima_impronta.get(percorso):
+                self.ritorni[percorso] = self.ritorni.get(percorso, 0) + 1
+                forme.append(Diagnosi("oscillazione", percorso, self.ritorni[percorso]))
+            visti.add(impronta)
+            if impronta != self.ultima_impronta.get(percorso):
+                self.ultima_impronta[percorso] = impronta
+                self._cambia_disco()
             return nuovo
+
+        progresso = self._effetto_nuovo(nome, args, esito)
+        if not progresso and vista >= 2 and nome not in CONTABILITA:
+            forme.append(Diagnosi("ripetizione", nome, vista))
+        return progresso
+
+    def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any]) -> bool:
         if nome == "read_file":
             percorso = str(esito.get("filepath") or args.get("filepath") or "")
             # "invariato" e' la cache delle riletture: lo stesso contenuto di
             # prima, cioe' niente di nuovo per definizione.
             if not percorso or esito.get("status") == "invariato":
                 return False
-            chiave = f"{percorso}:{args.get('start_line', '')}-{args.get('end_line', '')}"
+            porzione = f"{args.get('start_line', '')}-{args.get('end_line', '')}"
+            chiave = f"{percorso}:{porzione}:{_impronta(esito.get('content'))}"
             if chiave in self.letti:
                 return False
             self.letti.add(chiave)
-            self.letti.add(percorso)
             return True
         if nome == "search_files":
-            chiave = json.dumps(args, sort_keys=True, ensure_ascii=False)
-            if chiave in self.ricerche:
-                return False
-            self.ricerche.add(chiave)
             trovati = esito.get("match_count")
-            if isinstance(trovati, int):
-                return trovati > 0
             elenco = esito.get("files") or esito.get("matches") or []
-            return any(str(voce) != "(nessuna corrispondenza)" for voce in elenco)
+            if isinstance(trovati, int):
+                pieno = trovati > 0
+            else:
+                pieno = any(str(voce) != "(nessuna corrispondenza)" for voce in elenco)
+            chiave = _firma(nome, args) + _impronta(elenco)
+            nuovo = chiave not in self.ricerche
+            self.ricerche.add(chiave)
+            return nuovo and pieno
         if nome == "list_files":
-            chiave = json.dumps(args, sort_keys=True, ensure_ascii=False)
+            chiave = _firma(nome, args) + _impronta(esito.get("tree") or esito.get("entries"))
             nuovo = chiave not in self.ricerche
             self.ricerche.add(chiave)
             return nuovo
         if nome == "run_command":
-            if esito.get("esito") != "ok":
+            if esito.get("esito") not in (None, "ok"):
                 return False
-            comando = " ".join(str(esito.get("command") or args.get("command") or "").split())
-            primo = comando.split(" ", 1)[0].rsplit("/", 1)[-1] if comando else ""
-            if primo in _COMANDI_MUTI or comando in self.comandi_riusciti:
+            comando = str(esito.get("command") or args.get("command") or "")
+            if comando_muto(comando):
                 return False
-            self.comandi_riusciti.add(comando)
+            identita = identita_comando(comando)
+            if identita in self.comandi_riusciti:
+                return False
+            self.comandi_riusciti.add(identita)
+            # Un comando che fa qualcosa puo' aver cambiato il disco (un
+            # formatter, un generatore): da qui rifare una chiamata non e'
+            # piu' ripeterla.
+            self._cambia_disco()
             return True
         if nome == "manage_plan":
             azione = str(args.get("action") or "").strip().lower()
             if azione in ("complete", "skip"):
                 return True
             if azione in ("set", "add"):
-                chiave = json.dumps(args.get("steps") or args, sort_keys=True, ensure_ascii=False)
+                chiave = _impronta(args.get("steps") or args)
                 nuovo = chiave not in self.piani
                 self.piani.add(chiave)
                 return nuovo
             return False
-        if nome in ("esplora", "web_search", "wiki_search", "preview"):
-            chiave = nome + json.dumps(args, sort_keys=True, ensure_ascii=False)
+        if nome in CONTABILITA:
+            chiave = _firma(nome, args)
+            nuovo = chiave not in self.piani
+            self.piani.add(chiave)
+            return nuovo
+        if nome in _ESTERNI:
+            chiave = _firma(nome, args)
             nuovo = chiave not in self.esterni
             self.esterni.add(chiave)
             return nuovo
+        if nome not in _CONOSCIUTI:
+            # Un tool che l'arbitro non conosce: conta se con questi argomenti
+            # non e' gia' riuscito da quando il disco e' cambiato.
+            return self.firme.get(_firma(nome, args), 0) <= 1
         return False
 
     # --- lettura ------------------------------------------------------------
+    @property
+    def diagnosi(self) -> Diagnosi | None:
+        """La forma della serie a vuoto in corso, la piu' specifica e piu' recente.
+
+        L'ordine e' quello in cui un modello si riconosce piu' facilmente:
+        un file che torna indietro, poi un errore che si ripete, poi una
+        chiamata rifatta. Una serie senza forma riconoscibile non ha diagnosi.
+        """
+        for forma in ("oscillazione", "stallo", "ripetizione"):
+            candidati = [d for d in self.forme if d.forma == forma]
+            if candidati:
+                return max(candidati, key=lambda d: d.quante)
+        return None
+
+    @property
+    def da_avvisare(self) -> bool:
+        return (
+            self.senza_progresso >= AVVISA_DOPO
+            and self.senza_progresso < RIORIENTA_DOPO
+            and not self.avvisato
+            and self.diagnosi is not None
+        )
+
     @property
     def da_riorientare(self) -> bool:
         return self.senza_progresso >= RIORIENTA_DOPO and not self.riorientato
@@ -190,6 +407,17 @@ class Avanzamento:
     @property
     def da_chiudere(self) -> bool:
         return self.senza_progresso >= CHIUDI_DOPO
+
+    def falliti_ripetuti(self, minimo: int = 2) -> list[tuple[str, dict[str, Any], int]]:
+        """Le chiamate fallite almeno ``minimo`` volte nel turno, le piu' insistenti prima."""
+        return sorted(
+            (voce for voce in self.storico_fallite.values() if voce[2] >= minimo),
+            key=lambda voce: -voce[2],
+        )
+
+    def file_scritti(self) -> list[str]:
+        """I file che il turno ha scritto con successo."""
+        return list(self.impronte)
 
 
 def _descrivi(c: Chiamata) -> str:
