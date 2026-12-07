@@ -23,7 +23,7 @@ APP_NAME = "Local Agent Harness"
 # preferenze. 2.31.0 e' stato il merge del fork Qwen; 2.32.0 i passi del
 # turno sul telefono; 2.33.0 Ctrl+C che spegne davvero e la sincronizzazione
 # in diretta; 2.34.0 il workspace legato alla conversazione.
-APP_VERSION = "2.38.1"
+APP_VERSION = "2.39.0"
 
 # --- percorsi di persistenza ------------------------------------------------
 DATA_DIR = Path("chat_sessions")
@@ -277,6 +277,12 @@ def chars_per_token(token: int) -> int:
     """
     return max(0, int(float(token) * 3.6))
 
+# Valore di ``num_gpu`` che vuol dire "lascia decidere a Ollama": e' il massimo
+# del campo nelle impostazioni ed era il default, quindi le preferenze gia'
+# salvate passano da sole al comportamento automatico.
+NUM_GPU_AUTO = 999
+
+
 @dataclass(slots=True)
 class GenParams:
     """Parametri di generazione passati al backend."""
@@ -325,8 +331,15 @@ class GenParams:
             "top_k": int(self.top_k),
             "num_ctx": int(self.num_ctx),
             "num_predict": int(self.max_tokens),
-            "num_gpu": int(self.num_gpu),
         }
+        # 999 (il massimo del campo) o un negativo = "decide Ollama". Mandare
+        # 999 a un modello piu' grande della VRAM (Qwen4-35B-A3B Q4_K_M, 35 GB
+        # su una scheda da 32) obbliga Ollama a tentare tutto in GPU invece di
+        # scaricare da solo una parte in RAM: il caricamento fallisce per
+        # memoria. Omesso, Ollama mette in GPU tutto quello che ci sta, che e'
+        # gia' "tutti gli strati" quando il modello entra.
+        if 0 <= int(self.num_gpu) < NUM_GPU_AUTO:
+            opts["num_gpu"] = int(self.num_gpu)
         if self.presence_penalty:
             opts["presence_penalty"] = float(self.presence_penalty)
         # Qui il nome cambia: fuori e' repetition_penalty, sul filo di Ollama

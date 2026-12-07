@@ -2407,6 +2407,12 @@ def recommended_profile() -> dict[str, Any]:
 
     if fissato:
         suggested_ctx = int(fissato)
+    elif vram.get("offload"):
+        # Con il modello in parte in RAM la VRAM libera e' ~0 per costruzione:
+        # ``context_for_vram`` proporrebbe 8192 e "applica i consigliati"
+        # taglierebbe il contesto senza liberare niente, perche' Ollama
+        # riempirebbe di nuovo la scheda con altri strati. Si conferma.
+        suggested_ctx = int(STATE.settings["num_ctx"])
     elif free_mb:
         suggested_ctx = profiles.context_for_vram(free_mb, mb_per_token)
     else:
@@ -2525,6 +2531,12 @@ def _vram_snapshot() -> dict[str, Any]:
         "total": declared or None,
         "free": (declared - used_mb) if declared else None,
         "models": [str(m.get("name") or m.get("model") or "") for m in loaded],
+        # Un modello caricato con una parte in RAM (``size`` > ``size_vram``):
+        # la scheda e' piena per scelta di Ollama, non perche' il contesto sia
+        # troppo grande. E' il caso normale di una MoE piu' grande della VRAM.
+        "offload": any(
+            int(m.get("size") or 0) > int(m.get("size_vram") or 0) > 0 for m in loaded
+        ),
     }
     return snapshot
 
