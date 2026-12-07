@@ -32,8 +32,5 @@ llama-server vero. Da fare prima di fidarsi:
     # poi un messaggio qualunque dalla UI, transport llamacpp, e nella
     # sessione salvata la traccia think: "usato": "high", "inviato": "xhigh"
 
-Nota: MANIFEST-SHA256.json non e' rigenerato (lo rifa' il costruttore del
-pacchetto).
-
 Backup prima delle modifiche: "Agentic harness_v2.38.0_backup-pre-fix-jinja_2026-09-19.zip"
 (core, server, tests, web).

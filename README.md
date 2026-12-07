@@ -787,7 +787,7 @@ aperta resta com'e'), e un processo che muore durante la scrittura ora costa
 **l'ultimo messaggio** invece di tutta la chat — con un file unico restava un
 JSON illeggibile.
 
-*Nota per gli script di analisi in `claude output/`: leggono
+*Nota per gli script di analisi in `docs/archivio/`: leggono
 `chat_sessions/*.json` aspettandosi la chiave `messages`, che per le
 conversazioni convertite non c'e' piu'. I messaggi vanno letti dal `.jsonl`
 accanto.*
