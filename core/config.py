@@ -422,7 +422,10 @@ DEFAULTS: dict[str, Any] = {
     # Ollama dalle versioni recenti: 'max' per progettare, 'low' per le
     # modifiche meccaniche, dove il pensiero lungo e' solo tempo di GPU buttato.
     "native_think": "auto",
-    "max_agent_loops": 12,
+    # Passi per turno. Era 12, tarato su un 27B denso a 30-60 s per passo. Con
+    # Qwen4-35B-A3B un passo dura 6 s di mediana (p90 23 s) e 5 turni su 23 si
+    # sono fermati a 12 con punti del piano ancora aperti (07/12/2026).
+    "max_agent_loops": 24,
     # workspace
     "workspace_dir": os.getcwd(),
     # Cartelle su cui si e' lavorato di recente, la piu' fresca in testa e la
