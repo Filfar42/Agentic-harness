@@ -1,0 +1,99 @@
+"""Sculta: modellazione 3D per l'agente, attraverso la sua CLI.
+
+Sculta (https://github.com/wrong-nebula/sculta) e' un motore di modellazione
+poliedrica in Rust, pensato per gli agenti: un linguaggio a pipe dichiarativo
+(``box(4, 2, 0.4) | cut(cyl(0.5, 1))``), booleane che restano a tenuta stagna,
+e un renderer da studio senza GPU che fa un PNG in pochi millisecondi.
+
+Si usa la **CLI** e non il server MCP. L'harness non ha un client MCP, e per
+quattro tool non valeva costruirne uno; ma la ragione vera e' un'altra: con la
+CLI il modello sta in un file ``.sculta`` del workspace, e il modello lo
+modifica con ``edit_file`` come qualsiasi altro sorgente. Lo stato vive su
+disco e non in un processo che muore col turno, e un'iterazione e' una
+modifica di due righe invece di uno script riscritto per intero.
+
+L'eseguibile si cerca in quest'ordine:
+
+1. ``sculta_cmd`` nelle impostazioni, se l'utente l'ha scritto;
+2. ``sculta`` sul PATH (il binario nativo, o ``npm i -g sculta-3d``);
+3. ``npx -y sculta-3d``: basta Node 18, il primo avvio scarica ~1 MB.
+
+Se non c'e' nessuno dei tre il tool **non esiste** per il modello: nessuno
+schema, nessuna riga di prompt. Stessa regola della ricerca online -- una porta
+chiusa a chiave descritta ad ogni passo costa token e invita a provarla.
+"""
+
+from __future__ import annotations
+
+import shlex
+import shutil
+from pathlib import Path
+from typing import Any
+
+SCULTA_TOOL = "sculta"
+PACCHETTO_NPM = "sculta-3d"
+
+# Le estensioni che la CLI sa scrivere, divise per flag: ``--out`` per le
+# mesh, ``--render`` per l'anteprima, ``--draw`` per la tavola quotata. La CLI
+# ne accetta **una per flag**, ed e' un limite suo, non nostro.
+ESTENSIONI_MESH = (".glb", ".obj", ".stl", ".3mf", ".step", ".blend")
+FLAG_PER_ESTENSIONE: dict[str, str] = {
+    **dict.fromkeys(ESTENSIONI_MESH, "--out"),
+    ".png": "--render",
+    ".svg": "--draw",
+}
+VISTE = ("quad", "front", "back", "right", "left", "top", "iso")
+UNITA = ("m", "cm", "mm", "um", "in", "ft")
+ARGOMENTI_SPEC = ("deform", "curves", "uv", "remesh", "scene")
+
+# Exit code documentati da ``sculta --help``.
+ESITI = {
+    0: "ok",
+    1: "errore di script, di lettura o di esportazione",
+    2: "uso della CLI non valido",
+    3: "la geometria non e' a tenuta stagna (controllo strict fallito)",
+}
+
+
+def comando(settings: dict[str, Any]) -> list[str] | None:
+    """Il comando con cui lanciare la CLI, o ``None`` se Sculta non c'e'.
+
+    Spento nelle impostazioni vale come assente: e' cosi' che si toglie il
+    tool al modello senza disinstallare niente.
+    """
+    if not settings.get("sculta_enabled", True):
+        return None
+    scritto = str(settings.get("sculta_cmd") or "").strip()
+    if scritto:
+        # Un percorso Windows con le barre rovesciate non sopravvive a shlex
+        # in modalita' POSIX: si spezza a mano solo se serve.
+        parti = shlex.split(scritto, posix=False)
+        parti = [p[1:-1] if len(p) > 1 and p[0] == p[-1] == '"' else p for p in parti]
+        eseguibile = shutil.which(parti[0]) or (
+            parti[0] if Path(parti[0]).is_file() else None
+        )
+        return [eseguibile, *parti[1:]] if eseguibile else None
+    nativo = shutil.which("sculta")
+    if nativo:
+        return [nativo]
+    npx = shutil.which("npx")
+    if npx:
+        return [npx, "-y", PACCHETTO_NPM]
+    return None
+
+
+def argomenti_eval(
+    uscite: dict[str, str], *, scene: bool, view: str, unit: str
+) -> list[str]:
+    """I flag di ``sculta eval`` per le uscite gia' risolte (flag -> percorso)."""
+    args = ["eval", "--strict", "--critique"]
+    if scene:
+        args.append("--scene")
+    if unit:
+        args += ["--unit", unit]
+    for flag in ("--out", "--render", "--draw"):
+        if flag in uscite:
+            args += [flag, uscite[flag]]
+    if view and "--render" in uscite:
+        args += ["--view", view]
+    return args

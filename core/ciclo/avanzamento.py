@@ -175,6 +175,17 @@ class Avanzamento:
                 self.piani.add(chiave)
                 return nuovo
             return False
+        if nome == "sculta":
+            # Un eval rosso non e' avanzamento (la correzione lo e', ed e' un
+            # edit_file); uno verde lo e' la prima volta con quegli argomenti.
+            # Lo stesso file rivalutato dopo una modifica conta gia' per la
+            # modifica, quindi il doppione non serve contarlo.
+            if esito.get("ok") is False or esito.get("error"):
+                return False
+            chiave = nome + json.dumps(args, sort_keys=True, ensure_ascii=False)
+            nuovo = chiave not in self.esterni
+            self.esterni.add(chiave)
+            return nuovo
         if nome in ("esplora", "web_search", "wiki_search", "preview"):
             chiave = nome + json.dumps(args, sort_keys=True, ensure_ascii=False)
             nuovo = chiave not in self.esterni

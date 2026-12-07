@@ -456,6 +456,11 @@ DEFAULTS: dict[str, Any] = {
     "sandbox": "docker",
     "docker_image": "python:3.12-slim",
     "sandbox_network": True,
+    # --- Sculta (modellazione 3D, core/sculta.py) ---
+    # Il tool compare al modello solo se la CLI si trova: sculta_cmd se
+    # scritto, altrimenti ``sculta`` sul PATH, altrimenti ``npx -y sculta-3d``.
+    "sculta_enabled": True,
+    "sculta_cmd": "",
     # --- anteprime ---
     # Il pannello si apre da solo quando l'agente scrive un file con una resa
     # visiva (.md, .html, .svg, immagini, .pdf). Sui file di codice no: dieci

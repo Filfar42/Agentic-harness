@@ -542,6 +542,27 @@ const IMP_SEZIONI = [
           },
         ],
       },
+      {
+        titolo: 'Modellazione 3D (Sculta)',
+        campi: [
+          {
+            k: 'sculta_enabled', tipo: 'interruttore', etichetta: 'Dai all\'agente il tool sculta',
+            descr: 'Modelli 3D in un file <code>.sculta</code>, esportati in .glb, .stl, .step e '
+              + 'renderizzati in .png. Il tool compare solo se l\'harness trova Sculta: '
+              + '<code>sculta</code> sul PATH, oppure Node con <code>npx</code>. Gira sulla macchina, '
+              + 'non nel container, e scrive solo dentro la cartella di lavoro.',
+            cerca: 'sculta 3d modellazione cad mesh glb stl step render',
+          },
+          {
+            k: 'sculta_cmd', tipo: 'testo', etichetta: 'Comando di Sculta', largo: true, mono: true,
+            segnaposto: 'automatico', quando: (c) => c.s.sculta_enabled,
+            nascostaPerche: 'Vale solo con il tool sculta acceso.',
+            descr: 'Vuoto = automatico. Scrivilo per un binario fuori dal PATH, per esempio '
+              + '<code>C:\\tools\\sculta.exe</code>.',
+            cerca: 'sculta_cmd comando percorso binario npx',
+          },
+        ],
+      },
     ],
   },
   {
