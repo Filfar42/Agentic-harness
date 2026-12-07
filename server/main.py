@@ -491,10 +491,12 @@ class AppState:
     def plan(self, session_id: str) -> plan_mod.Plan:
         """Piano di lavoro della conversazione, ricostruito dal disco."""
         session = self.session(session_id)
-        return plan_mod.Plan.from_list(session.get("plan"))
+        return plan_mod.Plan.from_list(session.get("plan"), session.get("contratto"))
 
     def store_plan(self, session_id: str, plan: plan_mod.Plan) -> None:
-        self.session(session_id)["plan"] = plan.to_list()
+        session = self.session(session_id)
+        session["plan"] = plan.to_list()
+        session["contratto"] = dict(plan.contratto)
 
     def notes(self, session_id: str) -> notes_mod.Notes:
         """Foglio di note della conversazione, ricostruito dal disco."""
@@ -985,6 +987,7 @@ class AppState:
             sandbox_network=bool(self.settings["sandbox_network"]),
             deposito_attivo=bool(self.settings["deposito_risultati"]),
             deposito_max_mb=int(self.settings["deposito_max_mb"]),
+            riformula_compito=bool(self.settings.get("riformula_compito", True)),
         )
 
 

@@ -488,7 +488,8 @@ THINK_WATCHDOG_NUDGE = (
 PLAN_NUDGE = (
     "Questa richiesta contiene piu' azioni distinte e non hai un piano.\n"
     "Scrivilo adesso con manage_plan action='set': 3-8 punti, uno per "
-    "obiettivo verificabile, nell'ordine in cui li affronterai. Non e' "
+    "obiettivo verificabile, nell'ordine in cui li affronterai, e accanto "
+    "obiettivo e fatto_quando: il compito riscritto con parole tue. Non e' "
     "burocrazia: e' l'unico posto dove lo stato del lavoro sopravvive: il tuo "
     "ragionamento viene scartato dal contesto ad ogni turno, il piano no. "
     "Serve anche all'utente, che lo vede aggiornarsi mentre lavori.\n"
@@ -525,7 +526,9 @@ sono un fatto: di' a che punto era il lavoro.
 
 Ogni fatto compare una volta sola e in una sola delle tre sezioni. Niente \
 preamboli, scuse, cronologia, parafrasi di testo gia' mostrato o elenchi di \
-intenzioni. Non promettere di fare qualcosa adesso: adesso e' finita.\
+intenzioni. Non promettere di fare qualcosa adesso: adesso e' finita. \
+Scrivi solo testo per l'utente: una chiamata a tool scritta qui non verrebbe \
+eseguita.\
 """
 
 # Iniettato quando il modello sta esplorando a mano da parecchi passi senza

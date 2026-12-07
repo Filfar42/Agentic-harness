@@ -1693,7 +1693,15 @@ def riepilogo_finale(
         # frase mozzata.
         return ""
     p = replace(params, think=False, temperature=0.2, max_tokens=tetto)
-    return service_text(backend, api, p, should_stop=should_stop)
+    testo = service_text(backend, api, p, should_stop=should_stop)
+    # Senza schema dei tool ma con una cronologia piena di chiamate, Qwen4 a
+    # volte continua il lavoro scrivendo le chiamate nel testo
+    # (``<tool_call><function=manage_plan>...``): il 07/12/2026 l'utente ha
+    # ricevuto come "riepilogo" due chiamate XML e uno script di 40 righe. Non
+    # vengono eseguite e non sono un referto: si tolgono, e se non resta
+    # niente vale come riepilogo mancato.
+    pulito, _scartato = strip_tool_wrappers(testo)
+    return pulito
 
 
 def _nome_livello(think: Any) -> str:
@@ -3571,8 +3579,18 @@ WATCHDOG_RATIO = 0.55
 # Il primo passo del turno ha piu' spazio perche' e' l'unico che deve davvero
 # decidere; dal secondo in poi si sta eseguendo, e per eseguire bastano poche
 # centinaia di token.
+#
+# Ritaratura del 07/12/2026 su Qwen4-35B-A3B (7 sessioni, 170 passi tracciati,
+# llama-server): pensa molto meno del 3.8 -- mediana 608 caratteri contro
+# 3.394, massimo 9.636 contro 52.480 -- e i passi lunghi stanno dove si decide
+# (``manage_plan`` p90 6.036 caratteri), che con Qwen4 spesso non e' il primo:
+# prima legge, poi pianifica. L'unica interruzione delle 170 e' caduta proprio
+# li', a 2.004 token, al passo 2 dopo una ``read_file``. Su un backend che non
+# sa continuare il pensiero interrotto si butta e si ripaga, quindi il tetto
+# dei passi successivi sale a 3.000 token (10.800 caratteri): sopra ogni passo
+# misurato, e ancora cinque volte sotto le fughe del 3.8.
 THINK_CEILING_FIRST = 5000
-THINK_CEILING_STEP = 2000
+THINK_CEILING_STEP = 3000
 # Due interruzioni per turno. Alla terza il modello ha evidentemente bisogno di
 # quel pensiero: lo si lascia finire e, se sfora, ci pensa il rilevamento del
 # troncamento -- meglio un turno lento di un turno in cui l'harness e il modello

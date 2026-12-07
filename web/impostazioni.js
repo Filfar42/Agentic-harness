@@ -320,6 +320,12 @@ const IMP_SEZIONI = [
               + 'compiti corti non si fa vedere.',
             cerca: 'plan_gate cancello piano lungo conferma',
           },
+          {
+            k: 'riformula_compito', tipo: 'interruttore', etichetta: 'Fagli riscrivere il compito prima del piano',
+            descr: 'Quando apre un piano, il modello scrive con parole sue l\'obiettivo, quando sarà '
+              + 'fatto e cosa è ambiguo. Resta davanti a lui a ogni passo.',
+            cerca: 'riformula_compito obiettivo fatto quando ambiguita riformula',
+          },
         ],
       },
       {

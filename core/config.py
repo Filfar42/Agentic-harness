@@ -492,6 +492,12 @@ DEFAULTS: dict[str, Any] = {
     # Su un piano lungo il turno si ferma e te lo mostra prima di cominciare:
     # correggerlo costa dieci secondi, valutare trenta passi no.
     "plan_gate": True,
+    # Il primo manage_plan del turno pretende il compito riscritto dal modello:
+    # obiettivo, quando e' fatto, cosa e' ambiguo. Il 07/12/2026 Qwen4 ha letto
+    # "fai un stl con sculta" come "scrivi un generatore STL in Python" e
+    # l'utente ha dovuto chiederlo di nuovo: un "fatto quando" scritto avrebbe
+    # nominato sculta. Vedi ``core/plan.py``, ``Plan.contratto``.
+    "riformula_compito": True,
     # Interrompe un ragionamento che supera il 55% del budget di generazione
     # senza aver chiamato nessun tool. E' la difesa contro il modo di fallire
     # piu' costoso osservato: ottomila token di pensiero e zero azioni.

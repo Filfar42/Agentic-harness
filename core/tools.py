@@ -43,7 +43,7 @@ from .config import Budgets
 from .memory import add_memory, remove_memory
 from .notes import NoteError, Notes
 from . import deposito as deposito_mod
-from .plan import DONE, SKIPPED, Plan, PlanError
+from .plan import DONE, SKIPPED, Plan, PlanError, contratto_da, mancanti_contratto
 from .textutils import smart_truncate, truncate_lines
 from .tool_validation import validate_arguments
 from .jsonsafe import JsonBoundaryError, loads_object
@@ -354,6 +354,12 @@ class ToolContext:
     # comparirebbe in nessun evento; ``agent`` la svuota a tool finiti, quando
     # ha backend, parametri e cronologia sotto mano.
     punti_chiusi: list[dict[str, Any]] = field(default_factory=list)
+    # Il primo manage_plan del turno che apre lavoro (``set``, o ``add`` su un
+    # piano senza punti aperti) pretende il compito riscritto: obiettivo e
+    # fatto_quando. Spento di default -- lo accende il server dall'impostazione
+    # ``riformula_compito`` -- cosi' i test e i sotto-agenti non lo vedono.
+    riformula_compito: bool = False
+    contratto_del_turno: bool = False
     # Il testo intero dei risultati troppo lunghi finisce su disco prima di
     # essere troncato, e il risultato ne porta il percorso. Non cambia di un
     # token quello che entra in contesto: cambia che la coda tagliata smette di
@@ -2749,6 +2755,9 @@ def tool_manage_plan(
     step_id: str = "",
     note: str = "",
     ignore_red: bool = False,
+    obiettivo: str = "",
+    fatto_quando: str = "",
+    ambiguita: str = "",
 ) -> str:
     """Crea e aggiorna il piano di lavoro della conversazione.
 
@@ -2799,6 +2808,29 @@ def tool_manage_plan(
             f"{perche}. La prossima volta puoi ometterlo di nuovo, ma dirlo "
             "costa meno di un fraintendimento."
         )
+    # Il compito riscritto. Un rito, non un invito (vedi ``complete`` e la sua
+    # nota): il primo ``set`` del turno, o un ``add`` che riapre un piano gia'
+    # tutto chiuso -- cioe' una richiesta nuova -- non passa senza. Le voci
+    # scritte in un'altra chiamata dello stesso turno aggiornano quelle salve.
+    contratto = contratto_da(
+        {"obiettivo": obiettivo, "fatto_quando": fatto_quando, "ambiguita": ambiguita}
+    )
+    apre_lavoro = action == "set" or (action == "add" and not ctx.plan.open_steps)
+    if apre_lavoro and ctx.riformula_compito and not ctx.contratto_del_turno:
+        mancanti = mancanti_contratto(contratto)
+        if mancanti:
+            return _err(
+                "Prima di aprire il piano riscrivi il compito con parole tue: "
+                f"manca {', '.join(mancanti)}. Il piano non e' stato toccato.",
+                hint=(
+                    "Richiama manage_plan con gli stessi steps e in piu' "
+                    "obiettivo='cosa vuole davvero l'utente, con i vincoli che "
+                    "ha nominato (tool, file, formato)', fatto_quando='il "
+                    "controllo concreto che dira' che e' finito' e, se c'e', "
+                    "ambiguita='cosa la richiesta non dice e come lo risolvi'. "
+                    "Una frase per voce."
+                ),
+            )
     chiuso_ora: Any = None
     try:
         if action == "set":
@@ -2924,6 +2956,15 @@ def tool_manage_plan(
             )
     except PlanError as exc:
         return _err(str(exc))
+
+    if apre_lavoro and not ctx.contratto_del_turno:
+        # Lavoro nuovo: il compito di prima non vale piu', anche se questa
+        # chiamata non ne scrive uno (con ``riformula_compito`` spento).
+        ctx.plan.contratto = contratto
+        ctx.contratto_del_turno = bool(contratto)
+    elif contratto and action in ("set", "add"):
+        ctx.plan.contratto = {**ctx.plan.contratto, **contratto}
+        ctx.contratto_del_turno = True
 
     ctx.plan_changed()
     # Il piano **non** torna qui dentro. Sta gia' nel blocco di coda, rispedito
@@ -3456,7 +3497,7 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     "search_files": {"pattern", "glob", "subfolder", "output_mode", "context_lines"},
     "run_command": {"command", "timeout_sec"},
     "manage_memory": {"action", "content"},
-    PLAN_TOOL: {"action", "steps", "step_id", "note", "ignore_red"},
+    PLAN_TOOL: {"action", "steps", "step_id", "note", "ignore_red", "obiettivo", "fatto_quando", "ambiguita"},
     NOTES_TOOL: {"action", "text", "ambito"},
     DELEGA_TOOL: {"compito"},
     WIKI_SEARCH_TOOL: {"progetto", "query"},
@@ -3944,6 +3985,21 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                             "verifica rossa attuale non e' pertinente al codice "
                             "(es. vincolo o dipendenza di ambiente non disponibile)."
                         ),
+                    },
+                    "obiettivo": {
+                        "type": "string",
+                        "description": (
+                            "Aprendo il piano: la richiesta con parole tue e i "
+                            "vincoli nominati (tool, file, formato)."
+                        ),
+                    },
+                    "fatto_quando": {
+                        "type": "string",
+                        "description": "Il controllo che dira' che e' finito.",
+                    },
+                    "ambiguita": {
+                        "type": "string",
+                        "description": "Cosa la richiesta non dice.",
                     },
                 },
                 "required": ["action"],

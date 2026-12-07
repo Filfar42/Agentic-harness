@@ -100,6 +100,8 @@ def _read_metadata(path: Path) -> dict[str, Any] | None:
                 raise JsonBoundaryError(f"Invalid storage field: {key}")
         if data.get("preview") is not None and not isinstance(data["preview"], dict):
             raise JsonBoundaryError("Invalid preview")
+        if data.get("contratto") is not None and not isinstance(data["contratto"], dict):
+            raise JsonBoundaryError("Invalid contratto")
         if data.get("checkpoint") is not None and not isinstance(data["checkpoint"], dict):
             raise JsonBoundaryError("Invalid checkpoint")
         if "n_messages" in data and (type(data["n_messages"]) is not int or data["n_messages"] < 0):
@@ -532,6 +534,9 @@ def save_session(state: Any, *, force: bool = False, riscrivi: bool = False) -> 
         # cinque punti non si esaurisce in un turno, e un piano che riparte da
         # zero ad ogni messaggio dell'utente non sarebbe un piano.
         "plan": list(state.get("plan", [])),
+        # Il compito riscritto dal modello quando ha aperto il piano
+        # (``Plan.contratto``): vive e muore col piano.
+        "contratto": dict(state.get("contratto") or {}),
         # Foglio di note del compito: come il piano sopravvive ai turni, e a
         # differenza della cronologia sopravvive anche alla compattazione --
         # e' esattamente il motivo per cui esiste.
@@ -921,6 +926,7 @@ def load_session(state: Any, session_id: str) -> bool:
     state["touched_files"] = set(data.get("touched_files", []))
     state["known_files"] = set(data.get("known_files", []))
     state["plan"] = list(data.get("plan", []))
+    state["contratto"] = dict(data.get("contratto") or {})
     state["notes"] = list(data.get("notes", []))
     sidecar = _load_telemetry(session_id)
     inline = data.get("turn_telemetry")
@@ -966,6 +972,7 @@ def new_session(state: Any) -> str:
     state["touched_files"] = set()
     state["known_files"] = set()
     state["plan"] = []
+    state["contratto"] = {}
     state["notes"] = []
     state["preview"] = None
     state["checkpoint"] = None
