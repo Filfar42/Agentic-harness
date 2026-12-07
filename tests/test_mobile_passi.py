@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_server import client, fake_ollama  # noqa: F401
+
 quickjs = pytest.importorskip("quickjs")
 
 WEB_MOBILE = Path(__file__).resolve().parents[1] / "web_mobile"
@@ -277,15 +279,16 @@ def test_la_barra_superiore_mostra_modello_e_workspace_sola_lettura() -> None:
     assert "onclick" not in blocco_meta
 
 
-def test_il_payload_della_sessione_porta_modello_e_workspace_di_chat() -> None:
+def test_il_payload_della_sessione_porta_modello_e_workspace_di_chat(client) -> None:
     """I due valori arrivano da open_payload: il modello e' quello selezionato
     ora, il workspace e' quello DELLA CHAT (workspace_di), non il globale."""
-    main_py = (
-        Path(__file__).resolve().parents[1] / "server" / "main.py"
-    ).read_text(encoding="utf-8")
-    inizio = main_py.index("def open_payload")
-    fine = main_py.index("\ndef ", inizio + 10)
-    corpo = main_py[inizio:fine]
-    assert '"model"' in corpo
-    assert '"session_workspace"' in corpo
-    assert "workspace_di(" in corpo, "il workspace deve essere quello della chat"
+    from server import main as server_main
+
+    sid = client.post("/api/sessions").json()["session_id"]
+    server_main.STATE.session(sid)["workspace_dir"] = "/cartella/della/chat"
+    server_main.STATE.settings["workspace_dir"] = "/cartella/globale"
+    dati = client.get(f"/api/sessions/{sid}").json()
+    assert dati["model"] == server_main.STATE.settings["model_name"]
+    assert dati["session_workspace"] == "/cartella/della/chat", (
+        "il workspace deve essere quello della chat"
+    )

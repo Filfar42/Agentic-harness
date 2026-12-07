@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core import agent as agent_mod
 from core import backend as backend_mod
+from tests.test_server import client, fake_ollama  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = Path(__file__).resolve().parents[1] / "web"
@@ -93,7 +94,7 @@ def test_i_due_canali_viaggiano_insieme():
     assert [type(e).__name__ for e in eventi] == ["ReasoningDelta", "ContentDelta"]
 
 
-def test_ogni_passo_finisce_con_il_testo_intero():
+def test_ogni_passo_finisce_con_il_testo_intero(tmp_path):
     """La rete di sicurezza degli incrementi.
 
     Un abbonato lento puo' vedersi scartare dei frame (vedi
@@ -101,11 +102,16 @@ def test_ogni_passo_finisce_con_il_testo_intero():
     sbagliato fino alla fine del turno. Il testo completo a fine passo lo
     rimette in pari, e costa un evento per passo.
     """
-    sorgente = (Path(__file__).resolve().parents[1] / "core" / "agent.py").read_text(
-        encoding="utf-8"
-    )
-    assert "yield ReasoningDelta(text=parser.reasoning)" in sorgente
-    assert "yield ContentDelta(text=parser.answer)" in sorgente
+    from core.backend import StreamEvent
+    from tests.test_ciclo import _gira
+
+    passi = [[StreamEvent("reasoning", text=pezzo) for pezzo in ("Devo ", "salutare.")]
+             + [StreamEvent("content", text=pezzo) for pezzo in ("Ciao ", "a ", "tutti.")]]
+    eventi, _, _ = _gira(tmp_path, passi, "saluta")
+    pensiero = [e for e in eventi if isinstance(e, agent_mod.ReasoningDelta) and e.text]
+    risposta = [e for e in eventi if isinstance(e, agent_mod.ContentDelta) and e.text]
+    assert pensiero and pensiero[-1].text == "Devo salutare."
+    assert risposta and risposta[-1].text == "Ciao a tutti."
 
 
 @pytest.mark.parametrize("file", ["app.js", None])
@@ -342,20 +348,21 @@ def test_la_spazzata_dei_container_non_sta_nella_richiesta(tmp_path, monkeypatch
 # ---------------------------------------------------------------------------
 
 
-def test_il_bootstrap_non_parla_col_server_del_modello():
+def test_il_bootstrap_non_parla_col_server_del_modello(client, monkeypatch):
     """Tre viaggi di rete prima di rispondere -- ``status``, ``version``,
     ``streams_tool_calls`` -- volevano dire fino a una decina di secondi di
     **pagina bianca** con il modello su una macchina spenta, mentre tutto
     quello che serve a disegnare l'interfaccia era gia' sul disco dell'harness.
     """
-    sorgente = (Path(__file__).resolve().parents[1] / "server" / "main.py").read_text(
-        encoding="utf-8"
-    )
-    corpo = sorgente[sorgente.index('@app.get("/api/bootstrap")') :]
-    corpo = corpo[: corpo.index("@app.get", 20)]
-    for sonda in ("backend.status()", "backend.ping()", "list_models()", "backend.version()"):
-        assert sonda not in corpo, f"{sonda} deve stare fuori dal bootstrap"
-    assert '"online": None' in corpo
+    from server import main as server_main
+
+    def costruisce() -> None:
+        # Anche solo costruirlo fa sonde di rete con ``transport: auto``.
+        raise AssertionError("il bootstrap ha costruito il backend")
+
+    monkeypatch.setattr(server_main.STATE, "backend", costruisce)
+    dati = client.get("/api/bootstrap").json()
+    assert dati["backend"]["online"] is None
 
 
 def test_il_client_disegna_prima_e_sonda_dopo():

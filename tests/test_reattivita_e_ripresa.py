@@ -31,19 +31,30 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 # ---------------------------------------------------------------------------
 
 
-def test_chat_e_answer_rispondono_con_le_statistiche():
+def test_chat_e_answer_rispondono_con_le_statistiche(client):
     """Il misuratore del contesto restava fermo al valore precedente al
     messaggio appena inviato: l'unico evento ``state`` lo emetteva il
     ``finally`` del worker, cioe' a turno finito. Su un turno da minuti si
     legge per tutto quel tempo un numero che non e' piu' vero -- e una
     conversazione nuova non compare nemmeno nell'elenco a sinistra."""
-    sorgente = (Path(__file__).resolve().parents[1] / "server" / "main.py").read_text(
-        encoding="utf-8"
-    )
-    for rotta in ('@app.post("/api/chat")', '@app.post("/api/answer")'):
-        corpo = sorgente[sorgente.index(rotta) :]
-        corpo = corpo[: corpo.index("@app.", len(rotta))]
-        assert "session_stats(session_id)" in corpo, rotta
+    session_id = server_tests.current_session(client)
+    avvio = client.post("/api/chat", json={"session_id": session_id, "prompt": "ciao"})
+    assert avvio.status_code == 200
+    assert "context" in avvio.json()["stats"] or avvio.json()["stats"], avvio.json()
+    server_tests.read_sse(client.get(f"/api/stream/{session_id}"))
+    # /api/answer: la stessa promessa, su una domanda in attesa.
+    from server import main as server_main
+
+    messaggi = server_main.STATE.messages(session_id)
+    messaggi.append({"role": "assistant", "content": "", "tool_calls": [{
+        "id": "q1", "type": "function",
+        "function": {"name": "ask_user_question", "arguments": '{"question": "quale?"}'},
+    }]})
+    messaggi.append({"role": "pending_question", "tool_call_id": "q1", "question": "quale?"})
+    risposta = client.post("/api/answer", json={"session_id": session_id, "answer": "questa"})
+    assert risposta.status_code == 200, risposta.text
+    assert risposta.json()["stats"]
+    server_tests.read_sse(client.get(f"/api/stream/{session_id}"))
 
 
 def test_il_client_applica_subito_quelle_statistiche():
@@ -355,13 +366,9 @@ def test_non_si_riprende_su_cio_che_si_ripresentera_identico():
 
 def test_le_riprese_sono_contate_e_finite():
     assert agent_mod.MAX_RIPRESE_STREAM == 2
-    sorgente = (Path(__file__).resolve().parents[1] / "core" / "agent.py").read_text(
-        encoding="utf-8"
-    )
-    # Dal 25/09 il conteggio passa da ``_Turno.conta`` (telemetria
-    # ``usage["nudges"]``), non piu' dalla closure ``count_nudge``.
-    assert 'self.conta("ripresa_stream")' in sorgente
-    assert "st.riprese_stream < MAX_RIPRESE_STREAM" in sorgente
+    # Il comportamento (riprese contate in ``usage["nudges"]["ripresa_stream"]``
+    # e mai piu' di MAX_RIPRESE_STREAM) lo misura ``tests/test_ripresa_stream.py``
+    # su un turno vero: qui resta solo il valore della costante.
 
 
 # ---------------------------------------------------------------------------
@@ -377,15 +384,15 @@ def test_il_timing_non_passa_da_basehttpmiddleware():
 
         RuntimeError: Response content shorter than Content-Length
     """
-    sorgente = (Path(__file__).resolve().parents[1] / "server" / "main.py").read_text(
-        encoding="utf-8"
-    )
-    # Solo le righe di codice: il commento sopra la classe spiega proprio
-    # perche' quel decoratore non si usa, e nominarlo non e' usarlo.
-    codice = "\n".join(r for r in sorgente.splitlines() if not r.lstrip().startswith(("#", "*")))
-    assert '@app.middleware("http")' not in codice.replace('``@app.middleware("http")``', "")
-    assert "class ServerTiming:" in sorgente
-    assert "app.add_middleware(ServerTiming)" in sorgente
+    from starlette.middleware.base import BaseHTTPMiddleware
+
+    from server import main as server_main
+
+    classi = [m.cls for m in server_main.app.user_middleware]
+    assert server_main.ServerTiming in classi
+    assert not any(isinstance(c, type) and issubclass(c, BaseHTTPMiddleware) for c in classi)
+    # ``@app.middleware("http")`` registra BaseHTTPMiddleware con una dispatch.
+    assert not any(m.kwargs.get("dispatch") for m in server_main.app.user_middleware)
 
 
 def test_l_intestazione_del_tempo_arriva_lo_stesso(client):

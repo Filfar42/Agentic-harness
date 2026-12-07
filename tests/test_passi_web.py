@@ -14,6 +14,7 @@ Serve ``quickjs`` (e' nelle dipendenze di sviluppo): senza, i test saltano.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -503,15 +504,24 @@ def test_un_blocco_di_soli_pensieri_dice_ha_pensato(lav) -> None:
 
 
 def test_il_desktop_carica_i_passi_prima_di_app_js_con_l_impronta() -> None:
-    radice = WEB.parent
     html = (WEB / "index.html").read_text(encoding="utf-8")
     assert html.index("/static/passi.js") < html.index("/static/app.js")
     assert "/static/passi.css" in html
-    main = (radice / "server" / "main.py").read_text(encoding="utf-8")
-    elenco = main[main.index('for nome in ("app.js"'):]
-    elenco = elenco[: elenco.index("):")]
-    for nome in ("passi.js", "passi.css"):
-        assert nome in elenco, nome
+
+
+def test_ogni_asset_della_pagina_servita_ha_l_impronta() -> None:
+    """La pagina vera, come la riceve il browser: ogni js e css locale porta
+    ``?v=``. Prima il test leggeva l'elenco scritto in ``server/main.py`` e
+    passava anche quando un file nuovo della pagina ne restava fuori."""
+    from fastapi.testclient import TestClient
+
+    from server import main as server_main
+
+    html = TestClient(server_main.app).get("/").text
+    asset = re.findall(r'/static/([\w.-]+\.(?:js|css))(\?v=)?', html)
+    assert {"passi.js", "passi.css", "app.js"} <= {nome for nome, _ in asset}
+    senza = sorted(nome for nome, impronta in asset if not impronta)
+    assert not senza, senza
 
 
 def test_le_vecchie_tendine_dei_tool_non_ci_sono_piu() -> None:

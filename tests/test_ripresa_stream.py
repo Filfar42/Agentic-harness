@@ -159,6 +159,8 @@ def test_le_riprese_restano_due(tmp_path, monkeypatch):
     eventi, _ = _turno(tmp_path, backend, monkeypatch)
     assert eventi[-1].reason == "error"
     assert backend.richieste == agent_mod.MAX_RIPRESE_STREAM + 1
+    # Contate nella telemetria del turno, come ogni altro sollecito.
+    assert eventi[-1].usage["nudges"].get("ripresa_stream") == agent_mod.MAX_RIPRESE_STREAM
 
 
 def test_lo_stop_durante_la_pausa_arriva_subito(tmp_path, monkeypatch):

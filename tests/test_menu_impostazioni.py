@@ -518,16 +518,22 @@ def test_la_diagnostica_copre_i_segreti_e_non_usa_la_rete(client, monkeypatch):
     assert isinstance(dati["conversazioni"], int) and isinstance(dati["memorie"], int)
 
 
-def test_menu_e_importazione_passano_dalla_stessa_porta():
+def test_menu_e_importazione_passano_dalla_stessa_porta(client, monkeypatch):
     """Le conseguenze di un cambio (backend, container, prontezza, cartella)
     stanno in ``_applica_impostazioni``: una seconda porta che le copiasse se ne
-    dimenticherebbe una."""
-    sorgente = (Path(__file__).resolve().parents[1] / "server" / "main.py").read_text(encoding="utf-8")
-    menu = blocco(sorgente, "def update_settings(", "\n\n\n")
-    importa = blocco(sorgente, "def import_settings(", "\n\n\n")
-    assert "_applica_impostazioni(" in menu and "_applica_impostazioni(" in importa
-    assert sorgente.count("STATE.forget_backend()\n") >= 1
-    assert "forget_backend" not in menu and "forget_backend" not in importa
+    dimenticherebbe una. Si misura la conseguenza, non il nome della funzione:
+    cambiare ``timeout_seconds`` deve buttare il backend da entrambe le porte."""
+    from server import main as server_main
+
+    buttati: list[str] = []
+    monkeypatch.setattr(server_main.STATE, "forget_backend", lambda: buttati.append("x"))
+    r = client.post("/api/settings", json={"values": {"timeout_seconds": 321}})
+    assert r.status_code == 200 and len(buttati) == 1
+    r = client.post("/api/settings/import", json={"impostazioni": {"timeout_seconds": 654}})
+    assert r.status_code == 200 and len(buttati) == 2
+    # Nessun cambio vero, nessuna conseguenza.
+    client.post("/api/settings", json={"values": {"timeout_seconds": 654}})
+    assert len(buttati) == 2
 
 
 def test_i_ridisegni_non_tolgono_il_fuoco():
