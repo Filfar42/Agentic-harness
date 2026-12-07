@@ -2309,6 +2309,14 @@ class _Turno:
         )
         st.phase_key = new_phase
         st.retry_reasoning = False
+        # Il watchdog ha due interruzioni **per punto del piano**, non per
+        # turno (``MAX_WATCHDOG_FIRES``). Per turno, in un turno da cento
+        # passi dal terzo taglio in poi nessun passo era piu' protetto; per
+        # punto resta la ragione del tetto -- non contendersi il controllo
+        # all'infinito sullo **stesso** problema -- e ogni punto nuovo torna
+        # sorvegliato. Senza piano la fase non cambia mai: vale per turno.
+        if phase_changed and step > 1:
+            st.watchdog_fires = 0
         if phase_changed:
             self.blocco_libreria = self._blocco_libreria()
 
@@ -3573,10 +3581,13 @@ WATCHDOG_RATIO = 0.55
 # centinaia di token.
 THINK_CEILING_FIRST = 5000
 THINK_CEILING_STEP = 2000
-# Due interruzioni per turno. Alla terza il modello ha evidentemente bisogno di
-# quel pensiero: lo si lascia finire e, se sfora, ci pensa il rilevamento del
-# troncamento -- meglio un turno lento di un turno in cui l'harness e il modello
-# si contendono il controllo all'infinito.
+# Due interruzioni per punto del piano (per turno, se il piano non c'e'): il
+# contatore si azzera in ``_prepara`` quando cambia il punto. Alla terza sullo
+# stesso punto il modello ha evidentemente bisogno di quel pensiero: lo si
+# lascia finire e, se sfora, ci pensa il rilevamento del troncamento -- meglio
+# un passo lento di uno in cui l'harness e il modello si contendono il
+# controllo all'infinito. Era per turno fino al 07/12/2026: scelta
+# dell'utente, dopo la review che lo mostrava scoperto sui turni lunghi.
 MAX_WATCHDOG_FIRES = 2
 # Exit code che segnalano un comando sbagliato, non un progetto rotto.
 # La definizione vive nel registro, insieme al resto delle regole su cosa conta
