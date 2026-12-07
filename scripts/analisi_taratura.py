@@ -8,6 +8,10 @@ tipo e tool; interruzioni del watchdog; esiti dei tool; motivi di fine turno;
 dalla telemetria velocita', tetti toccati (``done_reason == "length"``) per
 scopo della chiamata. Legge e basta.
 """
+# ruff: noqa
+# Script di misura scritto di getto e lanciato a mano sulle sessioni: le regole
+# di stile del progetto valgono per il codice che gira, non per questo. Si
+# lascia com'e' perche' il referto della taratura ne cita i numeri.
 import json, glob, re, statistics as st, collections, sys, os
 D = sys.argv[1] if len(sys.argv) > 1 else "chat_sessions"
 def q(xs,p):
