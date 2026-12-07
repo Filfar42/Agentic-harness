@@ -274,7 +274,13 @@ class Avanzamento:
     def _e_progresso(self, c: Chiamata, forme: list[Diagnosi]) -> bool:
         nome, args, esito = c.nome, c.args or {}, c.esito or {}
         firma = _firma(nome, args)
-        if not c.ok:
+        # ``sculta`` riporta un eval rosso con ``ok: false`` e senza ``error``:
+        # per la busta e' riuscito, per il lavoro no. Si conta come fallita
+        # (la correzione e' un edit_file, e quella si' e' progresso); uno
+        # verde passa dalla regola dei tool sconosciuti, che lo riconta dopo
+        # che il file e' cambiato -- il falso positivo dei log di Qwen4 del 07/12.
+        eval_rosso = nome == "sculta" and (esito.get("ok") is False or bool(esito.get("error")))
+        if not c.ok or eval_rosso:
             volte = self.fallite.get(firma, 0) + 1
             self.fallite[firma] = volte
             precedente = self.storico_fallite.get(firma)

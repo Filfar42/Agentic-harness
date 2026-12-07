@@ -39,6 +39,7 @@ from . import sandbox as sandbox_mod
 from . import atomic
 from . import aggancio, sintassi
 from . import progetto as progetto_mod
+from . import sculta as sculta_mod
 from .config import Budgets
 from .memory import add_memory, remove_memory
 from .notes import NoteError, Notes
@@ -354,6 +355,10 @@ class ToolContext:
     # potrebbe scavalcare l'interruttore: qui, non nello schema, sta la
     # garanzia che spento vuol dire anche non usabile.
     web_search_enabled: bool = False
+    # Il comando con cui lanciare la CLI di Sculta, risolto dal server
+    # all'inizio del turno (``core/sculta.comando``). ``None`` = Sculta non
+    # c'e' o e' spenta: lo schema non lo mostra e il tool rifiuta.
+    sculta_cmd: list[str] | None = None
     # Simboli pubblici comparsi in questo turno: nome -> file che li definisce.
     # Servono a distinguere una verifica verde che misura il codice nuovo da
     # una che misura tutt'altro.
@@ -3449,6 +3454,151 @@ def tool_web_search(
 # Dispatcher
 # ---------------------------------------------------------------------------
 
+SCULTA_TOOL = sculta_mod.SCULTA_TOOL
+# Lo stdout di ``sculta eval`` e' compatto (una riga per parte, una per
+# query): oltre questo c'e' solo un modello con centinaia di parti.
+_SCULTA_MAX_OUTPUT = 8000
+
+
+def tool_sculta(
+    ctx: ToolContext,
+    action: str = "eval",
+    file: str = "",
+    script: str = "",
+    out: list[str] | None = None,
+    scene: bool = True,
+    view: str = "",
+    unit: str = "",
+    topic: str = "",
+) -> str:
+    """Modellazione 3D con la CLI di Sculta: valuta, esporta, mostra.
+
+    Gira sul processo del server come ``web_search``, non nella sandbox: il
+    binario sta sulla macchina dell'harness e nell'immagine Docker no. Le
+    uscite pero' passano da ``resolve_path``, quindi non scrive fuori dal
+    workspace.
+    """
+    cmd = getattr(ctx, "sculta_cmd", None)
+    if not cmd:
+        raise WorkspaceError(
+            "Il tool sculta non e' disponibile: Sculta non e' installata o e' "
+            "spenta nelle impostazioni. Non insistere."
+        )
+    action = (action or "eval").strip().lower()
+    timeout = max(10, int(ctx.timeout_s))
+
+    if action == "spec":
+        args = ["spec"]
+        if topic:
+            if topic not in sculta_mod.ARGOMENTI_SPEC:
+                raise WorkspaceError(
+                    f"topic '{topic}' sconosciuto: usa uno fra "
+                    + ", ".join(sculta_mod.ARGOMENTI_SPEC) + "."
+                )
+            args += ["--topic", topic]
+        proc = _lancia_sculta(ctx, [*cmd, *args], timeout)
+        if proc.returncode != 0:
+            return _err(f"sculta spec e' fallito: {(proc.stderr or proc.stdout).strip()[:2000]}")
+        return _ok({"spec": proc.stdout.strip()})
+
+    if action != "eval":
+        raise WorkspaceError("action deve essere 'eval' o 'spec'.")
+
+    if bool(file) == bool(script):
+        raise WorkspaceError(
+            "Passa esattamente uno fra 'file' (un .sculta del workspace, da "
+            "preferire: lo correggi con edit_file) e 'script' (codice al volo)."
+        )
+    if file:
+        sorgente = resolve_path(ctx.workspace, file)
+        if not sorgente.is_file():
+            raise WorkspaceError(
+                f"'{file}' non esiste. Scrivi lo script con write_file e riprova."
+            )
+    else:
+        sorgente = ensure_scratch(ctx) / "sculta_al_volo.sculta"
+        sorgente.write_text(script, encoding="utf-8")
+
+    uscite: dict[str, str] = {}
+    scritti: list[Path] = []
+    for voce in out or []:
+        destinazione = resolve_path(ctx.workspace, str(voce))
+        flag = sculta_mod.FLAG_PER_ESTENSIONE.get(destinazione.suffix.lower())
+        if flag is None:
+            raise WorkspaceError(
+                f"Estensione di '{voce}' non supportata: usa "
+                + ", ".join(sorted(sculta_mod.FLAG_PER_ESTENSIONE)) + "."
+            )
+        if flag in uscite:
+            raise WorkspaceError(
+                "Al massimo un file per tipo in 'out': una mesh "
+                f"({', '.join(sculta_mod.ESTENSIONI_MESH)}), un .png e un .svg. "
+                "Per un secondo formato fai un'altra chiamata."
+            )
+        destinazione.parent.mkdir(parents=True, exist_ok=True)
+        uscite[flag] = str(destinazione)
+        scritti.append(destinazione)
+    if view and view not in sculta_mod.VISTE:
+        raise WorkspaceError("view deve essere uno fra " + ", ".join(sculta_mod.VISTE) + ".")
+    if unit and unit not in sculta_mod.UNITA:
+        raise WorkspaceError("unit deve essere uno fra " + ", ".join(sculta_mod.UNITA) + ".")
+
+    prima = {p: p.stat().st_mtime_ns if p.exists() else None for p in scritti}
+    args = sculta_mod.argomenti_eval(uscite, scene=bool(scene), view=view, unit=unit)
+    proc = _lancia_sculta(ctx, [*cmd, *args, str(sorgente)], timeout)
+
+    file_scritti = []
+    for p in scritti:
+        if p.exists() and p.stat().st_mtime_ns != prima[p]:
+            file_scritti.append({"path": ctx.touch(p), "bytes": p.stat().st_size})
+    esito = sculta_mod.ESITI.get(proc.returncode, f"exit code {proc.returncode}")
+    risultato: dict[str, Any] = {
+        "ok": proc.returncode == 0,
+        "esito": esito,
+        "output": smart_truncate(proc.stdout.strip(), _SCULTA_MAX_OUTPUT),
+    }
+    if proc.stderr.strip():
+        risultato["stderr"] = smart_truncate(proc.stderr.strip(), 3000)
+    if file_scritti:
+        risultato["file"] = file_scritti
+    if proc.returncode == 3:
+        risultato["hint"] = (
+            "Con --strict una mesh non a tenuta non si esporta. Cause tipiche: "
+            "un taglio che sfiora una faccia (fai il cutter piu' alto del "
+            "pezzo), due solidi uniti che si toccano senza sovrapporsi "
+            "(sovrapponili di 0.02), bevel dopo shell invece che prima."
+        )
+    elif proc.returncode == 1:
+        risultato["hint"] = (
+            "Leggi la riga indicata nell'errore e correggi il file con "
+            "edit_file. Se non ricordi la sintassi, action='spec'."
+        )
+    elif proc.returncode == 0 and any(p.suffix.lower() == ".png" for p in scritti):
+        risultato["hint"] = (
+            "Per far vedere il render all'utente: preview con action='file'."
+        )
+    return _ok(risultato)
+
+
+def _lancia_sculta(
+    ctx: ToolContext, args: list[str], timeout: int
+) -> subprocess.CompletedProcess[str]:
+    try:
+        return run_bounded(
+            args, cwd=str(ctx.base), timeout=timeout, env=sculta_mod.ambiente(args)
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise WorkspaceError(
+            f"Sculta non ha risposto entro {timeout}s. Il primo avvio via npx "
+            "scarica il pacchetto: riprova una volta; se si ripete, semplifica "
+            "il modello (meno segs, meno booleane in serie)."
+        ) from exc
+    except OutputLimitExceeded as exc:
+        raise WorkspaceError(str(exc)) from exc
+    except OSError as exc:
+        raise WorkspaceError(f"Impossibile avviare Sculta: {exc}") from exc
+
+
 ASK_USER_TOOL = "ask_user_question"
 
 # Numero massimo di opzioni proposte: oltre, la scelta smette di essere una
@@ -3503,6 +3653,7 @@ TOOL_IMPLS: dict[str, Callable[..., str]] = {
     DELEGA_TOOL: tool_esplora,
     WIKI_SEARCH_TOOL: tool_wiki_search,
     PREVIEW_TOOL: tool_preview,
+    SCULTA_TOOL: tool_sculta,
 }
 
 # Parametri accettati da ciascun tool: filtra gli argomenti allucinati dal
@@ -3522,6 +3673,7 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     PREVIEW_TOOL: {"action", "path", "command", "port", "url_path", "wait_s"},
     ASK_USER_TOOL: {"question", "options", "allow_multiple"},
     WEB_SEARCH_TOOL: {"query", "max_results"},
+    SCULTA_TOOL: {"action", "file", "script", "out", "scene", "view", "unit", "topic"},
 }
 
 
@@ -4314,6 +4466,90 @@ WEB_SEARCH_TOOLS: list[dict[str, Any]] = [
     }
 ]
 
+# Sculta, come la ricerca online, non sta in TOOLS_SCHEMA: il server aggiunge
+# questo blocco solo quando trova la CLI (``core/sculta.comando``). Senza, il
+# modello non sa che esiste.
+SCULTA_TOOLS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": SCULTA_TOOL,
+            "description": (
+                "Modellazione 3D con Sculta: valuta uno script Sculta-Pipe "
+                "(es. `flange = box(4, 2, 0.4) | cut(cyl(0.5, 1))`), controlla "
+                "che la mesh sia a tenuta stagna e la esporta. Usalo per pezzi "
+                "meccanici, ingranaggi, contenitori, staffe, filettature, "
+                "file .glb/.stl/.step/.3mf/.obj, render .png e tavole .svg "
+                "quotate. Metti lo script in un file .sculta del workspace "
+                "(write_file, poi correzioni con edit_file) e passalo in "
+                "'file'. Se non conosci la sintassi chiama prima "
+                "action='spec': non indovinarla. L'output riporta per ogni "
+                "parte WT (deve essere ok), NM (deve essere 0), volume e "
+                "bounding box: verifica le misure da li'."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["eval", "spec"],
+                        "description": (
+                            "'eval' (default) valuta ed esporta; 'spec' torna "
+                            "il riferimento del linguaggio (~500 token)."
+                        ),
+                    },
+                    "file": {
+                        "type": "string",
+                        "description": "Percorso dello script .sculta nel workspace.",
+                    },
+                    "script": {
+                        "type": "string",
+                        "description": (
+                            "In alternativa a 'file': codice Sculta-Pipe per "
+                            "una prova veloce."
+                        ),
+                    },
+                    "out": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": (
+                            "File da produrre, nel workspace: al massimo una "
+                            "mesh (.glb .stl .step .3mf .obj), un .png "
+                            "(render) e un .svg (tavola quotata)."
+                        ),
+                    },
+                    "scene": {
+                        "type": "boolean",
+                        "description": (
+                            "true (default): esporta tutte le parti con nome. "
+                            "false: solo l'ultima modificata."
+                        ),
+                    },
+                    "view": {
+                        "type": "string",
+                        "enum": list(sculta_mod.VISTE),
+                        "description": "Inquadratura del .png. Default quad (4 viste).",
+                    },
+                    "unit": {
+                        "type": "string",
+                        "enum": list(sculta_mod.UNITA),
+                        "description": (
+                            "Unita' del modello, se lo script non la dichiara "
+                            "con units(\"mm\"). Default metri."
+                        ),
+                    },
+                    "topic": {
+                        "type": "string",
+                        "enum": list(sculta_mod.ARGOMENTI_SPEC),
+                        "description": "Con action='spec': un argomento avanzato.",
+                    },
+                },
+                "required": [],
+            },
+        },
+    }
+]
+
 # Tutti i tool che l'harness sa eseguire, schema condizionale compreso.
 #
 # Non e' la stessa cosa dello schema mandato al modello: quello e' il permesso
@@ -4330,7 +4566,7 @@ WEB_SEARCH_TOOLS: list[dict[str, Any]] = [
 # posto dove un permesso si controlla.
 _TOOL_PARAMETER_SCHEMAS = {
     tool["function"]["name"]: tool["function"]["parameters"]
-    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS)
+    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS)
 }
 for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
     _parameters["additionalProperties"] = False
@@ -4359,9 +4595,10 @@ for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
                 _property["minLength"] = 1
         elif _property.get("type") == "array":
             _property["maxItems"] = 128
+_TOOL_PARAMETER_SCHEMAS[SCULTA_TOOL]["properties"]["out"]["maxItems"] = 3
 
 TOOL_NAMES = frozenset(
-    t["function"]["name"] for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS)
+    t["function"]["name"] for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS)
 )
 
 
@@ -4383,6 +4620,12 @@ TOOL_NAMES = frozenset(
 # le descrizioni in prosa.
 LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
     DELEGA_TOOL: "Manda un esploratore a rispondere a una domanda sul workspace.",
+    SCULTA_TOOL: (
+        "Modellazione 3D: valuta uno script Sculta-Pipe (meglio da un file "
+        ".sculta in 'file'), verifica che la mesh sia a tenuta e la esporta "
+        "in 'out' (.glb/.stl/.step/.3mf/.obj, .png, .svg). action='spec' per "
+        "la sintassi, prima di indovinarla."
+    ),
     WEB_SEARCH_TOOL: (
         "Cerca sul web e torna titolo, URL e snippet dei primi risultati. "
         "Per fatti attuali o esterni al workspace."
@@ -4486,6 +4729,7 @@ TOOLS_SCHEMA_LEAN = lean_tools_schema()
 # ridotti, anche il tool appeso deve esserlo, senno' web_search sarebbe l'unica
 # voce con la descrizione lunga -- e la piu' verbosa dell'elenco.
 WEB_SEARCH_TOOLS_LEAN = lean_tools_schema(WEB_SEARCH_TOOLS)
+SCULTA_TOOLS_LEAN = lean_tools_schema(SCULTA_TOOLS)
 
 
 SNAPSHOT_DEPTH = 3

@@ -84,6 +84,7 @@ generatore di eventi guidabile da una CLI, da un test o da un frontend.
 | `manage_memory` | memoria persistente fra le sessioni |
 | `ask_user_question` | **sospende il turno** e aspetta una scelta dell'utente |
 | `web_search` | ricerca sul web. **Compare solo** se la goccia "Ricerca online" e' accesa per quel messaggio |
+| `sculta` | modellazione 3D con [Sculta](https://github.com/wrong-nebula/sculta): valuta uno script `.sculta`, controlla che la mesh sia a tenuta, esporta .glb/.stl/.step/.3mf/.obj, render .png e tavola .svg. **Compare solo** se l'harness trova la CLI: `sculta` sul PATH, oppure `npx` (scarica `sculta-3d` al primo uso), oppure il comando in Impostazioni → Ambiente → Sandbox → Modellazione 3D |
 | `vault_search` | interroga un vault LLM Wiki registrato senza cambiare workspace. Compare solo se ce n'e' almeno uno |
 
 Tutti i percorsi sono confinati nel workspace da `resolve_path`, che usa

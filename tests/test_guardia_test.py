@@ -262,11 +262,11 @@ def test_ogni_argomento_consentito_e_dichiarato_nello_schema():
     modello lo manda perche' glielo abbiamo promesso, e ``dispatch`` lo scarta
     in silenzio.
     """
-    from core.tools import _ALLOWED_ARGS, TOOLS_SCHEMA, WEB_SEARCH_TOOLS
+    from core.tools import _ALLOWED_ARGS, SCULTA_TOOLS, TOOLS_SCHEMA, WEB_SEARCH_TOOLS
 
     schemi = {
         s["function"]["name"]: set(s["function"]["parameters"].get("properties") or {})
-        for s in [*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS]
+        for s in [*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS]
     }
     disallineati = {}
     for nome, consentiti in _ALLOWED_ARGS.items():

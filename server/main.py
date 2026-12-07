@@ -59,6 +59,7 @@ from core import skills as skills_mod
 from core import plan as plan_mod
 from core import profiles
 from core import sandbox as sandbox_mod
+from core import sculta as sculta_mod
 from core import selezione as selezione_mod
 from core import session as session_mod
 from core import settings as settings_mod
@@ -106,6 +107,8 @@ from core.tools import (
     WIKI_SEARCH_TOOL,
     ToolContext,
     WEB_SEARCH_TOOLS,
+    SCULTA_TOOLS,
+    SCULTA_TOOLS_LEAN,
     WEB_SEARCH_TOOLS_LEAN,
     WorkspaceError,
     is_image,
@@ -850,6 +853,10 @@ class AppState:
             base = [
                 t for t in base if t["function"]["name"] != WIKI_SEARCH_TOOL
             ]
+        if sculta_mod.comando(self.settings):
+            # Sculta segue la stessa regola: lo schema c'e' solo se la CLI si
+            # trova sulla macchina. Senza, il tool potrebbe solo fallire.
+            base = base + (SCULTA_TOOLS_LEAN if snello else SCULTA_TOOLS)
         if not web_search:
             # Goccia "Ricerca online" spenta -> web_search non esiste per il
             # modello: nessuno schema, nessun token pagato per un tool che non
@@ -960,6 +967,7 @@ class AppState:
             # campo la guardia del tool rifiutava ogni chiamata anche col
             # flag vero (bug della sessione 20260822_211656_cdda).
             web_search_enabled=bool(web_search),
+            sculta_cmd=sculta_mod.comando(self.settings),
             memories=self.memories,
             touched_files=self.touched(session_id),
             known_files=self.known(session_id),
@@ -3081,6 +3089,8 @@ def sandbox_status() -> dict[str, Any]:
     info["network"] = bool(STATE.settings["sandbox_network"])
     porte = STATE.preview_ports()
     info["preview_ports"] = list(porte) if porte else None
+    # Il tool sculta sparisce in silenzio se la CLI non si trova: qui si dice.
+    info["sculta"] = sculta_mod.diagnosi(STATE.settings)
     return info
 
 
