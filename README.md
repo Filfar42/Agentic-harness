@@ -47,7 +47,7 @@ server/runner.py       turni in background, slegati dalla connessione
 server/prep.py         lavori lunghi: avvio di Docker, build dell'immagine
 server/nativedialog.py selettore cartelle del sistema operativo
 server/mobile.py       ponte per il telefono: proxa /api/* sul principale, richiede l'associazione
-web/                   frontend: index.html, style.css, app.js, logo (nessuna CDN)
+web/                   frontend: index.html, style.css, app.js (+ prontezza.js, anteprima.js, passi.js...), logo (nessuna CDN)
 web_mobile/            frontend del telefono: elenco, conversazione, risposta alle domande
 core/
   config.py            default, GenParams, budget di contesto

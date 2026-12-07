@@ -26,6 +26,8 @@ from tests.test_server import (  # noqa: F401
     run_and_collect,
 )
 
+from tests.sorgente_web import js_della_pagina
+
 WEB = Path(__file__).resolve().parents[1] / "web"
 
 
@@ -335,7 +337,7 @@ def test_i_file_toccati_sono_gocce_che_aprono_l_anteprima():
 
 
 def test_l_anteprima_si_apre_col_file_senza_un_secondo_clic():
-    js = (WEB / "app.js").read_text(encoding="utf-8")
+    js = js_della_pagina()
     blocco = js[js.index("function renderPreview("):]
     blocco = blocco[: blocco.index("\n/** Mostra un file")]
     assert "openPreview(payload)" in blocco

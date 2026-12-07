@@ -834,7 +834,8 @@ def index() -> Response:
     # versione di prima con niente che lo facesse sospettare.
     for nome in ("app.js", "style.css", "companion.js", "companion.css",
                  "impostazioni.js", "impostazioni.css", "cruscotto.js", "cruscotto.css",
-                 "progetti.js", "progetti.css", "passi.js", "passi.css"):
+                 "progetti.js", "progetti.css", "passi.js", "passi.css",
+                 "prontezza.js", "anteprima.js"):
         html = html.replace(f"/static/{nome}", f"/static/{nome}?v={_impronta(nome)}")
     return Response(
         html,
