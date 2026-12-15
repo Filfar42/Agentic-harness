@@ -169,6 +169,80 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "edit_files",
+            "description": (
+                "Piu' sostituzioni in una chiamata, anche su file diversi, "
+                "applicate tutte o nessuna: se una non si puo' fare (testo non "
+                "trovato, ambiguo, sintassi rotta) il disco resta com'era e "
+                "l'errore dice quale. Stesse regole di edit_file per ogni voce. "
+                "Piu' voci sullo stesso file si applicano in ordine, e ognuna "
+                "vede il risultato della precedente. Usalo quando una modifica "
+                "tocca piu' punti o piu' file insieme (una firma e i suoi "
+                "chiamanti, un nome e i suoi usi)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "edits": {
+                        "type": "array",
+                        "description": "Le sostituzioni, nell'ordine in cui applicarle. Al massimo 32.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "filepath": {"type": "string", "description": "Percorso relativo del file."},
+                                "old_string": {
+                                    "type": "string",
+                                    "description": "Testo esatto da sostituire, indentazione inclusa.",
+                                },
+                                "new_string": {"type": "string", "description": "Testo sostitutivo."},
+                                "replace_all": {
+                                    "type": "boolean",
+                                    "description": "true per sostituire tutte le occorrenze. Default false.",
+                                },
+                            },
+                            "required": ["filepath", "old_string", "new_string"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["edits"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_files",
+            "description": (
+                "Legge fino a 8 file (o porzioni) in una chiamata. Ogni voce "
+                "vale come una read_file; il limite di lunghezza si divide fra "
+                "i file, quindi per un file lungo chiedi un intervallo di righe."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "files": {
+                        "type": "array",
+                        "description": "I file da leggere. Al massimo 8.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "filepath": {"type": "string", "description": "Percorso relativo."},
+                                "start_line": {"type": "integer", "description": "Prima riga, 1-based."},
+                                "end_line": {"type": "integer", "description": "Ultima riga, inclusa."},
+                            },
+                            "required": ["filepath"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["files"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "search_files",
             "description": (
                 "Cerca una espressione regolare in tutti i file del workspace "
@@ -854,6 +928,10 @@ for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
         elif _property.get("type") == "array":
             _property["maxItems"] = 128
 _TOOL_PARAMETER_SCHEMAS[SCULTA_TOOL]["properties"]["out"]["maxItems"] = 3
+_TOOL_PARAMETER_SCHEMAS["edit_files"]["properties"]["edits"]["maxItems"] = 32
+_TOOL_PARAMETER_SCHEMAS["edit_files"]["properties"]["edits"]["minItems"] = 1
+_TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["maxItems"] = 8
+_TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["minItems"] = 1
 
 TOOL_NAMES = frozenset(
     t["function"]["name"] for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS)
@@ -902,6 +980,14 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
         "verifiche finali con run_command."
     ),
     "list_files": "Elenca file e cartelle di una sottocartella del workspace.",
+    "edit_files": (
+        "Piu' sostituzioni, anche su piu' file, tutte o nessuna. Regole di "
+        "edit_file per ogni voce; le voci sullo stesso file si applicano in ordine."
+    ),
+    "read_files": (
+        "Legge fino a 8 file o porzioni in una chiamata; il limite di lunghezza "
+        "si divide fra i file."
+    ),
     "read_file": (
         "Legge un file del workspace. Obbligatorio prima di modificarne uno "
         "esistente. start_line/end_line per leggerne solo una porzione."

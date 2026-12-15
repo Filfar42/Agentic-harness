@@ -437,8 +437,8 @@ delle impostazioni, con l'harness spento: il percorso è in Informazioni.
 - **Transport `ollama`** — usa `POST /api/chat`. E' l'unico endpoint dove
   `num_ctx`, `num_gpu` e `keep_alive` hanno effetto: su `/v1/chat/completions`
   Ollama li ignora senza segnalarlo.
-- **`num_ctx`** — system prompt e schemi dei tool occupano gia' 5-7 mila token
-  (snello 1.604 + 3.702, esteso 1.863 + 4.943): sotto 16k resta poco per il
+- **`num_ctx`** — system prompt e schemi dei tool occupano gia' 6-8 mila token
+  (snello 1.692 + 4.265, esteso 1.952 + 5.614): sotto 16k resta poco per il
   lavoro. Con llama.cpp vale il minore fra questo valore e il `-c` del server.
 - **`keep_alive`** — tenere il modello in VRAM elimina 4-15 s di ricarica ad
   ogni passo agentico. E' l'impostazione con l'effetto percepito maggiore.

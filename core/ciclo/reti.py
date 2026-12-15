@@ -476,7 +476,7 @@ def e_una_possibile_scrittura(nome: str, args: dict[str, Any], ok: bool) -> bool
     """
     if not ok:
         return False
-    if nome in ("write_file", "edit_file", "script"):
+    if nome in ("write_file", "edit_file", "edit_files", "script"):
         return True
     if nome == "run_command":
         comando = str(args.get("command") or "")

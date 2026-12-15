@@ -32,7 +32,7 @@ import sys
 import time
 import threading
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from collections.abc import Callable
@@ -1247,47 +1247,26 @@ def tool_write_file(ctx: ToolContext, filepath: str, content: str = "") -> str:
     return _ok(esito)
 
 
-def tool_edit_file(
-    ctx: ToolContext,
-    filepath: str,
-    old_string: str,
-    new_string: str = "",
-    replace_all: bool = False,
-) -> str:
-    """Sostituzione mirata: molto piu' economica di riscrivere il file intero.
+@dataclass
+class _Sostituzione:
+    """Il risultato di una sostituzione calcolata in memoria, non ancora scritta."""
 
-    Senza ``replace_all`` la sostituzione deve essere univoca, ed e' la
-    guardia giusta per una modifica chirurgica: due occorrenze vogliono dire
-    che il frammento non identifica il punto. Ma per una rinomina la stessa
-    guardia costa un round-trip per ogni occorrenza -- otto chiamate per un
-    simbolo che compare otto volte -- e allargare il frammento per renderlo
-    unico e' lavoro inutile per un'operazione che voleva colpire tutte.
+    nuovo_testo: str
+    inizio: int
+    sostituto: str
+    quante: int
+    tollerante: aggancio.Aggancio | None = None
+
+
+def _calcola_sostituzione(
+    filepath: str, text: str, old_string: str, new_string: str, replace_all: bool,
+) -> _Sostituzione | str:
+    """Dove e come ``old_string`` diventa ``new_string`` in ``text``, o il rifiuto.
+
+    Separata da ``tool_edit_file`` perche' ``edit_files`` applica piu'
+    sostituzioni allo stesso testo in memoria prima di scrivere: le regole di
+    aggancio, ambiguita' e rientro devono essere le stesse, in una copia sola.
     """
-    refusal = _refuse_readonly_write(ctx, filepath)
-    if refusal:
-        return refusal
-    try:
-        path = resolve_path(ctx.workspace, filepath)
-    except WorkspaceError as exc:
-        return _err(str(exc))
-    if not path.exists():
-        return _err(
-            f"Il file '{filepath}' non esiste.",
-            hint="Usa write_file per crearlo da zero.",
-        )
-    if not old_string:
-        return _err(
-            "Parametro 'old_string' mancante o vuoto.",
-            hint="Per creare un file nuovo usa write_file.",
-        )
-
-    try:
-        # Stessa ragione della lettura in edit_file: UnicodeDecodeError non e'
-        # una OSError e sfuggiva al ramo d'errore di questo tool.
-        text = _read_text_bounded(path)
-    except (OSError, WorkspaceError) as exc:
-        return _err(f"Impossibile leggere '{filepath}': {exc}")
-
     occurrences = text.count(old_string)
     # Aggancio tollerante (``core/aggancio.py``): solo spazi, solo tratto unico.
     tollerante: aggancio.Aggancio | None = None
@@ -1351,15 +1330,67 @@ def tool_edit_file(
     # una edit chirurgica come old_string="== 3" / new_string="is not None"
     # indebolisce un assert senza che nessuno dei due frammenti *sia* un assert.
     if tollerante is not None:
-        quante = 1
-        nuovo_testo = text[:tollerante.inizio] + tollerante.sostituto + text[tollerante.fine:]
-        inizio_modifica = tollerante.inizio
-        sostituto_applicato = tollerante.sostituto
-    else:
-        quante = occurrences if replace_all else 1
-        nuovo_testo = text.replace(old_string, new_string or "", quante)
-        inizio_modifica = text.find(old_string)
-        sostituto_applicato = new_string or ""
+        return _Sostituzione(
+            nuovo_testo=text[:tollerante.inizio] + tollerante.sostituto + text[tollerante.fine:],
+            inizio=tollerante.inizio, sostituto=tollerante.sostituto, quante=1,
+            tollerante=tollerante,
+        )
+    quante = occurrences if replace_all else 1
+    return _Sostituzione(
+        nuovo_testo=text.replace(old_string, new_string or "", quante),
+        inizio=text.find(old_string), sostituto=new_string or "", quante=quante,
+    )
+
+
+def tool_edit_file(
+    ctx: ToolContext,
+    filepath: str,
+    old_string: str,
+    new_string: str = "",
+    replace_all: bool = False,
+) -> str:
+    """Sostituzione mirata: molto piu' economica di riscrivere il file intero.
+
+    Senza ``replace_all`` la sostituzione deve essere univoca, ed e' la
+    guardia giusta per una modifica chirurgica: due occorrenze vogliono dire
+    che il frammento non identifica il punto. Ma per una rinomina la stessa
+    guardia costa un round-trip per ogni occorrenza -- otto chiamate per un
+    simbolo che compare otto volte -- e allargare il frammento per renderlo
+    unico e' lavoro inutile per un'operazione che voleva colpire tutte.
+    """
+    refusal = _refuse_readonly_write(ctx, filepath)
+    if refusal:
+        return refusal
+    try:
+        path = resolve_path(ctx.workspace, filepath)
+    except WorkspaceError as exc:
+        return _err(str(exc))
+    if not path.exists():
+        return _err(
+            f"Il file '{filepath}' non esiste.",
+            hint="Usa write_file per crearlo da zero.",
+        )
+    if not old_string:
+        return _err(
+            "Parametro 'old_string' mancante o vuoto.",
+            hint="Per creare un file nuovo usa write_file.",
+        )
+
+    try:
+        # Stessa ragione della lettura in edit_file: UnicodeDecodeError non e'
+        # una OSError e sfuggiva al ramo d'errore di questo tool.
+        text = _read_text_bounded(path)
+    except (OSError, WorkspaceError) as exc:
+        return _err(f"Impossibile leggere '{filepath}': {exc}")
+
+    calcolo = _calcola_sostituzione(filepath, text, old_string, new_string, replace_all)
+    if isinstance(calcolo, str):
+        return calcolo
+    nuovo_testo = calcolo.nuovo_testo
+    inizio_modifica = calcolo.inizio
+    sostituto_applicato = calcolo.sostituto
+    quante = calcolo.quante
+    tollerante = calcolo.tollerante
     refusal = _refuse_test_edit(ctx, filepath, text, nuovo_testo)
     if refusal:
         return refusal
@@ -1408,6 +1439,169 @@ def tool_edit_file(
             "righe_del_nuovo": len((new_string or "").splitlines()) * quante,
         }
     )
+
+
+# Quante modifiche al massimo in una ``edit_files``, e fino a quante il
+# risultato mostra la finestra di ognuna (oltre, solo i conteggi: trenta
+# finestre da trenta righe sarebbero un read_file di tutto).
+MAX_MODIFICHE_INSIEME = 32
+FINESTRE_FINO_A = 6
+
+
+def tool_edit_files(ctx: ToolContext, edits: list[dict[str, Any]]) -> str:
+    """Piu' sostituzioni, anche su piu' file, applicate tutte o nessuna.
+
+    Le regole sono quelle di ``edit_file`` -- aggancio, ambiguita', rientro,
+    test indeboliti, sintassi, sola lettura -- e si controllano tutte **prima**
+    di scrivere: una modifica rifiutata lascia il disco com'era. Piu' modifiche
+    sullo stesso file si applicano in ordine sul testo in memoria, quindi la
+    seconda vede il risultato della prima.
+    """
+    if not isinstance(edits, list) or not edits:
+        return _err("Parametro 'edits' mancante o vuoto.")
+    if len(edits) > MAX_MODIFICHE_INSIEME:
+        return _err(f"Al massimo {MAX_MODIFICHE_INSIEME} modifiche per chiamata.",
+                    hint="Spezza il lavoro in piu' chiamate.")
+
+    # Per file, nell'ordine in cui compaiono.
+    per_file: dict[Path, dict[str, Any]] = {}
+    for indice, voce in enumerate(edits, 1):
+        filepath = str(voce.get("filepath") or "")
+        old_string = str(voce.get("old_string") or "")
+        new_string = str(voce.get("new_string") or "")
+        replace_all = bool(voce.get("replace_all", False))
+        refusal = _refuse_readonly_write(ctx, filepath)
+        if refusal:
+            return refusal
+        try:
+            path = resolve_path(ctx.workspace, filepath)
+        except WorkspaceError as exc:
+            return _err(f"Modifica {indice}: {exc}")
+        if not old_string:
+            return _err(f"Modifica {indice}: 'old_string' vuoto.",
+                        hint="Per creare un file nuovo usa write_file.")
+        stato = per_file.get(path)
+        if stato is None:
+            if not path.is_file():
+                return _err(f"Modifica {indice}: il file '{filepath}' non esiste.",
+                            hint="Usa write_file per crearlo da zero.")
+            try:
+                testo = _read_text_bounded(path)
+            except (OSError, WorkspaceError) as exc:
+                return _err(f"Modifica {indice}: impossibile leggere '{filepath}': {exc}")
+            stato = per_file[path] = {"filepath": filepath, "prima": testo, "dopo": testo,
+                                      "modifiche": []}
+        calcolo = _calcola_sostituzione(filepath, stato["dopo"], old_string, new_string,
+                                        replace_all)
+        if isinstance(calcolo, str):
+            dettaglio = json.loads(calcolo)
+            dettaglio["error"] = f"Modifica {indice} di {len(edits)}: {dettaglio.get('error', '')}"
+            dettaglio["nessuna_scrittura"] = True
+            return _ok(dettaglio)
+        stato["dopo"] = calcolo.nuovo_testo
+        stato["modifiche"].append((indice, calcolo))
+
+    for stato in per_file.values():
+        refusal = _refuse_test_edit(ctx, stato["filepath"], stato["prima"], stato["dopo"])
+        if refusal:
+            return refusal
+        verdetto = sintassi.valuta(stato["filepath"], stato["prima"], stato["dopo"],
+                                   ctx.sintassi_insistite)
+        if verdetto.rifiuta and verdetto.errore is not None:
+            return sintassi.rifiuto(stato["filepath"], verdetto.errore)
+        stato["verdetto"] = verdetto
+
+    # Le scritture, sotto i lock di tutti i file in ordine fisso (niente stallo
+    # fra due turni che toccano gli stessi file in ordine diverso).
+    indici = sorted({hash(str(p)) % len(_FILE_LOCKS) for p in per_file})
+    presi = []
+    try:
+        for i in indici:
+            _FILE_LOCKS[i].acquire()
+            presi.append(i)
+        scritti: list[tuple[Path, str]] = []
+        for path, stato in per_file.items():
+            stile = _stile_a_capo(path)
+            try:
+                atomic.write_text(path, _con_a_capo(stato["dopo"], stile))
+            except OSError as exc:
+                # Tutto o niente: si rimettono i file gia' scritti.
+                for gia, stile_gia in scritti:
+                    try:
+                        atomic.write_text(gia, _con_a_capo(per_file[gia]["prima"], stile_gia))
+                    except OSError:
+                        logger.exception("Ripristino fallito su %s", gia)
+                return _err(f"Scrittura fallita su '{stato['filepath']}': {exc}",
+                            hint="Nessuna delle modifiche e' rimasta applicata.")
+            scritti.append((path, stile))
+    finally:
+        for i in reversed(presi):
+            _FILE_LOCKS[i].release()
+
+    totale = sum(len(st["modifiche"]) for st in per_file.values())
+    risultati = []
+    for path, stato in per_file.items():
+        rel = ctx.touch(path)
+        ctx.known_files.add(rel)
+        record_new_symbols(ctx, rel, stato["prima"], stato["dopo"])
+        voce: dict[str, Any] = {
+            "filepath": rel,
+            "sha256": hashlib.sha256(stato["dopo"].encode("utf-8")).hexdigest(),
+            "sostituzioni": sum(c.quante for _i, c in stato["modifiche"]),
+        }
+        if stato["verdetto"].errore is not None:
+            voce["avviso_sintassi"] = stato["verdetto"].errore.come_dict()
+        agganciate = [i for i, c in stato["modifiche"] if c.tollerante is not None]
+        if agganciate:
+            voce["agganciate_a_meno_di_spazi"] = agganciate
+        if totale <= FINESTRE_FINO_A:
+            # Le finestre si calcolano sul testo finale: per piu' modifiche allo
+            # stesso file la posizione e' quella dell'ultima, che e' la stessa
+            # convenzione di edit_file con replace_all.
+            ultima = stato["modifiche"][-1][1]
+            voce["dopo_la_modifica"] = finestra_modifica(
+                stato["dopo"], stato["dopo"].find(ultima.sostituto) if ultima.sostituto
+                else ultima.inizio, ultima.sostituto, ultima.quante,
+            )
+        risultati.append(voce)
+    return _ok({"status": "ok", "action": "modificati", "modifiche": totale, "files": risultati})
+
+
+MAX_FILE_INSIEME = 8
+
+
+def tool_read_files(ctx: ToolContext, files: list[dict[str, Any]]) -> str:
+    """Piu' letture in una chiamata. Il budget di lettura si divide fra i file.
+
+    Ogni voce e' una ``read_file`` vera (cache delle riletture, file noti,
+    troncamento): cambia solo il tetto, che e' la quota di ognuno.
+    """
+    if not isinstance(files, list) or not files:
+        return _err("Parametro 'files' mancante o vuoto.")
+    if len(files) > MAX_FILE_INSIEME:
+        return _err(f"Al massimo {MAX_FILE_INSIEME} file per chiamata.")
+    originale = ctx.budgets
+    quota = max(2_000, originale.read_file_max_chars // len(files))
+    ctx.budgets = replace(originale, read_file_max_chars=min(quota, originale.read_file_max_chars))
+    try:
+        esiti = []
+        for voce in files:
+            filepath = str(voce.get("filepath") or "")
+            try:
+                path = resolve_path(ctx.workspace, filepath)
+            except WorkspaceError as exc:
+                esiti.append({"filepath": filepath, "error": str(exc)})
+                continue
+            with _FILE_LOCKS[hash(str(path)) % len(_FILE_LOCKS)]:
+                risultato = tool_read_file(ctx, filepath, voce.get("start_line"),
+                                           voce.get("end_line"))
+            try:
+                esiti.append(json.loads(risultato))
+            except ValueError:
+                esiti.append({"filepath": filepath, "error": risultato[:200]})
+    finally:
+        ctx.budgets = originale
+    return _ok({"files": esiti})
 
 
 # Righe mostrate attorno a una modifica, per parte, e tetto complessivo.
@@ -2801,6 +2995,8 @@ TOOL_IMPLS: dict[str, Callable[..., str]] = {
     PREVIEW_TOOL: tool_preview,
     SCULTA_TOOL: tool_sculta,
     SCRIPT_TOOL: tool_script,
+    "edit_files": tool_edit_files,
+    "read_files": tool_read_files,
 }
 
 # Parametri accettati da ciascun tool: filtra gli argomenti allucinati dal
@@ -2822,6 +3018,8 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     WEB_SEARCH_TOOL: {"query", "max_results"},
     SCULTA_TOOL: {"action", "file", "script", "out", "scene", "view", "unit", "topic"},
     SCRIPT_TOOL: {"code", "timeout_sec"},
+    "edit_files": {"edits"},
+    "read_files": {"files"},
 }
 
 

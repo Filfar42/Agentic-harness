@@ -73,6 +73,12 @@ def _filepath(args: dict[str, Any]) -> list[str]:
     return [percorso] if percorso else []
 
 
+def _percorsi_edits(args: dict[str, Any]) -> list[str]:
+    voci = args.get("edits") if isinstance(args.get("edits"), list) else []
+    percorsi = [str(v.get("filepath") or "") for v in voci if isinstance(v, dict)]
+    return list(dict.fromkeys(p for p in percorsi if p))[:32]
+
+
 def _uscite_sculta(args: dict[str, Any]) -> list[str]:
     uscite = args.get("out") or []
     if isinstance(uscite, str):
@@ -121,6 +127,7 @@ class Effetto:
 EFFETTI: dict[str, Effetto] = {
     "write_file": Effetto(percorsi=_filepath),
     "edit_file": Effetto(percorsi=_filepath),
+    "edit_files": Effetto(percorsi=_percorsi_edits),
     # Un comando puo' scrivere ovunque: niente percorsi, ma istantanea ombra.
     "run_command": Effetto(campi=_comando, ripetibile=_verifica_ripetibile),
     # L'anteprima avvia un server che puo' generare file (build, cache).
@@ -135,7 +142,7 @@ EFFETTI: dict[str, Effetto] = {
 # I tool che non toccano il workspace. Stato dell'harness (piano, note,
 # memoria globale) o sola lettura: il diario e l'ombra non servono.
 SENZA_EFFETTI = frozenset({
-    "list_files", "read_file", "search_files", "web_search", "wiki_search",
+    "list_files", "read_file", "read_files", "search_files", "web_search", "wiki_search",
     "esplora", "manage_plan", "manage_notes", "manage_memory",
 })
 

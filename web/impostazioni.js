@@ -109,7 +109,7 @@ const impNomeFinestra = (n) => (n >= 1048576 ? `${n / 1048576}M` : `${n / 1024}k
 // Quanto occupano prompt di sistema e schemi dei tool prima che l'utente abbia
 // scritto una parola: 1.604 + 3.702 token (snello) e 1.863 + 4.943 (esteso),
 // stimati a 3,6 caratteri per token sul testo del 26/09/2026.
-const IMP_PESO_FISSO = 'Prompt di sistema e schemi dei tool ne occupano già 5-7 mila.';
+const IMP_PESO_FISSO = 'Prompt di sistema e schemi dei tool ne occupano già 6-8 mila.';
 
 const IMP_SEZIONI = [
   {

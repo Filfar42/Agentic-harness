@@ -110,7 +110,8 @@ _OPZIONI_DI_FERMATA = frozenset({"-x", "--exitfirst"})
 CONTABILITA = frozenset({"manage_plan", "manage_notes", "manage_memory"})
 _ESTERNI = frozenset({"esplora", "web_search", "wiki_search", "preview"})
 _CONOSCIUTI = frozenset({
-    "write_file", "edit_file", "read_file", "search_files", "list_files", "run_command",
+    "write_file", "edit_file", "edit_files", "read_file", "read_files", "search_files",
+    "list_files", "run_command", "script",
     "ask_user_question",
 }) | CONTABILITA | _ESTERNI
 
@@ -293,26 +294,42 @@ class Avanzamento:
 
         if nome in ("write_file", "edit_file"):
             percorso = str(esito.get("filepath") or args.get("filepath") or "")
-            impronta = str(esito.get("sha256") or "")
-            if not percorso or not impronta:
-                return False
-            visti = self.impronte.setdefault(percorso, set())
-            nuovo = impronta not in visti
-            if not nuovo and impronta != self.ultima_impronta.get(percorso):
-                self.ritorni[percorso] = self.ritorni.get(percorso, 0) + 1
-                forme.append(Diagnosi("oscillazione", percorso, self.ritorni[percorso]))
-            visti.add(impronta)
-            if impronta != self.ultima_impronta.get(percorso):
-                self.ultima_impronta[percorso] = impronta
-                self._cambia_disco()
-            return nuovo
+            return self._scrittura(percorso, str(esito.get("sha256") or ""), forme)
+        if nome == "edit_files":
+            # Una scrittura per file: basta un file portato a un contenuto nuovo.
+            nuovi = [self._scrittura(str(f.get("filepath") or ""), str(f.get("sha256") or ""), forme)
+                     for f in esito.get("files") or [] if isinstance(f, dict)]
+            return any(nuovi)
 
         progresso = self._effetto_nuovo(nome, args, esito)
         if not progresso and vista >= 2 and nome not in CONTABILITA:
             forme.append(Diagnosi("ripetizione", nome, vista))
         return progresso
 
+    def _scrittura(self, percorso: str, impronta: str, forme: list[Diagnosi]) -> bool:
+        """Un file scritto: progresso se il contenuto e' nuovo nel turno."""
+        if not percorso or not impronta:
+            return False
+        visti = self.impronte.setdefault(percorso, set())
+        nuovo = impronta not in visti
+        if not nuovo and impronta != self.ultima_impronta.get(percorso):
+            self.ritorni[percorso] = self.ritorni.get(percorso, 0) + 1
+            forme.append(Diagnosi("oscillazione", percorso, self.ritorni[percorso]))
+        visti.add(impronta)
+        if impronta != self.ultima_impronta.get(percorso):
+            self.ultima_impronta[percorso] = impronta
+            self._cambia_disco()
+        return nuovo
+
     def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any]) -> bool:
+        if nome == "read_files":
+            richieste = args.get("files") if isinstance(args.get("files"), list) else []
+            letti = [
+                self._effetto_nuovo("read_file", r if isinstance(r, dict) else {}, e)
+                for r, e in zip(richieste, esito.get("files") or [], strict=False)
+                if isinstance(e, dict) and "error" not in e
+            ]
+            return any(letti)
         if nome == "read_file":
             percorso = str(esito.get("filepath") or args.get("filepath") or "")
             # "invariato" e' la cache delle riletture: lo stesso contenuto di
