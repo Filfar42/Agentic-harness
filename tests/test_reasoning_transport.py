@@ -195,3 +195,30 @@ def test_native_usage_preserves_missing_and_real_zero_counters(wire, data):
         if data.get(source) is not None:
             expected[target] = data[source]
     assert usage == expected
+
+
+@pytest.mark.parametrize("think", ["low", "medium", "high", "max"])
+def test_llama_effort_declared_only_in_caps_reaches_http(wire, think):
+    """Basalt (Qwen4): /props has no Jinja, only the caps say the field is read."""
+    wire["props"] = {"chat_template": "qwen4 encoder (serve/models/qwen4_encoding.py)",
+                     "chat_template_caps": {"supports_reasoning_effort": True,
+                                            "supports_tool_calls": True}}
+    backend = LlamaCppBackend("http://test")
+    backend.props()
+    params = GenParams(model="qwen4", think=think)
+    report = backend.reasoning_control(params)
+    body, _ = generate(backend, params, wire)
+    assert body["chat_template_kwargs"] == {"reasoning_effort": think}
+    assert report["payload"] == {"chat_template_kwargs": {"reasoning_effort": think}}
+    assert report["support"] == "template_unverified" and report["verified"] is False
+
+
+@pytest.mark.parametrize("value", [False, "true", 1, None])
+def test_llama_caps_need_an_explicit_true(wire, value):
+    wire["props"] = {"chat_template": "qwen4 encoder",
+                     "chat_template_caps": {"supports_reasoning_effort": value}}
+    backend = LlamaCppBackend("http://test")
+    backend.props()
+    params = GenParams(model="qwen4", think="high")
+    body, _ = generate(backend, params, wire)
+    assert "chat_template_kwargs" not in body and "reasoning_effort" not in body
