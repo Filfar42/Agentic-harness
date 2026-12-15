@@ -203,7 +203,10 @@ def profile_for(model: str, *, thinking: bool | None = None) -> Profile:
 # scarica strati sulla CPU e la generazione rallenta di un ordine di grandezza.
 # Meglio un contesto onesto che uno grande e inutilizzabile.
 
-_CTX_STEPS = (8192, 16384, 24576, 32768, 49152, 65536, 98304, 131072)
+_CTX_STEPS = (
+    8192, 16384, 24576, 32768, 49152, 65536, 98304, 131072,
+    196608, 262144, 393216, 524288, 786432, 1048576,
+)
 
 # Margine lasciato libero sulla scheda: buffer di calcolo, frammentazione e il
 # resto del desktop. Senza, il contesto "ci sta" sulla carta e non nei fatti.

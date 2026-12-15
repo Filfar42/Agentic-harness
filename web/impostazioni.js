@@ -98,7 +98,13 @@ const IMP_BADGE = {
   },
 };
 
-const IMP_FINESTRE = [2048, 4096, 8192, 16384, 24576, 32768, 49152, 65536, 98304, 131072];
+const IMP_FINESTRE = [
+  2048, 4096, 8192, 16384, 24576, 32768, 49152, 65536, 98304, 131072,
+  196608, 262144, 393216, 524288, 786432, 1048576,
+];
+
+// 1.048.576 token si legge meglio come "1M" che come "1024k".
+const impNomeFinestra = (n) => (n >= 1048576 ? `${n / 1048576}M` : `${n / 1024}k`);
 
 // Quanto occupano prompt di sistema e schemi dei tool prima che l'utente abbia
 // scritto una parola: 1.604 + 3.702 token (snello) e 1.863 + 4.943 (esteso),
@@ -184,7 +190,7 @@ const IMP_SEZIONI = [
         campi: [
           {
             k: 'num_ctx', tipo: 'scelta', numerico: true, etichetta: 'Finestra di contesto',
-            opzioni: IMP_FINESTRE.map((n) => [String(n), `${n / 1024}k · ${n.toLocaleString('it-IT')} token`]),
+            opzioni: IMP_FINESTRE.map((n) => [String(n), `${impNomeFinestra(n)} · ${n.toLocaleString('it-IT')} token`]),
             descr: (c) => {
               const fissata = state.profilo && state.profilo.server_num_ctx;
               if (c.server === 'llamacpp') {
@@ -207,7 +213,7 @@ const IMP_SEZIONI = [
           },
           {
             k: 'max_tokens', tipo: 'cursore', etichetta: 'Lunghezza massima di una risposta',
-            min: 256, max: 16384, passo: 256, unita: 'token',
+            min: 256, max: 131072, passo: 256, unita: 'token',
             descr: 'Token che il modello può generare in un passo. Se la finestra è quasi piena, '
               + 'l\'harness la riduce da solo.',
             cerca: 'max_tokens num_predict output generazione',
@@ -377,7 +383,7 @@ const IMP_SEZIONI = [
           },
           {
             k: 'compact_max_tokens', tipo: 'numero', etichetta: 'Tetto in token', unita: 'token',
-            min: 0, max: 200000, passo: 4096, dipende: 'compact_history',
+            min: 0, max: 1048576, passo: 4096, dipende: 'compact_history',
             descr: 'Con le finestre grandi la percentuale da sola scatterebbe tardi: con la soglia di '
               + 'serie si riassume al più tardi qui. 0 = nessun tetto.',
             cerca: 'compact_max_tokens tetto token limite',
