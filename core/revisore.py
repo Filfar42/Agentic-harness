@@ -133,6 +133,7 @@ def esegui(
         filtro_comandi=misura_il_progetto,
         on_delega=None,
         on_wiki_search=None,
+        on_lavoratore=None,
     )
     schema = [t for t in tools_schema
               if (t.get("function") or {}).get("name") in TOOL_REVISORE]

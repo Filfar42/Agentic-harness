@@ -350,6 +350,13 @@ const IMP_SEZIONI = [
               + 'risultato arriva al modello insieme all\'esito. Tace se ruff non è installato.',
             cerca: 'diagnostica ruff lint nomi non definiti scritture',
           },
+          {
+            k: 'lavoratori', tipo: 'interruttore', etichetta: 'Lavoratori con perimetro',
+            descr: 'Solo nel profilo capace. Il modello può affidare un pezzo chiuso del lavoro a un '
+              + 'aiutante che scrive solo nei file indicati e gli torna un referto con i file '
+              + 'cambiati e la verifica eseguita. Uno alla volta.',
+            cerca: 'lavoratori lavoratore aiutante sotto agente perimetro delega scrittura',
+          },
         ],
       },
       {

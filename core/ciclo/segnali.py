@@ -29,6 +29,7 @@ REQUIRED_ARGS: dict[str, set[str]] = {
     "read_files": {"files"},
     "processo": {"action"},
     "simboli": {"action"},
+    "lavoratore": {"compito", "file"},
     "script": {"code"},
     "search_files": {"pattern"},
     "run_command": {"command"},

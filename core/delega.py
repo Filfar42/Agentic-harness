@@ -353,6 +353,7 @@ def esegui(
         # ereditava le due porte da cui si aprono altri sotto-turni.
         on_delega=None,
         on_wiki_search=None,
+        on_lavoratore=None,
     )
 
     messaggi: list[dict[str, Any]] = [{"role": "user", "content": compito}]

@@ -54,6 +54,8 @@ from core.tools import (
     SCRIPT_TOOLS_LEAN,
     RICCHI_TOOLS,
     RICCHI_TOOLS_LEAN,
+    LAVORATORE_TOOLS,
+    LAVORATORE_TOOLS_LEAN,
     SCULTA_TOOLS,
     SCULTA_TOOLS_LEAN,
     TOOLS_SCHEMA,
@@ -700,6 +702,10 @@ class AppState:
         if self.settings.get("strumenti_ricchi"):
             # ``processo`` e ``simboli``: un'impostazione, come ``script``.
             base = base + (RICCHI_TOOLS_LEAN if snello else RICCHI_TOOLS)
+        if self.settings.get("lavoratori") and str(self.settings.get("profilo_agente")) == "capace":
+            # Il lavoratore: solo nel profilo capace, dove il modello regge
+            # un compito delegato senza le reti del guidato.
+            base = base + (LAVORATORE_TOOLS_LEAN if snello else LAVORATORE_TOOLS)
         if not web_search:
             # Goccia "Ricerca online" spenta -> web_search non esiste per il
             # modello: nessuno schema, nessun token pagato per un tool che non

@@ -111,7 +111,7 @@ CONTABILITA = frozenset({"manage_plan", "manage_notes", "manage_memory"})
 _ESTERNI = frozenset({"esplora", "web_search", "wiki_search", "preview", "processo"})
 _CONOSCIUTI = frozenset({
     "write_file", "edit_file", "edit_files", "read_file", "read_files", "search_files",
-    "list_files", "run_command", "script", "simboli",
+    "list_files", "run_command", "script", "simboli", "lavoratore",
     "ask_user_question",
 }) | CONTABILITA | _ESTERNI
 
@@ -389,6 +389,11 @@ class Avanzamento:
             nuovo = chiave not in self.esterni
             self.esterni.add(chiave)
             return nuovo
+        if nome == "lavoratore":
+            if esito.get("file_cambiati"):
+                self._cambia_disco()
+                return True
+            return False
         if nome == "manage_plan":
             azione = str(args.get("action") or "").strip().lower()
             if azione in ("complete", "skip"):

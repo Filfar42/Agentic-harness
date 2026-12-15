@@ -36,6 +36,7 @@ from .compaction import (
 
 from . import delega as delega_mod
 from . import revisore as revisore_mod
+from . import lavoratore as lavoratore_mod
 from . import deposito as deposito_mod
 from . import libreria
 from . import pensiero
@@ -979,6 +980,29 @@ class _Turno:
 
             _delega._harness_owned = True
             tool_ctx.on_delega = _delega
+
+        # Il lavoratore (``core/lavoratore.py``): come la delega, ma scrive.
+        # Ha lo stesso profilo del padre e non genera altri lavoratori.
+        if self.abilita_delega and (
+            tool_ctx.on_lavoratore is None
+            or getattr(tool_ctx.on_lavoratore, "_harness_owned", False)
+        ):
+            def _lavoratore(compito: str, perimetro: tuple[str, ...],
+                            fatto_quando: str) -> dict[str, Any]:
+                return lavoratore_mod.esegui(
+                    compito, perimetro, fatto_quando,
+                    backend=backend.scope("lavoratore"),
+                    params=self.params,
+                    tools_schema=self.tools_schema,
+                    tool_ctx=tool_ctx,
+                    env_header=self.env_header,
+                    run_turn=run_turn,
+                    profilo=self.profilo.nome,
+                    should_stop=self.should_stop,
+                )
+
+            _lavoratore._harness_owned = True
+            tool_ctx.on_lavoratore = _lavoratore
 
         # wiki_search si monta come la delega. Il cercatore non riceve ne'
         # delega ne' wiki_search, quindi non c'e' ricorsione possibile.

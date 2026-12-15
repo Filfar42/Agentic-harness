@@ -140,6 +140,9 @@ EFFETTI: dict[str, Effetto] = {
     # Un server in background puo' scrivere (cache, database di prova), come
     # l'anteprima. Niente diario: un processo orfano lo ferma il cambio chat.
     "processo": Effetto(diario=False, campi=_comando),
+    # Un sotto-turno che scrive nel suo perimetro: istantanea ombra dopo,
+    # niente diario (le sue scritture hanno il loro, nel figlio).
+    "lavoratore": Effetto(diario=False),
 }
 
 # I tool che non toccano il workspace. Stato dell'harness (piano, note,

@@ -891,6 +891,39 @@ RICCHI_TOOLS: list[dict[str, Any]] = [
     },
 ]
 
+# Il lavoratore (``core/lavoratore.py``): solo nel profilo capace e con
+# l'impostazione ``lavoratori`` accesa.
+LAVORATORE_TOOLS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "lavoratore",
+            "description": (
+                "Affida un pezzo chiuso del lavoro a un aiutante che scrive codice "
+                "con un contesto suo (fino a 15 passi) e ti torna solo il referto: "
+                "file cambiati, verifica eseguita, esito. Puo' scrivere solo i "
+                "file in 'file' (percorsi o glob). Non vede la conversazione: il "
+                "compito deve bastare da solo. Utile per lavori larghi e "
+                "separabili (i test di un modulo, un adattamento su piu' file); "
+                "non per una modifica da due righe. Gira uno alla volta."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "compito": {"type": "string", "description": "Cosa fare, dove, con quali vincoli."},
+                    "file": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Il perimetro: percorsi o glob che puo' scrivere.",
+                    },
+                    "fatto_quando": {"type": "string", "description": "Il criterio di fine, verificabile."},
+                },
+                "required": ["compito", "file"],
+            },
+        },
+    },
+]
+
 # Il tool ``script`` (``core/strumenti/script.py``): condizionale come Sculta,
 # compare solo con l'impostazione ``tool_script`` accesa.
 SCRIPT_TOOLS: list[dict[str, Any]] = [
@@ -950,7 +983,7 @@ SCRIPT_TOOLS: list[dict[str, Any]] = [
 # posto dove un permesso si controlla.
 _TOOL_PARAMETER_SCHEMAS = {
     tool["function"]["name"]: tool["function"]["parameters"]
-    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS)
+    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS)
 }
 for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
     _parameters["additionalProperties"] = False
@@ -987,10 +1020,12 @@ _TOOL_PARAMETER_SCHEMAS["edit_files"]["properties"]["edits"]["maxItems"] = 32
 _TOOL_PARAMETER_SCHEMAS["edit_files"]["properties"]["edits"]["minItems"] = 1
 _TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["maxItems"] = 8
 _TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["minItems"] = 1
+_TOOL_PARAMETER_SCHEMAS["lavoratore"]["properties"]["file"]["maxItems"] = 20
+_TOOL_PARAMETER_SCHEMAS["lavoratore"]["properties"]["file"]["minItems"] = 1
 
 TOOL_NAMES = frozenset(
     t["function"]["name"]
-    for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS)
+    for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS)
 )
 
 
@@ -1043,6 +1078,10 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
     "processo": (
         "Processi in background con un nome (max 4): start con command, logs, "
         "stop, list. Per server e worker, non per comandi che finiscono."
+    ),
+    "lavoratore": (
+        "Un aiutante che scrive codice nei soli file indicati e torna il "
+        "referto. Per pezzi larghi e separabili; uno alla volta."
     ),
     "simboli": (
         "Dove e' definito un simbolo (definizione), chi lo usa (usi), cosa "
@@ -1149,3 +1188,4 @@ WEB_SEARCH_TOOLS_LEAN = lean_tools_schema(WEB_SEARCH_TOOLS)
 SCULTA_TOOLS_LEAN = lean_tools_schema(SCULTA_TOOLS)
 SCRIPT_TOOLS_LEAN = lean_tools_schema(SCRIPT_TOOLS)
 RICCHI_TOOLS_LEAN = lean_tools_schema(RICCHI_TOOLS)
+LAVORATORE_TOOLS_LEAN = lean_tools_schema(LAVORATORE_TOOLS)

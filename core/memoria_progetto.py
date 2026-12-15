@@ -68,7 +68,7 @@ MAX_TOKEN_MEMORIA = 700
 MOTIVI_DI_CHIUSURA = frozenset({"completed", "max_steps", "stallo"})
 
 # Che cosa conta come "ha lavorato".
-TOOL_DI_SCRITTURA = frozenset({"write_file", "edit_file", "edit_files", "script"})
+TOOL_DI_SCRITTURA = frozenset({"write_file", "edit_file", "edit_files", "script", "lavoratore"})
 AZIONI_CHE_CHIUDONO = frozenset({"complete", "skip"})
 
 TAG_RICHIESTA = "aggiorna_memoria_del_progetto"

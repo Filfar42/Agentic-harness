@@ -135,6 +135,8 @@ from .strumenti.schemi import (
     SCRIPT_TOOLS_LEAN as SCRIPT_TOOLS_LEAN,
     RICCHI_TOOLS as RICCHI_TOOLS,
     RICCHI_TOOLS_LEAN as RICCHI_TOOLS_LEAN,
+    LAVORATORE_TOOLS as LAVORATORE_TOOLS,
+    LAVORATORE_TOOLS_LEAN as LAVORATORE_TOOLS_LEAN,
 )
 
 logger = logging.getLogger(__name__)
@@ -194,6 +196,9 @@ class ToolContext:
     # ciclo agentico, come per ``on_delega``: anche qui servono backend e
     # parametri del turno per far girare il sotto-turno del cercatore.
     on_wiki_search: Callable[..., dict[str, Any]] | None = None
+    # Come si esegue un lavoratore (``core/lavoratore.py``): montato dal ciclo
+    # come la delega. Argomenti: compito, perimetro, fatto_quando.
+    on_lavoratore: Callable[[str, tuple[str, ...], str], dict[str, Any]] | None = None
     # I progetti noti (la chiave "progetti" delle impostazioni): servono al
     # sotto-turno di wiki_search per risolvere il nome in percorso.
     registri_progetti: list[dict[str, Any]] = field(default_factory=list)
@@ -2675,6 +2680,24 @@ def tool_esplora(ctx: ToolContext, compito: str = "") -> str:
 
 
 
+def tool_lavoratore(ctx: ToolContext, compito: str = "", file: list[str] | None = None,
+                    fatto_quando: str = "") -> str:
+    """Affida un compito chiuso, con un perimetro di file, a un sotto-turno che scrive."""
+    from . import lavoratore as lavoratore_mod
+
+    if ctx.on_lavoratore is None:
+        return _err("I lavoratori non sono disponibili in questo turno.")
+    compito = str(compito or "").strip()
+    if len(compito) < 20:
+        return _err("Il compito e' troppo vago.", hint=(
+            "Il lavoratore non vede la conversazione: scrivi cosa fare, dove e "
+            "come capire che e' fatto."))
+    perimetro = lavoratore_mod.normalizza_perimetro(file)
+    if isinstance(perimetro, str):
+        return _err(perimetro)
+    return _ok(ctx.on_lavoratore(compito, perimetro, str(fatto_quando or "")))
+
+
 def tool_wiki_search(
     ctx: ToolContext,
     progetto: str = "",
@@ -3167,6 +3190,7 @@ TOOL_IMPLS: dict[str, Callable[..., str]] = {
     "read_files": tool_read_files,
     "processo": tool_processo,
     "simboli": tool_simboli,
+    "lavoratore": tool_lavoratore,
 }
 
 # Parametri accettati da ciascun tool: filtra gli argomenti allucinati dal
@@ -3192,6 +3216,7 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     "read_files": {"files"},
     "processo": {"action", "name", "command", "lines", "attesa_sec"},
     "simboli": {"action", "nome", "percorso"},
+    "lavoratore": {"compito", "file", "fatto_quando"},
 }
 
 
