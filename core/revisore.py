@@ -110,7 +110,8 @@ def esegui(
     """
     from . import delega as delega_mod
     from .agent import StepStarted
-    from .ciclo.profilo import CAPACE, misura_il_progetto
+    from .ciclo.profilo import CAPACE, comando_di_sola_verifica
+    from .strumenti import istantanea
     from .textutils import strip_think
 
     params_figlio = delega_mod.parametri_figlio(params, backend)
@@ -130,7 +131,7 @@ def esegui(
         budgets=budgets,
         tool_consentiti=frozenset(TOOL_REVISORE),
         readonly_request=True,
-        filtro_comandi=misura_il_progetto,
+        filtro_comandi=comando_di_sola_verifica,
         on_delega=None,
         on_wiki_search=None,
         on_lavoratore=None,
@@ -139,6 +140,7 @@ def esegui(
               if (t.get("function") or {}).get("name") in TOOL_REVISORE]
     messaggi: list[dict[str, Any]] = [{"role": "user", "content": testo_compito}]
     passi = 0
+    prima = istantanea.fotografa(tool_ctx.base)
     for evento in run_turn(
         backend=backend,
         params=params_figlio,
@@ -173,8 +175,21 @@ def esegui(
             risposta = strip_think(str(msg.get("content") or "")).strip()
             if risposta:
                 break
+    # Il revisore non deve cambiare il progetto. Se e' successo (le prove che
+    # esegue sono codice, e il codice puo' scrivere), l'autore deve saperlo:
+    # il 15/12 ha visto le prove verdi e ha concluso che il revisore sbagliava.
+    toccati = istantanea.cambiati(prima, istantanea.fotografa(tool_ctx.base))
     if not risposta or NESSUN_RILIEVO in risposta.upper():
-        return {"rilievi": "", "passi": passi}
+        risposta = ""
     if len(risposta) > MAX_RILIEVI_CHARS:
         risposta = risposta[:MAX_RILIEVI_CHARS] + "\n[rilievi troncati]"
-    return {"rilievi": risposta, "passi": passi}
+    if toccati:
+        risposta = (risposta + "\n\n" if risposta else "") + (
+            "ATTENZIONE: durante la revisione sono cambiati questi file del progetto, "
+            "che il revisore non doveva toccare: " + ", ".join(toccati[:12])
+            + ". Rileggili: se le prove ora passano puo' essere per questa modifica, "
+            "non per il tuo codice. Decidi tu se tenerla.")
+    esito: dict[str, Any] = {"rilievi": risposta, "passi": passi}
+    if toccati:
+        esito["file_toccati"] = toccati
+    return esito

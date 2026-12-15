@@ -107,7 +107,9 @@ def esegui(
 ) -> dict[str, Any]:
     from . import delega as delega_mod
     from .agent import StepStarted
+    from .strumenti import istantanea
     from .textutils import strip_think
+    from .tools import fuori_perimetro
 
     params_figlio = delega_mod.parametri_figlio(params, backend)
     budgets = delega_mod.budget_stretti(tool_ctx.budgets)
@@ -138,6 +140,7 @@ def esegui(
     messaggi: list[dict[str, Any]] = [
         {"role": "user", "content": compito_completo(compito, perimetro, fatto_quando)}]
     passi = 0
+    prima = istantanea.fotografa(tool_ctx.base)
     for evento in run_turn(
         backend=backend,
         params=params_figlio,
@@ -173,7 +176,10 @@ def esegui(
     if len(referto) > MAX_REFERTO_CHARS:
         referto = referto[:MAX_REFERTO_CHARS] + "\n[referto troncato]"
 
-    cambiati = sorted(ctx_figlio.touched_files)
+    # Il disco prima e dopo, non ``touched_files``: quello conta anche le
+    # riletture, e il 15/12 dichiarava "cambiati" tre file solo letti.
+    cambiati = istantanea.cambiati(prima, istantanea.fotografa(tool_ctx.base))
+    fuori = [f for f in cambiati if fuori_perimetro(perimetro, f)]
     # Il padre: i file cambiati non sono piu' quelli che aveva letto.
     for f in cambiati:
         tool_ctx.known_files.discard(f)
@@ -194,6 +200,10 @@ def esegui(
     if stato != "verde":
         esito["nota"] = ("Il lavoratore non chiude con una verifica verde: controlla tu "
                          "prima di considerare il compito fatto.")
+    if fuori:
+        esito["fuori_perimetro"] = fuori
+        esito["nota_perimetro"] = ("Questi file fuori dal perimetro sono cambiati mentre "
+                                   "lavorava (con un comando): controllali.")
     if cambiati:
         esito["nota_file"] = "Rileggi questi file prima di modificarli: sono cambiati."
     return esito

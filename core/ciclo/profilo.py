@@ -144,6 +144,35 @@ def misura_il_progetto(comando: str) -> bool:
     return looks_like_verification(testo) or bool(_SCRIPT_DI_CONTROLLO.search(testo))
 
 
+# Quello che un comando del revisore puo' avere attorno alla verifica: entrare
+# in una cartella, filtrare l'output. Il 15/12/2026 il revisore ha cambiato un
+# file del progetto con un comando che *conteneva* pytest: ``misura_il_progetto``
+# cerca la verifica nel testo, quindi "pytest ...; sed -i ..." passava.
+_SEPARATORI = re.compile(r"&&|\|\||;|\||\n")
+_FILTRI_INNOCUI = re.compile(r"^(?:tail|head|grep|wc|sort|uniq|cat|echo|true|pwd|ls)\b")
+_REDIREZIONI_INNOCUE = re.compile(r"\d?>&\d|\d?>\s*/dev/null")
+_PERICOLI = re.compile(r"<<|\$\(|`|\btee\b|\bsed\s+-i|\b(?:cp|mv|rm|chmod|touch|truncate|dd)\s")
+
+
+def comando_di_sola_verifica(comando: str) -> bool:
+    """Una verifica e nient'altro: ogni pezzo della catena e' una verifica, un
+    ``cd`` o un filtro dell'output, e nessuna redirezione scrive su file."""
+    testo = str(comando or "")
+    if _PERICOLI.search(testo) or ">" in _REDIREZIONI_INNOCUE.sub("", testo):
+        return False
+    pezzi = [p.strip() for p in _SEPARATORI.split(testo) if p.strip()]
+    if not pezzi:
+        return False
+    verifiche = 0
+    for pezzo in pezzi:
+        if pezzo.startswith("cd ") or pezzo == "cd" or _FILTRI_INNOCUI.match(pezzo):
+            continue
+        if not misura_il_progetto(pezzo):
+            return False
+        verifiche += 1
+    return verifiche > 0
+
+
 # La frase del prompt che descrive il watchdog. Se il watchdog e' spento deve
 # sparire: una frase del prompt che descrive l'harness deve essere vera.
 FRASE_WATCHDOG = (

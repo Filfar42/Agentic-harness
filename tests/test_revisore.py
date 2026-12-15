@@ -125,7 +125,7 @@ def test_il_figlio_legge_tutto_scrive_in_analisi_e_esegue_solo_verifiche(tmp_pat
     assert esito == {"rilievi": "- m.py:2 -- vuoto -- boom -- cmd", "passi": 1}
     figlio = visti["tool_ctx"]
     assert figlio.readonly_request and figlio.on_delega is None
-    assert figlio.filtro_comandi is profilo_mod.misura_il_progetto
+    assert figlio.filtro_comandi is profilo_mod.comando_di_sola_verifica
     nomi = {t["function"]["name"] for t in visti["tools_schema"]}
     assert nomi <= set(revisore_mod.TOOL_REVISORE) and "script" not in nomi
     assert visti["revisore"] is False and visti["max_steps"] == revisore_mod.MAX_PASSI_REVISORE
@@ -192,3 +192,43 @@ def test_filtro_comandi(tmp_path):
     assert "error" in esito
     esito = json.loads(dispatch(ctx, "script", {"code": "print(1)"}))
     assert "error" in esito
+
+
+# --- prima prova vera (15/12/2026): il revisore ha cambiato un file ----------
+
+
+def test_comando_di_sola_verifica():
+    from core.ciclo.profilo import comando_di_sola_verifica as ok
+
+    assert ok("python -m pytest .analisi/test_x.py -v")
+    assert ok("cd prova && python -m pytest -q 2>&1 | tail -20")
+    assert ok("PYTHONPATH=src python -m pytest -q >/dev/null 2>&1; echo $?")
+    assert ok("ruff check src")
+    assert not ok("python -m pytest -q; sed -i 's/a/b/' src/m.py")
+    assert not ok("python -m pytest -q && python -c \"open('m.py','w')\"")
+    assert not ok("python -m pytest -q > risultato.txt")
+    assert not ok("cat > src/m.py <<EOF\nx\nEOF\npython -m pytest")
+    assert not ok("python -m pytest -q | tee log.txt")
+    assert not ok("cp .analisi/m.py src/m.py && pytest")
+    assert not ok("cd src")
+
+
+def test_il_revisore_che_cambia_il_progetto_lo_dice(tmp_path):
+    (tmp_path / "m.py").write_text("x = 1\n", encoding="utf-8")
+
+    def run_turn(**kw: Any):
+        (tmp_path / "m.py").write_text("x = 2\n", encoding="utf-8")
+        (tmp_path / ".analisi").mkdir(exist_ok=True)
+        (tmp_path / ".analisi" / "t.py").write_text("ok\n", encoding="utf-8")
+        kw["ui_messages"].append({"role": "assistant", "content": "NESSUN RILIEVO"})
+        yield from ()
+
+    class Finto:
+        def scope(self, _):
+            return self
+
+    ctx = ToolContext(workspace=str(tmp_path), sandbox="host")
+    esito = revisore_mod.esegui("c", backend=Finto(), params=GenParams(model="fake"),
+                                tools_schema=[], tool_ctx=ctx, env_header=None, run_turn=run_turn)
+    assert esito["file_toccati"] == ["m.py"]
+    assert "ATTENZIONE" in esito["rilievi"] and "m.py" in esito["rilievi"]

@@ -128,3 +128,26 @@ def test_il_server_offre_il_lavoratore_solo_nel_capace(monkeypatch):
     assert "lavoratore" not in nomi(profilo_agente="capace", lavoratori=False)
     assert {"processo", "simboli"} <= nomi()
     assert not {"processo", "simboli"} & nomi(strumenti_ricchi=False)
+
+
+def test_file_cambiati_dal_disco_non_dalle_letture(tmp_path):
+    """15/12/2026: il referto elencava come cambiati anche i file solo letti,
+    e non diceva che un comando aveva scritto fuori dal perimetro."""
+    (tmp_path / "letto.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "fuori.py").write_text("y = 1\n", encoding="utf-8")
+    passi = [
+        [_call("lavoratore", {"compito": "Scrivi dentro.py leggendo letto.py per riferimento",
+                              "file": ["dentro.py"]}, "L1")],
+        [_call("read_file", {"filepath": "letto.py"}, "f1")],
+        [_call("read_file", {"filepath": "letto.py"}, "f2")],
+        [_call("write_file", {"filepath": "dentro.py", "content": "z = 1\n"}, "f3"),
+         _call("run_command", {"command": f"{sys.executable} -c \"open('fuori.py','w').write('y = 2')\""}, "f4")],
+        [StreamEvent("content", text="Fatto.")],
+        [StreamEvent("content", text="Ok.")],
+    ]
+    _e, messaggi, ctx = _gira(tmp_path, passi)
+    risultato = next(m for m in messaggi if m.get("role") == "tool" and m.get("name") == "lavoratore")
+    esito = json.loads(risultato["content"])
+    assert esito["file_cambiati"] == ["dentro.py", "fuori.py"]
+    assert esito["fuori_perimetro"] == ["fuori.py"]
+    assert "letto.py" not in ctx.touched_files
