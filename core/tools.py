@@ -54,6 +54,9 @@ from .tool_validation import validate_arguments
 # 07/12/2026). Si ri-esportano con gli stessi nomi: server, test e script li
 # importano da ``core.tools``.
 from .strumenti import script as script_mod
+from .strumenti import diagnostica as diagnostica_mod
+from .strumenti import processi as processi_mod
+from .strumenti import simboli as simboli_mod
 from .strumenti.script import SCRIPT_TOOL
 from .strumenti.base import (
     WorkspaceError as WorkspaceError,
@@ -130,6 +133,8 @@ from .strumenti.schemi import (
     SCULTA_TOOLS_LEAN as SCULTA_TOOLS_LEAN,
     SCRIPT_TOOLS as SCRIPT_TOOLS,
     SCRIPT_TOOLS_LEAN as SCRIPT_TOOLS_LEAN,
+    RICCHI_TOOLS as RICCHI_TOOLS,
+    RICCHI_TOOLS_LEAN as RICCHI_TOOLS_LEAN,
 )
 
 logger = logging.getLogger(__name__)
@@ -260,6 +265,9 @@ class ToolContext:
     # Il revisore (``core/revisore.py``) esegue solo i comandi che passano questo
     # filtro: test e lint, non installazioni o script che scrivono.
     filtro_comandi: Callable[[str], bool] | None = None
+    # Dopo ogni scrittura riuscita di un .py, ruff sulle sole regole dei
+    # difetti certi (``core/strumenti/diagnostica.py``). Lo accende il server.
+    diagnostica: bool = False
     # La goccia "Ricerca online" era accesa quando il turno e' partito. Senza
     # questo flag un modello che ricorda il tool da un turno precedente
     # potrebbe scavalcare l'interruttore: qui, non nello schema, sta la
@@ -3011,6 +3019,134 @@ def normalise_question(args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# ---------------------------------------------------------------------------
+# processo, simboli (15/12/2026, punto 3 del piano "modelli capaci")
+# ---------------------------------------------------------------------------
+
+
+def tool_processo(ctx: ToolContext, action: str, name: str | None = None,
+                  command: str | None = None, lines: int | None = None,
+                  attesa_sec: float | None = None) -> str:
+    """Processi in background con un nome. Vedi ``core/strumenti/processi.py``."""
+    nome = str(name or "").strip().lower()
+    righe = max(1, min(int(lines or processi_mod.RIGHE_LOG), 400))
+    if action == "list":
+        return _ok({"processi": [
+            {"name": p.nome, "command": p.comando[:200], "pid": p.pid,
+             "vivo": processi_mod.vivo(ctx, p), "da_sec": round(time.time() - p.avviato)}
+            for p in processi_mod.elenco(ctx)]})
+    if not processi_mod.NOME_VALIDO.match(nome):
+        return _err("Serve 'name': minuscole, cifre, - o _, fino a 24 caratteri (es. 'api').")
+    if action == "start":
+        comando = str(command or "").strip()
+        if not comando:
+            return _err("Con action='start' serve 'command'.")
+        if ctx.readonly_request or ctx.filtro_comandi is not None or ctx.perimetro is not None:
+            return _err("In questo turno non si avviano processi in background.")
+        if not ctx.allow_dangerous_commands:
+            blocco = motivo_del_blocco(comando, sandbox=ctx.sandbox, workdir=sandbox_mod.WORKDIR)
+            if blocco is not None:
+                return _err(blocco[0], hint=blocco[1])
+        attivi = [p for p in processi_mod.elenco(ctx) if p.nome != nome]
+        if len(attivi) >= processi_mod.MAX_PROCESSI:
+            return _err(f"Ci sono gia' {len(attivi)} processi: "
+                        + ", ".join(p.nome for p in attivi) + ".",
+                        hint="Fermane uno con action='stop' prima di avviarne un altro.")
+        env = None
+        if ctx.sandbox != "docker":
+            env = dict(os.environ)
+            precedente = env.get("PYTHONPATH")
+            env["PYTHONPATH"] = f"{ctx.base}{os.pathsep}{precedente}" if precedente else str(ctx.base)
+        try:
+            p = processi_mod.avvia(ctx, nome, comando, env=env)
+        except (sandbox_mod.SandboxError, OSError) as exc:
+            return _err(f"Avvio fallito: {exc}")
+        attesa = max(0.0, min(float(2 if attesa_sec is None else attesa_sec), 30.0))
+        fine = time.monotonic() + attesa
+        while time.monotonic() < fine and processi_mod.vivo(ctx, p):
+            time.sleep(0.2)
+        vivo = processi_mod.vivo(ctx, p)
+        esito = {"status": "ok" if vivo else "uscito", "name": nome, "pid": p.pid,
+                 "vivo": vivo, "log": processi_mod.log(ctx, p, righe)}
+        if not vivo and p.popen is not None:
+            esito["returncode"] = p.popen.returncode
+        return _ok(esito)
+    p = next((q for q in processi_mod.elenco(ctx) if q.nome == nome), None)
+    if p is None:
+        return _err(f"Nessun processo '{nome}'.", hint="action='list' mostra quelli avviati.")
+    if action == "logs":
+        return _ok({"name": nome, "vivo": processi_mod.vivo(ctx, p),
+                    "log": processi_mod.log(ctx, p, righe)})
+    if action == "stop":
+        coda = processi_mod.log(ctx, p, righe)
+        processi_mod.ferma(ctx, nome)
+        return _ok({"status": "ok", "name": nome, "fermato": True, "log": coda})
+    return _err(f"action '{action}' sconosciuta: start, logs, stop, list.")
+
+
+def tool_simboli(ctx: ToolContext, action: str, nome: str | None = None,
+                 percorso: str | None = None) -> str:
+    """Definizioni, usi ed elenco dei simboli. Vedi ``core/strumenti/simboli.py``."""
+    base = Path(ctx.base)
+    sotto = ""
+    if percorso:
+        try:
+            sotto = resolve_path(ctx.workspace, percorso).relative_to(base).as_posix()
+        except ValueError:
+            return _err(f"'{percorso}' e' fuori dal workspace.")
+        if not (base / sotto).exists():
+            return _err(f"'{percorso}' non esiste.")
+    if action == "elenco":
+        if not sotto or not (base / sotto).is_file():
+            return _err("Con action='elenco' serve 'percorso' di un file .py/.js/.ts.")
+        trovati = simboli_mod.simboli_del_file(base, base / sotto)
+        ctx.known_files.add(sotto)
+        return _ok({"file": sotto, "simboli": [s.come_dict() for s in trovati]})
+    if not nome or not str(nome).strip():
+        return _err(f"Con action='{action}' serve 'nome' (es. 'avvia' o 'Coda.avvia').")
+    nome = str(nome).strip()
+    if action == "definizione":
+        trovati = simboli_mod.definizioni(base, nome, sotto)
+        esito: dict[str, Any] = {"nome": nome, "definizioni": [s.come_dict() for s in trovati]}
+        if not trovati:
+            esito["nota"] = "Nessuna definizione in .py/.js/.ts: prova search_files."
+        return _ok(esito)
+    if action == "usi":
+        righe, troncato = simboli_mod.usi(base, nome, sotto)
+        esito = {"nome": nome, "usi": righe}
+        if troncato:
+            esito["troncato"] = f"primi {simboli_mod.MAX_RISULTATI}: restringi con 'percorso'."
+        return _ok(esito)
+    return _err(f"action '{action}' sconosciuta: definizione, usi, elenco.")
+
+
+def _aggiungi_diagnostica(ctx: ToolContext, name: str, result: str) -> str:
+    """Accoda all'esito di una scrittura riuscita i difetti certi che vede ruff."""
+    if not ctx.diagnostica or name not in _CON_DIAGNOSTICA:
+        return result
+    try:
+        esito = json.loads(result)
+    except ValueError:
+        return result
+    if not isinstance(esito, dict) or "error" in esito:
+        return result
+    if name == "edit_files":
+        file = [f.get("filepath", "") for f in esito.get("files", []) if isinstance(f, dict)]
+    elif name == SCRIPT_TOOL:
+        file = [f.get("filepath", "") for f in esito.get("file_scritti", []) if isinstance(f, dict)]
+    else:
+        file = [str(esito.get("filepath") or "")]
+    file = [f for f in file if f.endswith(".py") and not is_scratch_path(f)]
+    righe = diagnostica_mod.controlla(ctx.base, file) if file else []
+    if not righe:
+        return result
+    esito["diagnostica"] = righe
+    return json.dumps(esito, ensure_ascii=False)
+
+
+_CON_DIAGNOSTICA = frozenset({"write_file", "edit_file", "edit_files", SCRIPT_TOOL})
+
+
 TOOL_IMPLS: dict[str, Callable[..., str]] = {
     "list_files": tool_list_files,
     "web_search": tool_web_search,
@@ -3029,6 +3165,8 @@ TOOL_IMPLS: dict[str, Callable[..., str]] = {
     SCRIPT_TOOL: tool_script,
     "edit_files": tool_edit_files,
     "read_files": tool_read_files,
+    "processo": tool_processo,
+    "simboli": tool_simboli,
 }
 
 # Parametri accettati da ciascun tool: filtra gli argomenti allucinati dal
@@ -3052,6 +3190,8 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     SCRIPT_TOOL: {"code", "timeout_sec"},
     "edit_files": {"edits"},
     "read_files": {"files"},
+    "processo": {"action", "name", "command", "lines", "attesa_sec"},
+    "simboli": {"action", "nome", "percorso"},
 }
 
 
@@ -3137,7 +3277,7 @@ def dispatch(ctx: ToolContext, name: str, args: dict[str, Any]) -> str:
             "guasto nella risposta.",
         )
 
-    return _deposita_risultato_lungo(ctx, name, result)
+    return _deposita_risultato_lungo(ctx, name, _aggiungi_diagnostica(ctx, name, result))
 
 
 # Tool il cui troncamento non perde niente: ``read_file`` si rilegge per

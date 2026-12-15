@@ -338,6 +338,18 @@ const IMP_SEZIONI = [
               + 'casi limite in .analisi/ e le esegue; se qualcuna fallisce, il modello la riceve.',
             cerca: 'revisore revisione casi limite edge case test',
           },
+          {
+            k: 'strumenti_ricchi', tipo: 'interruttore', etichetta: 'Processi in background e indice dei simboli',
+            descr: 'Due tool in più: processo (server e worker con un nome, fino a 4, con il loro log) '
+              + 'e simboli (dove è definita una funzione, chi la usa, cosa c\'è in un file).',
+            cerca: 'strumenti_ricchi processo background server simboli definizione usi',
+          },
+          {
+            k: 'diagnostica_scritture', tipo: 'interruttore', etichetta: 'Diagnostica dopo le scritture',
+            descr: 'Dopo ogni file .py scritto, ruff controlla sintassi e nomi non definiti e il '
+              + 'risultato arriva al modello insieme all\'esito. Tace se ruff non è installato.',
+            cerca: 'diagnostica ruff lint nomi non definiti scritture',
+          },
         ],
       },
       {

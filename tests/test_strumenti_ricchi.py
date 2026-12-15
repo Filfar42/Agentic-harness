@@ -135,3 +135,141 @@ def test_avanzamento_conta_edit_files_e_read_files():
     let = av.Chiamata("read_files", {"files": [{"filepath": "b.py"}]}, True,
                       {"files": [{"filepath": "b.py", "content": "ciao"}]})
     assert a.registra_passo(3, [let])
+
+
+# --- processo -----------------------------------------------------------------
+
+import sys
+
+import pytest
+
+from core.strumenti import diagnostica as diagnostica_mod
+from core.strumenti import processi as processi_mod
+
+
+@pytest.fixture
+def ws(tmp_path):
+    yield tmp_path
+    processi_mod.ferma_tutti(str(tmp_path))
+
+
+def test_processo_avvia_legge_e_ferma(ws):
+    ctx = _ctx(ws)
+    esito = _call(ctx, "processo", {"action": "start", "name": "api",
+                                    "command": f'"{sys.executable}" -u -c "import time; print(\'pronto\'); time.sleep(60)"',
+                                    "attesa_sec": 1})
+    assert esito["vivo"] is True and "pronto" in esito["log"], esito
+    elenco = _call(ctx, "processo", {"action": "list"})["processi"]
+    assert [p["name"] for p in elenco] == ["api"] and elenco[0]["vivo"]
+    assert "pronto" in _call(ctx, "processo", {"action": "logs", "name": "api"})["log"]
+    fermato = _call(ctx, "processo", {"action": "stop", "name": "api"})
+    assert fermato["fermato"] is True
+    assert _call(ctx, "processo", {"action": "list"})["processi"] == []
+
+
+def test_processo_che_muore_subito_lo_dice(ws):
+    ctx = _ctx(ws)
+    esito = _call(ctx, "processo", {"action": "start", "name": "rotto",
+                                    "command": f'"{sys.executable}" -c "raise SystemExit(\'porta occupata\')"',
+                                    "attesa_sec": 3})
+    assert esito["vivo"] is False and esito["status"] == "uscito"
+    assert "porta occupata" in esito["log"] and esito["returncode"] == 1
+
+
+def test_processo_al_massimo_quattro_e_nome_valido(ws):
+    ctx = _ctx(ws)
+    cmd = f'"{sys.executable}" -c "import time; time.sleep(60)"'
+    for i in range(processi_mod.MAX_PROCESSI):
+        assert _call(ctx, "processo", {"action": "start", "name": f"p{i}", "command": cmd,
+                                       "attesa_sec": 0})["vivo"]
+    troppi = _call(ctx, "processo", {"action": "start", "name": "p9", "command": cmd})
+    assert "error" in troppi and "Fermane" in troppi["hint"]
+    assert "error" in _call(ctx, "processo", {"action": "start", "name": "Con Spazi", "command": cmd})
+    assert "error" in _call(ctx, "processo", {"action": "logs", "name": "assente"})
+
+
+def test_processo_rifiutato_ai_sotto_turni(ws):
+    ctx = _ctx(ws, readonly_request=True)
+    esito = _call(ctx, "processo", {"action": "start", "name": "x", "command": "echo"})
+    assert "error" in esito
+
+
+def test_processo_registrato_negli_effetti():
+    assert "processo" in ripresa.EFFETTI and not ripresa.EFFETTI["processo"].diario
+    assert "simboli" in ripresa.SENZA_EFFETTI
+
+
+# --- simboli ------------------------------------------------------------------
+
+
+def _progetto(ws: Path) -> None:
+    (ws / "pkg").mkdir()
+    (ws / "pkg" / "coda.py").write_text(
+        "LIMITE = 3\n\nclass Coda:\n    def avvia(self):\n        pass\n\n"
+        "def avvia():\n    return Coda().avvia()\n", encoding="utf-8")
+    (ws / "main.py").write_text("from pkg.coda import avvia\n\navvia()\n", encoding="utf-8")
+    (ws / "web.ts").write_text(
+        "export function monta(x: number) {\n  return x\n}\nexport class Vista {\n"
+        "  disegna(a: string): void {\n  }\n}\nconst LIMITE = 4\n", encoding="utf-8")
+
+
+def test_simboli_definizione_con_contenitore(ws):
+    _progetto(ws)
+    ctx = _ctx(ws)
+    tutte = _call(ctx, "simboli", {"action": "definizione", "nome": "avvia"})["definizioni"]
+    assert {(d["file"], d["riga"]) for d in tutte} == {("pkg/coda.py", 4), ("pkg/coda.py", 7)}
+    metodo = _call(ctx, "simboli", {"action": "definizione", "nome": "Coda.avvia"})["definizioni"]
+    assert metodo == [{"nome": "avvia", "tipo": "method", "file": "pkg/coda.py", "riga": 4, "in": "Coda"}]
+    ts = _call(ctx, "simboli", {"action": "definizione", "nome": "Vista.disegna"})["definizioni"]
+    assert ts and ts[0]["file"] == "web.ts" and ts[0]["riga"] == 5
+
+
+def test_simboli_usi_escludono_le_definizioni(ws):
+    _progetto(ws)
+    usi = _call(_ctx(ws), "simboli", {"action": "usi", "nome": "avvia"})["usi"]
+    posti = {(u["file"], u["riga"]) for u in usi}
+    assert ("main.py", 1) in posti and ("main.py", 3) in posti and ("pkg/coda.py", 8) in posti
+    assert ("pkg/coda.py", 7) not in posti
+
+
+def test_simboli_elenco_e_percorso(ws):
+    _progetto(ws)
+    ctx = _ctx(ws)
+    elenco = _call(ctx, "simboli", {"action": "elenco", "percorso": "pkg/coda.py"})
+    assert [s["nome"] for s in elenco["simboli"]] == ["LIMITE", "Coda", "avvia", "avvia"]
+    assert "pkg/coda.py" in ctx.known_files
+    solo_ts = _call(ctx, "simboli", {"action": "definizione", "nome": "LIMITE", "percorso": "web.ts"})
+    assert [d["file"] for d in solo_ts["definizioni"]] == ["web.ts"]
+    assert "error" in _call(ctx, "simboli", {"action": "elenco"})
+    assert "error" in _call(ctx, "simboli", {"action": "usi"})
+
+
+# --- diagnostica ----------------------------------------------------------------
+
+
+@pytest.mark.skipif(not diagnostica_mod.disponibile(), reason="ruff non installato")
+def test_diagnostica_vede_un_nome_non_definito(ws):
+    ctx = _ctx(ws, diagnostica=True)
+    esito = _call(ctx, "write_file", {"filepath": "m.py",
+                                      "content": "def f():\n    return valore_assente\n"})
+    assert esito["status"] == "ok"
+    assert any("F821" in r and "valore_assente" in r for r in esito["diagnostica"]), esito
+
+
+@pytest.mark.skipif(not diagnostica_mod.disponibile(), reason="ruff non installato")
+def test_diagnostica_tace_su_codice_pulito_e_senza_impostazione(ws):
+    pulito = _call(_ctx(ws, diagnostica=True), "write_file",
+                   {"filepath": "a.py", "content": "import os\nx = 1\n"})
+    assert "diagnostica" not in pulito  # F401 (import inutile) e' stile: non si segnala
+    spenta = _call(_ctx(ws), "write_file", {"filepath": "b.py", "content": "y = z\n"})
+    assert "diagnostica" not in spenta
+
+
+@pytest.mark.skipif(not diagnostica_mod.disponibile(), reason="ruff non installato")
+def test_diagnostica_su_edit_files(ws):
+    (ws / "a.py").write_text("x = 1\n", encoding="utf-8")
+    ctx = _ctx(ws, diagnostica=True)
+    ctx.known_files.add("a.py")
+    esito = _call(ctx, "edit_files", {"edits": [
+        {"filepath": "a.py", "old_string": "x = 1", "new_string": "x = y"}]})
+    assert any("F821" in r for r in esito.get("diagnostica", [])), esito

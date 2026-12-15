@@ -838,6 +838,59 @@ SCULTA_TOOLS: list[dict[str, Any]] = [
     }
 ]
 
+# Strumenti piu' ricchi (15/12/2026): processi in background con un nome e
+# indice dei simboli. Condizionali (impostazione ``strumenti_ricchi``): costano
+# contesto fisso, e un modello piccolo con due tool in piu' sbaglia di piu'.
+RICCHI_TOOLS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "processo",
+            "description": (
+                "Processi che non finiscono (server, worker, watcher) lasciati "
+                "in background con un nome, fino a 4. action='start' con name e "
+                "command: avvia, aspetta attesa_sec (2 di serie) e torna le "
+                "prime righe del log. 'logs': le ultime righe. 'stop': ferma il "
+                "processo e i suoi figli. 'list': quelli avviati. Per un comando "
+                "che finisce usa run_command; per mostrare un'app all'utente, preview."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["start", "logs", "stop", "list"]},
+                    "name": {"type": "string", "description": "Nome breve, es. 'api' o 'worker'."},
+                    "command": {"type": "string", "description": "Solo con start."},
+                    "lines": {"type": "integer", "description": "Righe di log da tornare (40)."},
+                    "attesa_sec": {"type": "integer", "description": "Solo con start: secondi da aspettare (2)."},
+                },
+                "required": ["action"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "simboli",
+            "description": (
+                "Indice dei simboli di .py/.js/.ts. action='definizione' con "
+                "nome ('avvia' o 'Coda.avvia'): file e riga dove e' definito. "
+                "'usi': le righe che lo nominano, definizioni escluse. 'elenco' "
+                "con percorso di un file: classi, funzioni, metodi e variabili "
+                "di modulo con la riga. percorso restringe la ricerca a una cartella."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["definizione", "usi", "elenco"]},
+                    "nome": {"type": "string", "description": "Il simbolo, es. 'Coda.avvia'."},
+                    "percorso": {"type": "string", "description": "File o cartella relativi."},
+                },
+                "required": ["action"],
+            },
+        },
+    },
+]
+
 # Il tool ``script`` (``core/strumenti/script.py``): condizionale come Sculta,
 # compare solo con l'impostazione ``tool_script`` accesa.
 SCRIPT_TOOLS: list[dict[str, Any]] = [
@@ -897,7 +950,7 @@ SCRIPT_TOOLS: list[dict[str, Any]] = [
 # posto dove un permesso si controlla.
 _TOOL_PARAMETER_SCHEMAS = {
     tool["function"]["name"]: tool["function"]["parameters"]
-    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS)
+    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS)
 }
 for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
     _parameters["additionalProperties"] = False
@@ -908,6 +961,8 @@ for _tool_name, _field_name, _minimum, _maximum in (
     ("search_files", "context_lines", 0, 4),
     ("run_command", "timeout_sec", 1, 3600),
     (SCRIPT_TOOL, "timeout_sec", 1, 3600),
+    ("processo", "lines", 1, 400),
+    ("processo", "attesa_sec", 0, 30),
     (PREVIEW_TOOL, "port", 1, 65535),
     (PREVIEW_TOOL, "wait_s", 1, 60),
     (WEB_SEARCH_TOOL, "max_results", 1, 10),
@@ -934,7 +989,8 @@ _TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["maxItems"] = 8
 _TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["minItems"] = 1
 
 TOOL_NAMES = frozenset(
-    t["function"]["name"] for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS)
+    t["function"]["name"]
+    for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS)
 )
 
 
@@ -983,6 +1039,14 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
     "edit_files": (
         "Piu' sostituzioni, anche su piu' file, tutte o nessuna. Regole di "
         "edit_file per ogni voce; le voci sullo stesso file si applicano in ordine."
+    ),
+    "processo": (
+        "Processi in background con un nome (max 4): start con command, logs, "
+        "stop, list. Per server e worker, non per comandi che finiscono."
+    ),
+    "simboli": (
+        "Dove e' definito un simbolo (definizione), chi lo usa (usi), cosa "
+        "definisce un file (elenco). Python, JS, TS."
     ),
     "read_files": (
         "Legge fino a 8 file o porzioni in una chiamata; il limite di lunghezza "
@@ -1084,3 +1148,4 @@ TOOLS_SCHEMA_LEAN = lean_tools_schema()
 WEB_SEARCH_TOOLS_LEAN = lean_tools_schema(WEB_SEARCH_TOOLS)
 SCULTA_TOOLS_LEAN = lean_tools_schema(SCULTA_TOOLS)
 SCRIPT_TOOLS_LEAN = lean_tools_schema(SCRIPT_TOOLS)
+RICCHI_TOOLS_LEAN = lean_tools_schema(RICCHI_TOOLS)

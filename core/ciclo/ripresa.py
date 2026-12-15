@@ -137,12 +137,15 @@ EFFETTI: dict[str, Effetto] = {
     "sculta": Effetto(percorsi=_uscite_sculta),
     # Un programma che puo' scrivere ovunque nel workspace, come un comando.
     "script": Effetto(campi=_codice),
+    # Un server in background puo' scrivere (cache, database di prova), come
+    # l'anteprima. Niente diario: un processo orfano lo ferma il cambio chat.
+    "processo": Effetto(diario=False, campi=_comando),
 }
 
 # I tool che non toccano il workspace. Stato dell'harness (piano, note,
 # memoria globale) o sola lettura: il diario e l'ombra non servono.
 SENZA_EFFETTI = frozenset({
-    "list_files", "read_file", "read_files", "search_files", "web_search", "wiki_search",
+    "list_files", "read_file", "read_files", "search_files", "simboli", "web_search", "wiki_search",
     "esplora", "manage_plan", "manage_notes", "manage_memory",
 })
 

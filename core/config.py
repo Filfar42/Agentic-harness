@@ -527,6 +527,13 @@ DEFAULTS: dict[str, Any] = {
     # cerca i casi che i test non coprono. Solo nel profilo "capace".
     # Vedi ``core/revisore.py``.
     "revisore": True,
+    # ``processo`` (server e worker in background con un nome) e ``simboli``
+    # (definizioni, usi, elenco). Vedi ``core/strumenti/processi.py`` e
+    # ``core/strumenti/simboli.py``.
+    "strumenti_ricchi": True,
+    # Dopo ogni scrittura di un .py, ruff sulle sole regole dei difetti certi
+    # (sintassi, nomi non definiti). Tace se ruff non c'e'.
+    "diagnostica_scritture": True,
     # efficienza
     # Se la richiesta ha piu' obiettivi e il modello lavora senza un piano,
     # l'harness glielo chiede. Vedi core/plan.py per il perche'.

@@ -52,6 +52,8 @@ from core.textutils import estimate_tokens
 from core.tools import (
     SCRIPT_TOOLS,
     SCRIPT_TOOLS_LEAN,
+    RICCHI_TOOLS,
+    RICCHI_TOOLS_LEAN,
     SCULTA_TOOLS,
     SCULTA_TOOLS_LEAN,
     TOOLS_SCHEMA,
@@ -695,6 +697,9 @@ class AppState:
         if self.settings.get("tool_script"):
             # Il tool ``script``: un'impostazione, come la goccia della ricerca.
             base = base + (SCRIPT_TOOLS_LEAN if snello else SCRIPT_TOOLS)
+        if self.settings.get("strumenti_ricchi"):
+            # ``processo`` e ``simboli``: un'impostazione, come ``script``.
+            base = base + (RICCHI_TOOLS_LEAN if snello else RICCHI_TOOLS)
         if not web_search:
             # Goccia "Ricerca online" spenta -> web_search non esiste per il
             # modello: nessuno schema, nessun token pagato per un tool che non
@@ -835,4 +840,5 @@ class AppState:
             deposito_attivo=bool(self.settings["deposito_risultati"]),
             deposito_max_mb=int(self.settings["deposito_max_mb"]),
             riformula_compito=bool(self.settings.get("riformula_compito", True)),
+            diagnostica=bool(self.settings.get("diagnostica_scritture", True)),
         )

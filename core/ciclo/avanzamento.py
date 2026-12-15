@@ -108,10 +108,10 @@ _OPZIONI_DI_FERMATA = frozenset({"-x", "--exitfirst"})
 
 # Tool di contabilita': registrano lo stato del lavoro, non lo fanno avanzare.
 CONTABILITA = frozenset({"manage_plan", "manage_notes", "manage_memory"})
-_ESTERNI = frozenset({"esplora", "web_search", "wiki_search", "preview"})
+_ESTERNI = frozenset({"esplora", "web_search", "wiki_search", "preview", "processo"})
 _CONOSCIUTI = frozenset({
     "write_file", "edit_file", "edit_files", "read_file", "read_files", "search_files",
-    "list_files", "run_command", "script",
+    "list_files", "run_command", "script", "simboli",
     "ask_user_question",
 }) | CONTABILITA | _ESTERNI
 
@@ -353,8 +353,10 @@ class Avanzamento:
             nuovo = chiave not in self.ricerche
             self.ricerche.add(chiave)
             return nuovo and pieno
-        if nome == "list_files":
-            chiave = _firma(nome, args) + _impronta(esito.get("tree") or esito.get("entries"))
+        if nome in ("list_files", "simboli"):
+            chiave = _firma(nome, args) + _impronta(
+                esito.get("tree") or esito.get("entries") or esito.get("definizioni")
+                or esito.get("usi") or esito.get("simboli"))
             nuovo = chiave not in self.ricerche
             self.ricerche.add(chiave)
             return nuovo

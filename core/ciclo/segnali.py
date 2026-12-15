@@ -27,6 +27,8 @@ REQUIRED_ARGS: dict[str, set[str]] = {
     "edit_file": {"filepath", "old_string"},
     "edit_files": {"edits"},
     "read_files": {"files"},
+    "processo": {"action"},
+    "simboli": {"action"},
     "script": {"code"},
     "search_files": {"pattern"},
     "run_command": {"command"},
