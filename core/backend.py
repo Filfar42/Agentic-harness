@@ -2001,6 +2001,14 @@ class LlamaCppBackend(OpenAICompatBackend):
             return _reasoning_report(params, {}, "omitted")
         template = self._props.get("chat_template")
         keys = _template_reasoning_keys(template) if isinstance(template, str) else set()
+        # Basalt imita /props ma per alcuni modelli (Qwen4) non rende un Jinja:
+        # ``chat_template`` e' una descrizione ("qwen4 encoder (...)") e il
+        # livello lo dichiara solo in ``chat_template_caps``. Solo la chiave
+        # esatta conta: ``supports_reasoning`` generico non dice che il campo
+        # ``reasoning_effort`` venga letto.
+        caps = self._props.get("chat_template_caps")
+        if isinstance(caps, dict) and caps.get("supports_reasoning_effort") is True:
+            keys.add("reasoning_effort")
         kwargs: dict[str, Any] = {}
         # Prefer the actual server template over model-name heuristics. Both
         # variables can occur in a template and are then explicit controls.
