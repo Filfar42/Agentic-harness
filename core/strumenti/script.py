@@ -55,7 +55,7 @@ def libreria() -> str:
 
 
 def componi(codice: str, *, conosciuti: set[str] | frozenset[str],
-            sola_lettura: bool) -> str:
+            sola_lettura: bool, perimetro: tuple[str, ...] | None = None) -> str:
     """Il programma completo: libreria, stato dell'harness, codice del modello.
 
     Il codice del modello gira con ``exec`` in un dizionario suo, compilato con
@@ -67,6 +67,7 @@ def componi(codice: str, *, conosciuti: set[str] | frozenset[str],
         + "\n\n# --- stato passato dall'harness ---\n"
         + f"_CONOSCIUTI = set({json.dumps(sorted(conosciuti), ensure_ascii=False)})\n"
         + f"_SOLA_LETTURA = {bool(sola_lettura)!r}\n"
+        + f"_PERIMETRO = {tuple(perimetro) if perimetro is not None else None!r}\n"
         + "\n# --- il programma del modello ---\n"
         + f"_CODICE = {json.dumps(codice, ensure_ascii=False)}\n"
         + "_SPAZIO = {'__name__': '__main__', 'read': read, 'write': write, 'edit': edit,\n"

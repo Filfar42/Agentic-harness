@@ -76,6 +76,10 @@ class ProfiloAgente:
     watchdog_pensiero: bool = True
     # Il registro delle verifiche conta solo i comandi che misurano il progetto.
     solo_verifiche_vere: bool = False
+    # Il revisore dei casi limite a fine turno (``core/revisore.py``). Spento
+    # nel guidato: costa un sotto-turno, e serve a modelli che chiudono con i
+    # test verdi, non a quelli che faticano ad arrivarci.
+    revisore: bool = False
 
     @property
     def reti_spente(self) -> frozenset[str]:
@@ -97,6 +101,7 @@ PROFILO_CAPACE = ProfiloAgente(
     nota_delega=False,
     watchdog_pensiero=False,
     solo_verifiche_vere=True,
+    revisore=True,
 )
 
 _PER_NOME = {GUIDATO: PROFILO_GUIDATO, CAPACE: PROFILO_CAPACE}

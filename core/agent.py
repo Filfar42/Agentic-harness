@@ -35,6 +35,7 @@ from .compaction import (
 )
 
 from . import delega as delega_mod
+from . import revisore as revisore_mod
 from . import deposito as deposito_mod
 from . import libreria
 from . import pensiero
@@ -720,6 +721,9 @@ def run_turn(
     # Quanto l'harness guida il modello: "guidato" (di serie) o "capace".
     # Vedi ``core/ciclo/profilo.py`` per cosa cambia e le misure che lo motivano.
     profilo: str = profilo_mod.GUIDATO,
+    # Il revisore dei casi limite (``core/revisore.py``): l'interruttore. Gira
+    # solo se anche il profilo lo prevede (oggi: "capace").
+    revisore: bool = False,
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -752,7 +756,7 @@ def run_turn(
         initialize_workspace=initialize_workspace, monitor_avanzamento=monitor_avanzamento,
         checkpoint_precedente=checkpoint_precedente, selezione=selezione,
         valutatore_selezione=valutatore_selezione, memoria_progetto=memoria_progetto,
-        profilo=profilo_mod.risolvi(profilo),
+        profilo=profilo_mod.risolvi(profilo), revisore=revisore,
     )
     yield from turno.esegui()
 
@@ -823,6 +827,7 @@ class _Turno:
         # delle impostazioni, cosi' il resto del ciclo legge un flag solo.
         self.profilo = profilo_mod.risolvi(kw.get("profilo"))
         self.think_watchdog = bool(self.think_watchdog and self.profilo.watchdog_pensiero)
+        self.revisore = bool(kw.get("revisore")) and self.profilo.revisore
         self.reti_senza_tool = tuple(
             r for r in reti_mod.RETI_SENZA_TOOL if r.__name__ not in self.profilo.reti_spente
         )
@@ -1766,12 +1771,82 @@ class _Turno:
             st.avanzamento.passo_a_vuoto(f"sollecito {intervento.rete}")
             return (yield from self._applica(step, intervento, answer, reasoning))
 
+        if self._serve_revisione(step):
+            rilievi = yield from self._revisione()
+            if rilievi:
+                _registra_il_detto(ui_messages, reasoning, answer)
+                ui_messages.append({"role": "user", "hidden": True, "content": (
+                    "<revisione>\nUn revisore che non ha visto la conversazione ha "
+                    "scritto prove dei casi limite in .analisi/ e le ha eseguite. "
+                    "Queste falliscono:\n" + rilievi + "\nCorreggi quelli che sono "
+                    "difetti veri; se uno e' voluto, dillo nella risposta finale.\n"
+                    "</revisione>")})
+                yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
+                self.conta("revisione")
+                st.segna("revisione")
+                return PROSSIMO
+
         ui_messages.append(
             {"role": "assistant", "content": _wrap(reasoning, answer), "ts": time.time()}
         )
         yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
         yield self.fine("completed", step)
         return FINE
+
+    # ------------------------------------------------------------------
+    # REVISIONE (``core/revisore.py``)
+    # ------------------------------------------------------------------
+    def _file_di_codice_scritti(self) -> list[str]:
+        scritti = set(self.st.avanzamento.file_scritti())
+        scritti |= {str(p) for p in getattr(self.tool_ctx, "touched_files", set()) or set()}
+        return sorted(revisore_mod.file_di_codice(sorted(scritti)))
+
+    def _serve_revisione(self, step: int) -> bool:
+        """Una volta per turno, a chiusura, con codice scritto e una verifica verde."""
+        if not self.revisore or self.st.revisione_fatta or step >= self.max_steps:
+            return False
+        if self.verification.stato() != "verde":
+            return False
+        return bool(self._file_di_codice_scritti())
+
+    def _revisione(self) -> Iterator[AgentEvent]:
+        self.st.revisione_fatta = True
+        tool_ctx = self.tool_ctx
+        file = self._file_di_codice_scritti()
+        verdi = [v.comando for v in self.verification.verifiche.values()
+                 if v.stato == verifiche_mod.VERDE]
+        contratto = getattr(tool_ctx.plan, "contratto", {}) or {}
+        testo = revisore_mod.compito(
+            last_user_request(self.ui_messages), str(contratto.get("fatto_quando") or ""),
+            file, sorted(getattr(tool_ctx, "new_symbols", {}) or {}), verdi,
+        )
+        call_id = f"revisore-{int(time.time() * 1000)}"
+        args = {"file": file}
+        yield ToolStarted(call_id=call_id, name=revisore_mod.NOME, args=args)
+        inizio = time.monotonic()
+        try:
+            esito = revisore_mod.esegui(
+                testo,
+                backend=self.backend.scope("revisore"),
+                params=self.params,
+                tools_schema=self.tools_schema,
+                tool_ctx=tool_ctx,
+                env_header=self.env_header,
+                run_turn=run_turn,
+                should_stop=self.should_stop,
+            )
+        except Exception as exc:  # noqa: BLE001 - il revisore non deve rompere il turno
+            logger.warning("revisore fallito: %s", exc)
+            esito = {"rilievi": "", "passi": 0, "errore": str(exc)}
+        rilievi = str(esito.get("rilievi") or "")
+        yield ToolFinished(
+            call_id=call_id, name=revisore_mod.NOME, args=args,
+            result=json.dumps({"passi": esito.get("passi", 0),
+                               "rilievi": rilievi or revisore_mod.NESSUN_RILIEVO},
+                              ensure_ascii=False),
+            duration_s=round(time.monotonic() - inizio, 2), ok=True,
+        )
+        return rilievi
 
     def _contesto_reti(self, step: int, gen: _Generazione, answer: str,
                        reasoning: str) -> reti_mod.Contesto:

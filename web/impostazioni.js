@@ -331,6 +331,13 @@ const IMP_SEZIONI = [
               + 'stampa: utile per le modifiche ripetute su tanti file.',
             cerca: 'tool_script script macro programmatic tool calling codice',
           },
+          {
+            k: 'revisore', tipo: 'interruttore', etichetta: 'Revisore dei casi limite',
+            descr: 'Solo nel profilo capace. Quando il modello sta per chiudere con codice scritto e '
+              + 'test verdi, un secondo agente che non ha visto la conversazione scrive prove dei '
+              + 'casi limite in .analisi/ e le esegue; se qualcuna fallisce, il modello la riceve.',
+            cerca: 'revisore revisione casi limite edge case test',
+          },
         ],
       },
       {

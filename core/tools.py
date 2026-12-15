@@ -254,6 +254,12 @@ class ToolContext:
     # passa. Vedi ``core/sintassi.py``.
     sintassi_insistite: set[str] = field(default_factory=set)
     readonly_request: bool = False
+    # Il perimetro di un lavoratore (``core/lavoratore.py``): glob relativi al
+    # workspace fuori dai quali le scritture vengono rifiutate. ``None`` = tutto.
+    perimetro: tuple[str, ...] | None = None
+    # Il revisore (``core/revisore.py``) esegue solo i comandi che passano questo
+    # filtro: test e lint, non installazioni o script che scrivono.
+    filtro_comandi: Callable[[str], bool] | None = None
     # La goccia "Ricerca online" era accesa quando il turno e' partito. Senza
     # questo flag un modello che ricorda il tool da un turno precedente
     # potrebbe scavalcare l'interruttore: qui, non nello schema, sta la
@@ -626,8 +632,26 @@ def reset_scratch(ctx: ToolContext) -> None:
         pass
 
 
+def fuori_perimetro(perimetro: tuple[str, ...] | None, filepath: str) -> bool:
+    """Il percorso esce dal perimetro di un lavoratore? Il banco di prova no, mai."""
+    if perimetro is None or is_scratch_path(filepath):
+        return False
+    rel = str(filepath or "").replace("\\", "/")
+    while rel.startswith("./"):
+        rel = rel[2:]
+    return not any(fnmatch.fnmatchcase(rel, g) or rel == g.rstrip("/")
+                   or rel.startswith(g.rstrip("/*") + "/") for g in perimetro)
+
+
 def _refuse_readonly_write(ctx: ToolContext, filepath: str) -> str | None:
-    """Errore da restituire se si scrive il disco durante una richiesta di analisi."""
+    """Errore da restituire se si scrive il disco durante una richiesta di analisi
+    o fuori dal perimetro di un lavoratore."""
+    if fuori_perimetro(ctx.perimetro, filepath):
+        return _err(
+            f"'{filepath}' e' fuori dal tuo perimetro: puoi scrivere solo in "
+            + ", ".join(ctx.perimetro or ()) + ".",
+            hint="Se serve davvero cambiarlo, dillo nel referto: lo fara' chi ti ha chiamato.",
+        )
     if not ctx.readonly_request or is_scratch_path(filepath):
         return None
     return _err(
@@ -1900,6 +1924,11 @@ def tool_run_command(ctx: ToolContext, command: str, timeout_sec: int | None = N
     if not command or not command.strip():
         return _err("Parametro 'command' mancante.")
 
+    if ctx.filtro_comandi is not None and not ctx.filtro_comandi(command):
+        return _err(
+            "Qui puoi eseguire solo verifiche: test, lint, type-check, build.",
+            hint="Scrivi la prova in .analisi/ e lanciala con pytest.",
+        )
     if not ctx.allow_dangerous_commands:
         blocco = motivo_del_blocco(
             command, sandbox=ctx.sandbox, workdir=sandbox_mod.WORKDIR
@@ -2095,8 +2124,11 @@ def tool_script(ctx: ToolContext, code: str, timeout_sec: int | None = None) -> 
         blocco = motivo_del_blocco(code, sandbox=ctx.sandbox, workdir=sandbox_mod.WORKDIR)
         if blocco is not None:
             return _err(blocco[0], hint=blocco[1])
+    if ctx.filtro_comandi is not None:
+        return _err("Qui script non e' disponibile: usa read_file e run_command.")
     programma = script_mod.componi(
-        code, conosciuti=frozenset(ctx.known_files), sola_lettura=ctx.readonly_request
+        code, conosciuti=frozenset(ctx.known_files), sola_lettura=ctx.readonly_request,
+        perimetro=ctx.perimetro,
     )
     timeout = int(timeout_sec or ctx.timeout_s)
     started = time.monotonic()

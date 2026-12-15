@@ -43,6 +43,7 @@ from collections import namedtuple as _namedtuple
 # Sostituiti dall'harness prima dell'esecuzione (vedi ``script.componi``).
 _CONOSCIUTI = set()
 _SOLA_LETTURA = False
+_PERIMETRO = None
 _MARCATORE = "\x1e__HARNESS_EFFETTI__"
 
 _RADICE = _os.path.realpath(_os.getcwd())
@@ -87,7 +88,20 @@ def read(path, start=None, end=None):
     return "".join(righe[inizio:fine])
 
 
+def _nel_perimetro(relativo):
+    if _PERIMETRO is None or relativo.startswith(".analisi/"):
+        return True
+    for g in _PERIMETRO:
+        base = g.rstrip("/*")
+        if _fnmatch.fnmatchcase(relativo, g) or relativo == g.rstrip("/") \
+                or relativo.startswith(base + "/"):
+            return True
+    return False
+
+
 def _puo_scrivere(relativo, esiste):
+    if not _nel_perimetro(relativo):
+        raise PermissionError(f"'{relativo}' e' fuori dal perimetro: {_PERIMETRO}")
     if _SOLA_LETTURA and not relativo.startswith(".analisi/"):
         raise PermissionError(
             f"richiesta di sola lettura: si scrive solo in .analisi/ ('{relativo}')")

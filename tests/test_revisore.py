@@ -1,0 +1,194 @@
+"""Il revisore dei casi limite e il perimetro dei tool (15/12/2026)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from core import agent
+from core import revisore as revisore_mod
+from core.agent import StepStarted
+from core.backend import StreamEvent
+from core.ciclo import profilo as profilo_mod
+from core.config import DEFAULTS, GenParams
+from core.tools import SCRIPT_TOOLS, TOOLS_SCHEMA, ToolContext, dispatch, fuori_perimetro
+
+
+class ScriptBackend:
+    def __init__(self, steps: list[list[StreamEvent]]) -> None:
+        self.steps = iter(steps)
+
+    def stream(self, messages: Any, tools: Any, params: Any, **_: Any):
+        yield from next(self.steps, [StreamEvent("content", text="Terminato.")])
+
+
+def _call(name: str, args: dict[str, Any], ident: str) -> StreamEvent:
+    return StreamEvent("tool_call", tool_call={"id": ident, "name": name,
+                                               "arguments": json.dumps(args)})
+
+
+def _gira(tmp_path: Path, steps, **opzioni: Any):
+    messaggi = [{"role": "user", "content": "scrivi m.py con i test"}]
+    kwargs: dict[str, Any] = {
+        "backend": ScriptBackend(steps), "params": GenParams(model="fake"),
+        "tools_schema": [*TOOLS_SCHEMA, *SCRIPT_TOOLS],
+        "tool_ctx": ToolContext(workspace=str(tmp_path), sandbox="host"),
+        "ui_messages": messaggi, "system_prompt": "SYS", "env_header": None,
+        "max_steps": 12, "require_plan": False, "compact_history": False,
+        "auto_preview": False, "estratto_pensiero": False, "libreria_attiva": False,
+    }
+    kwargs.update(opzioni)
+    return list(agent.run_turn(**kwargs)), messaggi
+
+
+def _codice_e_test() -> list[list[StreamEvent]]:
+    return [
+        [_call("write_file", {"filepath": "m.py", "content": "def primo(xs):\n    return xs[0]\n"}, "w1"),
+         _call("write_file", {"filepath": "test_m.py", "content":
+               "from m import primo\n\ndef test_primo():\n    assert primo([1]) == 1\n"}, "w2")],
+        [_call("run_command", {"command": f"{sys.executable} -m pytest -q test_m.py"}, "r1")],
+        [StreamEvent("content", text="Fatto: m.py con test verdi.")],
+    ]
+
+
+def _finto_esegui(rilievi: str, chiamate: list[str]):
+    def esegui(testo: str, **_: Any) -> dict[str, Any]:
+        chiamate.append(testo)
+        return {"rilievi": rilievi, "passi": 3}
+    return esegui
+
+
+def test_il_revisore_riapre_il_turno_coi_rilievi(tmp_path, monkeypatch):
+    chiamate: list[str] = []
+    monkeypatch.setattr(revisore_mod, "esegui", _finto_esegui(
+        "- m.py:2 -- lista vuota -- IndexError invece di None -- pytest .analisi/t.py", chiamate))
+    passi = [*_codice_e_test(), [StreamEvent("content", text="Corretto il caso vuoto.")]]
+    eventi, messaggi = _gira(tmp_path, passi, profilo="capace", revisore=True)
+    assert len(chiamate) == 1 and "m.py" in chiamate[0] and "primo" in chiamate[0]
+    note = [m["content"] for m in messaggi if m.get("hidden") and "<revisione>" in str(m.get("content"))]
+    assert len(note) == 1 and "IndexError" in note[0]
+    assert eventi[-1].reason == "completed"
+    nomi = [e.name for e in eventi if isinstance(e, agent.ToolFinished)]
+    assert nomi.count("revisore") == 1
+    # la risposta finale e' quella dopo la revisione
+    assert messaggi[-1]["role"] == "assistant" and "caso vuoto" in messaggi[-1]["content"]
+
+
+def test_nessun_rilievo_chiude_subito(tmp_path, monkeypatch):
+    chiamate: list[str] = []
+    monkeypatch.setattr(revisore_mod, "esegui", _finto_esegui("", chiamate))
+    eventi, messaggi = _gira(tmp_path, _codice_e_test(), profilo="capace", revisore=True)
+    assert len(chiamate) == 1
+    assert eventi[-1].reason == "completed"
+    assert not any("<revisione>" in str(m.get("content")) for m in messaggi)
+
+
+def test_guidato_o_interruttore_spento_niente_revisore(tmp_path, monkeypatch):
+    chiamate: list[str] = []
+    monkeypatch.setattr(revisore_mod, "esegui", _finto_esegui("- rilievo", chiamate))
+    _gira(tmp_path, _codice_e_test(), profilo="guidato", revisore=True)
+    _gira(tmp_path, _codice_e_test(), profilo="capace", revisore=False)
+    assert chiamate == []
+    assert DEFAULTS["revisore"] is True
+    assert profilo_mod.PROFILO_CAPACE.revisore and not profilo_mod.PROFILO_GUIDATO.revisore
+
+
+def test_senza_verifica_verde_niente_revisore(tmp_path, monkeypatch):
+    chiamate: list[str] = []
+    monkeypatch.setattr(revisore_mod, "esegui", _finto_esegui("- rilievo", chiamate))
+    passi = [
+        [_call("write_file", {"filepath": "m.py", "content": "x = 1\n"}, "w1")],
+        [StreamEvent("content", text="Fatto.")],
+    ]
+    _gira(tmp_path, passi, profilo="capace", revisore=True)
+    assert chiamate == []
+
+
+def test_il_figlio_legge_tutto_scrive_in_analisi_e_esegue_solo_verifiche(tmp_path):
+    visti: dict[str, Any] = {}
+
+    def finto_run_turn(**kw: Any):
+        visti.update(kw)
+        kw["ui_messages"].append({"role": "assistant", "content": "- m.py:2 -- vuoto -- boom -- cmd"})
+        yield StepStarted(step=1, total=10)
+
+    class Finto:
+        def scope(self, _):
+            return self
+
+    ctx = ToolContext(workspace=str(tmp_path), sandbox="host")
+    esito = revisore_mod.esegui("compito", backend=Finto(), params=GenParams(model="fake"),
+                                tools_schema=[*TOOLS_SCHEMA, *SCRIPT_TOOLS], tool_ctx=ctx,
+                                env_header=None, run_turn=finto_run_turn)
+    assert esito == {"rilievi": "- m.py:2 -- vuoto -- boom -- cmd", "passi": 1}
+    figlio = visti["tool_ctx"]
+    assert figlio.readonly_request and figlio.on_delega is None
+    assert figlio.filtro_comandi is profilo_mod.misura_il_progetto
+    nomi = {t["function"]["name"] for t in visti["tools_schema"]}
+    assert nomi <= set(revisore_mod.TOOL_REVISORE) and "script" not in nomi
+    assert visti["revisore"] is False and visti["max_steps"] == revisore_mod.MAX_PASSI_REVISORE
+    # il padre non e' stato toccato
+    assert not ctx.readonly_request and ctx.filtro_comandi is None
+
+
+def test_nessun_rilievo_e_risposta_vuota_sono_vuoti(tmp_path):
+    def finto(testo: str):
+        def run_turn(**kw: Any):
+            kw["ui_messages"].append({"role": "assistant", "content": testo})
+            yield from ()
+        return run_turn
+
+    class Finto:
+        def scope(self, _):
+            return self
+
+    ctx = ToolContext(workspace=str(tmp_path), sandbox="host")
+    for testo in ("NESSUN RILIEVO", "Nessun rilievo.", ""):
+        esito = revisore_mod.esegui("c", backend=Finto(), params=GenParams(model="fake"),
+                                    tools_schema=[], tool_ctx=ctx, env_header=None,
+                                    run_turn=finto(testo))
+        assert esito["rilievi"] == ""
+
+
+def test_file_di_codice():
+    assert revisore_mod.file_di_codice(["a.py", "b.md", ".analisi/t.py", "c.ts"]) == ["a.py", "c.ts"]
+
+
+# --- perimetro e filtro dei comandi ----------------------------------------
+
+
+def test_fuori_perimetro():
+    per = ("src/pagamenti/", "tests/test_pag*.py")
+    assert not fuori_perimetro(None, "ovunque.py")
+    assert not fuori_perimetro(per, "src/pagamenti/core.py")
+    assert not fuori_perimetro(per, "./tests/test_pagamenti.py")
+    assert fuori_perimetro(per, "src/altro.py")
+    assert fuori_perimetro(per, "tests/test_utenti.py")
+    assert not fuori_perimetro(per, ".analisi/prova.py")
+
+
+def test_scrittura_fuori_perimetro_rifiutata(tmp_path):
+    ctx = ToolContext(workspace=str(tmp_path), sandbox="host", perimetro=("src/",))
+    esito = json.loads(dispatch(ctx, "write_file", {"filepath": "altro.py", "content": "x"}))
+    assert "error" in esito and "perimetro" in esito["error"]
+    assert not (tmp_path / "altro.py").exists()
+    esito = json.loads(dispatch(ctx, "write_file", {"filepath": "src/a.py", "content": "x = 1\n"}))
+    assert esito.get("status") == "ok", esito
+
+
+def test_script_rispetta_il_perimetro(tmp_path):
+    ctx = ToolContext(workspace=str(tmp_path), sandbox="host", perimetro=("src/",))
+    esito = json.loads(dispatch(ctx, "script", {"code": "write('fuori.txt', 'x')"}))
+    assert esito["esito"] != "ok" and "perimetro" in esito["stderr"]
+    assert not (tmp_path / "fuori.txt").exists()
+
+
+def test_filtro_comandi(tmp_path):
+    ctx = ToolContext(workspace=str(tmp_path), sandbox="host",
+                      filtro_comandi=profilo_mod.misura_il_progetto)
+    esito = json.loads(dispatch(ctx, "run_command", {"command": "pip install requests"}))
+    assert "error" in esito
+    esito = json.loads(dispatch(ctx, "script", {"code": "print(1)"}))
+    assert "error" in esito

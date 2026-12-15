@@ -522,6 +522,11 @@ DEFAULTS: dict[str, Any] = {
     # read/write/edit/search/run come funzioni, gira nella sandbox, e nel
     # contesto torna solo cio' che stampa. Vedi ``core/strumenti/script.py``.
     "tool_script": True,
+    # Il revisore dei casi limite: a fine turno, se il modello ha scritto
+    # codice e ha una verifica verde, un sotto-turno senza la conversazione
+    # cerca i casi che i test non coprono. Solo nel profilo "capace".
+    # Vedi ``core/revisore.py``.
+    "revisore": True,
     # efficienza
     # Se la richiesta ha piu' obiettivi e il modello lavora senza un piano,
     # l'harness glielo chiede. Vedi core/plan.py per il perche'.
