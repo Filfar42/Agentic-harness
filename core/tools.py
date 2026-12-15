@@ -28,6 +28,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import time
 import threading
 from collections import Counter
@@ -52,6 +53,8 @@ from .tool_validation import validate_arguments
 # Pezzi che stanno in ``core/strumenti/`` (punto 10 della review del
 # 07/12/2026). Si ri-esportano con gli stessi nomi: server, test e script li
 # importano da ``core.tools``.
+from .strumenti import script as script_mod
+from .strumenti.script import SCRIPT_TOOL
 from .strumenti.base import (
     WorkspaceError as WorkspaceError,
     resolve_path as resolve_path,
@@ -125,6 +128,8 @@ from .strumenti.schemi import (
     TOOLS_SCHEMA_LEAN as TOOLS_SCHEMA_LEAN,
     WEB_SEARCH_TOOLS_LEAN as WEB_SEARCH_TOOLS_LEAN,
     SCULTA_TOOLS_LEAN as SCULTA_TOOLS_LEAN,
+    SCRIPT_TOOLS as SCRIPT_TOOLS,
+    SCRIPT_TOOLS_LEAN as SCRIPT_TOOLS_LEAN,
 )
 
 logger = logging.getLogger(__name__)
@@ -1888,6 +1893,121 @@ def tool_run_command(ctx: ToolContext, command: str, timeout_sec: int | None = N
     )
 
 
+def tool_script(ctx: ToolContext, code: str, timeout_sec: int | None = None) -> str:
+    """Esegue un programma Python che usa i tool come funzioni (vedi ``strumenti/script.py``)."""
+    if not code or not code.strip():
+        return _err("Parametro 'code' mancante.")
+    if not ctx.allow_dangerous_commands:
+        blocco = motivo_del_blocco(code, sandbox=ctx.sandbox, workdir=sandbox_mod.WORKDIR)
+        if blocco is not None:
+            return _err(blocco[0], hint=blocco[1])
+    programma = script_mod.componi(
+        code, conosciuti=frozenset(ctx.known_files), sola_lettura=ctx.readonly_request
+    )
+    timeout = int(timeout_sec or ctx.timeout_s)
+    started = time.monotonic()
+    if ctx.sandbox == "docker":
+        try:
+            proc = sandbox_mod.run(
+                "python3 -", ctx.workspace, timeout_s=timeout, image=ctx.docker_image,
+                network=ctx.sandbox_network, ports=ctx.preview_ports, stdin_text=programma,
+            )
+        except sandbox_mod.SandboxError as exc:
+            return _err(f"Sandbox Docker non utilizzabile: {exc}",
+                        hint="Avvia Docker Desktop e riprova.")
+        scaduto = proc.timed_out
+    else:
+        env = dict(os.environ)
+        precedente = env.get("PYTHONPATH")
+        env["PYTHONPATH"] = f"{ctx.base}{os.pathsep}{precedente}" if precedente else str(ctx.base)
+        env["PYTHONIOENCODING"] = "utf-8"
+        try:
+            proc = run_bounded([sys.executable, "-"], cwd=str(ctx.base), env=env,
+                               timeout=timeout, input_text=programma)
+            scaduto = False
+        except OutputLimitExceeded as exc:
+            return _err(str(exc), hint="Stampa meno: riassumi nel programma, non fuori.")
+        except subprocess.TimeoutExpired:
+            proc, scaduto = None, True
+        except OSError as exc:
+            return _err(f"Esecuzione fallita: {exc}")
+    elapsed = round(time.monotonic() - started, 2)
+    if scaduto or proc is None:
+        return _err(
+            f"Script interrotto dopo {timeout}s (timeout): i file che aveva gia' "
+            "scritto restano scritti, ma l'harness non sa quali.",
+            hint="Controlla lo stato con git status o read_file prima di rilanciarlo, "
+            "e spezza il lavoro in programmi piu' corti.",
+        )
+
+    stdout, effetti = script_mod.separa(proc.stdout or "")
+    scritti: list[tuple[str, str]] = []
+    for scritto in sorted(effetti.scritti):
+        try:
+            path = resolve_path(ctx.workspace, scritto)
+        except WorkspaceError:
+            continue
+        rel = ctx.touch(path)
+        ctx.known_files.add(rel)
+        nuovo = scritto in effetti.nuovi
+        prima = effetti.prima.get(scritto)
+        # Senza il testo di prima (file oltre 200 KB) non si sa quali simboli
+        # siano nuovi: meglio nessuno che tutti, o la copertura griderebbe.
+        if rel.endswith(".py") and (nuovo or prima is not None):
+            try:
+                dopo = _read_text_bounded(path)
+            except (OSError, WorkspaceError):
+                dopo = None
+            if dopo is not None:
+                record_new_symbols(ctx, rel, prima or "", dopo)
+        if nuovo and looks_like_test_file(rel):
+            ctx.authored_tests.add(rel)
+        scritti.append((rel, effetti.scritti[scritto]))
+    for rel in effetti.letti:
+        ctx.known_files.add(rel)
+
+    failed = proc.returncode != 0
+    payload: dict[str, Any] = {
+        "esito": "FALLITO" if failed else "ok",
+        "returncode": proc.returncode,
+        "duration_s": elapsed,
+        "file_scritti": [
+            {"filepath": rel, "sha256": impronta} for rel, impronta in scritti
+        ],
+    }
+    if not effetti.noti:
+        payload["effetti"] = (
+            "sconosciuti: lo script non e' arrivato alla fine; controlla i file "
+            "prima di rilanciarlo"
+        )
+    if failed:
+        payload["next_step"] = (
+            "Lo script e' fallito: il traceback e' in stderr, i numeri di riga "
+            "<script> sono quelli del tuo programma. I file in file_scritti sono "
+            "stati scritti prima dell'errore."
+        )
+    err = proc.stderr or ""
+    dep_out = _deposita_se_tagliato(ctx, stdout, tetto=ctx.budgets.command_stdout_max_chars,
+                                    etichetta="stdout script",
+                                    intestazione=f"script -- stdout, {len(stdout):,} caratteri")
+    dep_err = _deposita_se_tagliato(ctx, err, tetto=ctx.budgets.command_stderr_max_chars,
+                                    etichetta="stderr script",
+                                    intestazione=f"script -- stderr, {len(err):,} caratteri")
+    if dep_out:
+        payload["stdout_deposito"] = dep_out
+    if dep_err:
+        payload["stderr_deposito"] = dep_err
+    if not stdout.strip() and not err.strip():
+        payload["output"] = "nessuno: lo script non ha stampato niente"
+    return _ok({
+        **payload,
+        "stdout": smart_truncate(stdout, ctx.budgets.command_stdout_max_chars,
+                                 label="stdout", consiglio=_consiglio_deposito(dep_out)),
+        "stderr": smart_truncate(err, ctx.budgets.command_stderr_max_chars, head_ratio=0.35,
+                                 label="stderr", consiglio=_consiglio_deposito(dep_err)),
+    })
+
+
 def tool_manage_memory(ctx: ToolContext, action: str, content: str = "") -> str:
     action = (action or "").strip().lower()
     if action == "add":
@@ -2680,6 +2800,7 @@ TOOL_IMPLS: dict[str, Callable[..., str]] = {
     WIKI_SEARCH_TOOL: tool_wiki_search,
     PREVIEW_TOOL: tool_preview,
     SCULTA_TOOL: tool_sculta,
+    SCRIPT_TOOL: tool_script,
 }
 
 # Parametri accettati da ciascun tool: filtra gli argomenti allucinati dal
@@ -2700,6 +2821,7 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     ASK_USER_TOOL: {"question", "options", "allow_multiple"},
     WEB_SEARCH_TOOL: {"query", "max_results"},
     SCULTA_TOOL: {"action", "file", "script", "out", "scene", "view", "unit", "topic"},
+    SCRIPT_TOOL: {"code", "timeout_sec"},
 }
 
 

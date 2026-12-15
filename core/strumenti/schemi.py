@@ -23,6 +23,7 @@ from .nomi import (
     WEB_SEARCH_TOOL,
     WIKI_SEARCH_TOOL,
 )
+from .script import SCRIPT_TOOL
 
 
 # ---------------------------------------------------------------------------
@@ -763,6 +764,49 @@ SCULTA_TOOLS: list[dict[str, Any]] = [
     }
 ]
 
+# Il tool ``script`` (``core/strumenti/script.py``): condizionale come Sculta,
+# compare solo con l'impostazione ``tool_script`` accesa.
+SCRIPT_TOOLS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": SCRIPT_TOOL,
+            "description": (
+                "Esegue un programma Python nel workspace (stessa sandbox di "
+                "run_command) in cui i tool sono funzioni gia' importate: "
+                "read(path, start=None, end=None) -> str; write(path, content); "
+                "edit(path, old, new, count=1) -> int; search(regex, glob='*', "
+                "path='.') -> [(file, riga, testo)]; ls(path='.', pattern='*') -> "
+                "[file]; run(cmd, timeout=120) -> Esito(rc, out, err). Nel "
+                "contesto torna SOLO quello che stampi con print: usalo per il "
+                "lavoro su molti file o con molti passi meccanici (cerca e "
+                "sostituisci in tutto il progetto, leggi venti file e riassumili, "
+                "prova piu' varianti), e stampa un riassunto, non i dati grezzi. "
+                "Regole come i tool: percorsi relativi al workspace, write su un "
+                "file esistente solo dopo averlo letto (qui o prima), edit vuole "
+                "old presente esattamente count volte (count=None: tutte). Un "
+                "errore solleva un'eccezione: il traceback arriva in stderr. Le "
+                "verifiche finali (test, lint) falle con run_command: sono "
+                "quelle che contano."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Il programma Python. Le funzioni sopra sono gia' disponibili.",
+                    },
+                    "timeout_sec": {
+                        "type": "integer",
+                        "description": "Timeout in secondi. Opzionale, default dalle impostazioni.",
+                    },
+                },
+                "required": ["code"],
+            },
+        },
+    }
+]
+
 # Tutti i tool che l'harness sa eseguire, schema condizionale compreso.
 #
 # Non e' la stessa cosa dello schema mandato al modello: quello e' il permesso
@@ -779,7 +823,7 @@ SCULTA_TOOLS: list[dict[str, Any]] = [
 # posto dove un permesso si controlla.
 _TOOL_PARAMETER_SCHEMAS = {
     tool["function"]["name"]: tool["function"]["parameters"]
-    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS)
+    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS)
 }
 for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
     _parameters["additionalProperties"] = False
@@ -789,6 +833,7 @@ for _tool_name, _field_name, _minimum, _maximum in (
     ("read_file", "end_line", 1, 2**31 - 1),
     ("search_files", "context_lines", 0, 4),
     ("run_command", "timeout_sec", 1, 3600),
+    (SCRIPT_TOOL, "timeout_sec", 1, 3600),
     (PREVIEW_TOOL, "port", 1, 65535),
     (PREVIEW_TOOL, "wait_s", 1, 60),
     (WEB_SEARCH_TOOL, "max_results", 1, 10),
@@ -800,10 +845,10 @@ for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
     for _field_name, _property in _parameters["properties"].items():
         if _property.get("type") == "string":
             _property["maxLength"] = 2 * 1024 * 1024 if _field_name in {
-                "content", "old_string", "new_string"
+                "content", "old_string", "new_string", "code"
             } else 32768
             if _field_name in _parameters["required"] and _field_name not in {
-                "content", "new_string"
+                "content", "new_string", "code"
             }:
                 _property["minLength"] = 1
         elif _property.get("type") == "array":
@@ -811,7 +856,7 @@ for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
 _TOOL_PARAMETER_SCHEMAS[SCULTA_TOOL]["properties"]["out"]["maxItems"] = 3
 
 TOOL_NAMES = frozenset(
-    t["function"]["name"] for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS)
+    t["function"]["name"] for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS)
 )
 
 
@@ -846,6 +891,15 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
     WIKI_SEARCH_TOOL: (
         "Interroga la wiki di un altro progetto: torna solo la risposta "
         "dell'agente cercatore, coi link alle pagine usate."
+    ),
+    # Le firme restano: sono il contratto, come i nomi dei parametri.
+    SCRIPT_TOOL: (
+        "Programma Python nella sandbox con i tool come funzioni: read(path, "
+        "start=None, end=None); write(path, content); edit(path, old, new, "
+        "count=1); search(regex, glob='*', path='.') -> [(file, riga, testo)]; "
+        "ls(path='.', pattern='*'); run(cmd, timeout=120) -> Esito(rc, out, "
+        "err). Torna solo cio' che stampi. Per il lavoro su molti file; le "
+        "verifiche finali con run_command."
     ),
     "list_files": "Elenca file e cartelle di una sottocartella del workspace.",
     "read_file": (
@@ -943,3 +997,4 @@ TOOLS_SCHEMA_LEAN = lean_tools_schema()
 # voce con la descrizione lunga -- e la piu' verbosa dell'elenco.
 WEB_SEARCH_TOOLS_LEAN = lean_tools_schema(WEB_SEARCH_TOOLS)
 SCULTA_TOOLS_LEAN = lean_tools_schema(SCULTA_TOOLS)
+SCRIPT_TOOLS_LEAN = lean_tools_schema(SCRIPT_TOOLS)

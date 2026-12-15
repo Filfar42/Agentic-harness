@@ -84,6 +84,10 @@ def _comando(args: dict[str, Any]) -> dict[str, Any]:
     return {"command": str(args.get("command") or "")[:300]}
 
 
+def _codice(args: dict[str, Any]) -> dict[str, Any]:
+    return {"code": str(args.get("code") or "")[:300]}
+
+
 def _verifica_ripetibile(args: dict[str, Any]) -> bool:
     # Import pigro: ``core.tools`` importa questo pacchetto.
     from ..tools import looks_like_verification
@@ -124,6 +128,8 @@ EFFETTI: dict[str, Effetto] = {
     "preview": Effetto(diario=False),
     # Con ``out`` esporta file nel workspace (STL, GLB...).
     "sculta": Effetto(percorsi=_uscite_sculta),
+    # Un programma che puo' scrivere ovunque nel workspace, come un comando.
+    "script": Effetto(campi=_codice),
 }
 
 # I tool che non toccano il workspace. Stato dell'harness (piano, note,

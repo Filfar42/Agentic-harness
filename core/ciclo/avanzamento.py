@@ -356,6 +356,20 @@ class Avanzamento:
             # piu' ripeterla.
             self._cambia_disco()
             return True
+        if nome == "script":
+            # Un programma che ha scritto file ha cambiato il disco: progresso,
+            # e da qui rifare una chiamata non e' ripeterla. Uno che ha solo
+            # letto e stampato conta come un tool esterno: se gli argomenti
+            # sono nuovi.
+            if esito.get("esito") not in (None, "ok"):
+                return False
+            if esito.get("file_scritti"):
+                self._cambia_disco()
+                return True
+            chiave = _firma(nome, args)
+            nuovo = chiave not in self.esterni
+            self.esterni.add(chiave)
+            return nuovo
         if nome == "manage_plan":
             azione = str(args.get("action") or "").strip().lower()
             if azione in ("complete", "skip"):

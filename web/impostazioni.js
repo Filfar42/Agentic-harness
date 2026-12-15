@@ -312,6 +312,28 @@ const IMP_SEZIONI = [
     descr: 'Le reti di sicurezza del ciclo: piano, avanzamento, esplorazioni.',
     blocchi: [
       {
+        titolo: 'Profilo',
+        campi: [
+          {
+            k: 'profilo_agente', tipo: 'segmenti', etichetta: 'Quanto guidare il modello',
+            opzioni: [['guidato', 'Guidato'], ['capace', 'Capace']],
+            descr: 'Guidato tiene tutte le reti, pensate per i modelli piccoli. Capace tiene quelle '
+              + 'che proteggono il disco e il lavoro (comandi pericolosi, file mai letti, test del '
+              + 'codice nuovo, giri a vuoto) e spegne le altre: conta come verifica solo un test, un '
+              + 'lint o una build, non interrompe il ragionamento lungo, non chiede il piano e non '
+              + 'contesta un "fatto" senza scritture. Per modelli come Qwen4.',
+            cerca: 'profilo_agente profilo capace guidato reti solleciti nudge',
+          },
+          {
+            k: 'tool_script', tipo: 'interruttore', etichetta: 'Script con i tool dentro',
+            descr: 'Il modello può scrivere un programma Python che legge, cerca, modifica ed esegue '
+              + 'comandi in una chiamata sola, nella sandbox. Nel contesto torna solo quello che '
+              + 'stampa: utile per le modifiche ripetute su tanti file.',
+            cerca: 'tool_script script macro programmatic tool calling codice',
+          },
+        ],
+      },
+      {
         titolo: 'Piano',
         campi: [
           {

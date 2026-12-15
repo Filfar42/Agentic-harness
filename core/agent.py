@@ -83,6 +83,7 @@ from .tools import (
 # ``core.agent``.
 from .ciclo import reti as reti_mod
 from .ciclo import ripresa as ripresa_mod
+from .ciclo import profilo as profilo_mod
 from . import selezione as selezione_mod
 from .ciclo.avanzamento import Chiamata, leggi_esito
 from .ciclo.reti import (  # noqa: F401 - ri-esportati
@@ -716,6 +717,9 @@ def run_turn(
     # ``core/memoria_progetto.py``). Agisce solo se ``tool_ctx.progetto_dir``
     # c'e', cioe' se la chat sta in un progetto.
     memoria_progetto: bool = True,
+    # Quanto l'harness guida il modello: "guidato" (di serie) o "capace".
+    # Vedi ``core/ciclo/profilo.py`` per cosa cambia e le misure che lo motivano.
+    profilo: str = profilo_mod.GUIDATO,
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -748,6 +752,7 @@ def run_turn(
         initialize_workspace=initialize_workspace, monitor_avanzamento=monitor_avanzamento,
         checkpoint_precedente=checkpoint_precedente, selezione=selezione,
         valutatore_selezione=valutatore_selezione, memoria_progetto=memoria_progetto,
+        profilo=profilo_mod.risolvi(profilo),
     )
     yield from turno.esegui()
 
@@ -814,6 +819,13 @@ class _Turno:
 
     def __init__(self, **kw: Any) -> None:
         self.__dict__.update(kw)
+        # Il profilo spegne alcune reti: qui si combinano con gli interruttori
+        # delle impostazioni, cosi' il resto del ciclo legge un flag solo.
+        self.profilo = profilo_mod.risolvi(kw.get("profilo"))
+        self.think_watchdog = bool(self.think_watchdog and self.profilo.watchdog_pensiero)
+        self.reti_senza_tool = tuple(
+            r for r in reti_mod.RETI_SENZA_TOOL if r.__name__ not in self.profilo.reti_spente
+        )
         backend = track_backend(kw["backend"])
         self.backend = backend
         self.telemetry_offset = backend.collector.offset()
@@ -892,7 +904,9 @@ class _Turno:
         ):
             deposito_mod.pota(tool_ctx.base, int(getattr(tool_ctx, "deposito_max_mb", 0)),
                               protetti=deposit_references(ui_messages))
-        self.verification = VerificationTracker()
+        self.verification = VerificationTracker(
+            filtro=profilo_mod.misura_il_progetto if self.profilo.solo_verifiche_vere else None
+        )
         tool_ctx.verification = self.verification
 
         # --- chiamate orfane e ripresa (``core/ciclo/ripresa.py``) ---------
@@ -1747,7 +1761,7 @@ class _Turno:
         contesto = self._contesto_reti(step, gen, answer, reasoning)
         contesto.chiamate_nel_testo = nomi_chiamate_nel_testo(answer)
         contesto.risposta_inventata = faked_tool_output or ""
-        intervento = reti_mod.decidi_senza_tool(contesto, reti_mod.RETI_SENZA_TOOL[1:])
+        intervento = reti_mod.decidi_senza_tool(contesto, self.reti_senza_tool[1:])
         if intervento is not None:
             st.avanzamento.passo_a_vuoto(f"sollecito {intervento.rete}")
             return (yield from self._applica(step, intervento, answer, reasoning))
@@ -2181,8 +2195,10 @@ class _Turno:
         # l'assistant con le tool_calls e i suoi risultati.
         for nota in reti_mod.note_dopo_tool(reti_mod.ContestoDopo(
             stato=st, passo=step, max_passi=self.max_steps, recuperate=gen.recovered,
-            tool_ctx=tool_ctx, require_plan=self.require_plan, enable_nudge=self.enable_nudge,
-            abilita_delega=self.abilita_delega, monitor=self.monitor_avanzamento,
+            tool_ctx=tool_ctx, require_plan=self.require_plan and self.profilo.nota_piano,
+            enable_nudge=self.enable_nudge,
+            abilita_delega=self.abilita_delega and self.profilo.nota_delega,
+            monitor=self.monitor_avanzamento,
             esempio_delega=self._esempio_delega,
         )):
             self.conta(nota.conteggio)

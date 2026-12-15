@@ -50,6 +50,8 @@ from core.prompts import (
 )
 from core.textutils import estimate_tokens
 from core.tools import (
+    SCRIPT_TOOLS,
+    SCRIPT_TOOLS_LEAN,
     SCULTA_TOOLS,
     SCULTA_TOOLS_LEAN,
     TOOLS_SCHEMA,
@@ -690,6 +692,9 @@ class AppState:
             # Sculta segue la stessa regola: lo schema c'e' solo se la CLI si
             # trova sulla macchina. Senza, il tool potrebbe solo fallire.
             base = base + (SCULTA_TOOLS_LEAN if snello else SCULTA_TOOLS)
+        if self.settings.get("tool_script"):
+            # Il tool ``script``: un'impostazione, come la goccia della ricerca.
+            base = base + (SCRIPT_TOOLS_LEAN if snello else SCRIPT_TOOLS)
         if not web_search:
             # Goccia "Ricerca online" spenta -> web_search non esiste per il
             # modello: nessuno schema, nessun token pagato per un tool che non

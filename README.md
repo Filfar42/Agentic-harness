@@ -89,6 +89,7 @@ generatore di eventi guidabile da una CLI, da un test o da un frontend.
 | `ask_user_question` | **sospende il turno** e aspetta una scelta dell'utente |
 | `web_search` | ricerca sul web. **Compare solo** se la goccia "Ricerca online" e' accesa per quel messaggio |
 | `sculta` | modellazione 3D con [Sculta](https://github.com/wrong-nebula/sculta): valuta uno script `.sculta`, controlla che la mesh sia a tenuta, esporta .glb/.stl/.step/.3mf/.obj, render .png e tavola .svg. **Compare solo** se l'harness trova la CLI: `sculta` sul PATH, oppure `npx` (scarica `sculta-3d` al primo uso), oppure il comando in Impostazioni → Ambiente → Sandbox → Modellazione 3D |
+| `script` | programma Python nella sandbox con `read`, `write`, `edit`, `search`, `ls`, `run` come funzioni: nel contesto torna solo cio' che stampa. Per il lavoro meccanico su molti file. **Compare solo** con "Script con i tool dentro" acceso (Impostazioni → Comportamento → Profilo), di serie acceso |
 | `vault_search` | interroga un vault LLM Wiki registrato senza cambiare workspace. Compare solo se ce n'e' almeno uno |
 
 Tutti i percorsi sono confinati nel workspace da `resolve_path`, che usa
@@ -429,6 +430,10 @@ valgono per un solo server solo quando si usa quel server. Le poche chiavi che
 non ha (`stream_tools`, `auto_env_header`, ...) si cambiano a mano nel file
 delle impostazioni, con l'harness spento: il percorso è in Informazioni.
 
+- **Profilo dell'agente** (Comportamento → Profilo) — `guidato` tiene tutte le
+  reti di sicurezza; `capace` tiene quelle meccaniche (guardia dei comandi,
+  file mai letti, copertura, avanzamento) e spegne quelle che sui log di Qwen4
+  scattavano a vuoto. Il perche', con le misure, e' in `core/ciclo/profilo.py`.
 - **Transport `ollama`** — usa `POST /api/chat`. E' l'unico endpoint dove
   `num_ctx`, `num_gpu` e `keep_alive` hanno effetto: su `/v1/chat/completions`
   Ollama li ignora senza segnalarlo.
@@ -681,6 +686,30 @@ o in `IMP_FUORI_MENU` con il motivo.
   chiudere anche l'anteprima sotto; il fuoco resta nella finestra.
 - **Corretto:** "Passi per turno" arrivava a 40 mentre il valore in uso era 100,
   quindi il campo nasceva non valido.
+
+**v2.40.0** — Profilo "capace" e tool `script`.
+
+- **Profilo dell'agente.** Nuova impostazione `profilo_agente`: `guidato` (di
+  serie, invariato) o `capace`. Misura sui log di Qwen4 del 06-15/12/2026 (50
+  turni, 441 passi): 23 solleciti, di cui 13 verifiche "rosse" su sonde e
+  installazioni (`pip install`, `python -c`, script `<<EOF`) che il modello
+  rilanciava per farle tornare verdi. Con `capace` il registro delle verifiche
+  conta solo test, lint, type-check, build e script che si chiamano test/check;
+  watchdog del pensiero, `senza_prova`, spinta al primo passo, nota del piano e
+  nota della delega sono spenti. Restano guardia dei comandi, rifiuto delle
+  scritture su file mai letti, git ombra, troncamento, chiamate nel testo,
+  copertura del codice nuovo, piano aperto e monitor di avanzamento.
+- **Il prompt dice il vero sul watchdog.** Con il watchdog spento (dal profilo
+  o dall'interruttore) sparisce la frase "oltre, l'harness lo interrompe".
+- **Tool `script`** (`core/strumenti/script.py`). Il modello scrive un
+  programma Python che chiama `read`/`write`/`edit`/`search`/`ls`/`run` come
+  funzioni; gira con `python3 -` sullo stdin nella sandbox (`docker exec -i`) o
+  sull'host, senza file nel workspace. Nel contesto torna solo cio' che stampa.
+  Le regole dei tool valgono anche li': niente percorsi fuori dal workspace,
+  niente riscritture di file mai letti, `edit` con conteggio esatto, sola
+  lettura rispettata. La libreria riporta i file scritti e l'harness aggiorna
+  file noti, file toccati, simboli nuovi (copertura), diario e git ombra.
+  Impostazione `tool_script`, di serie accesa.
 
 **v2.39.0** — Qwen4-35B-A3B su Ollama remoto (PC91, RTX PRO 4500 da 32 GB).
 

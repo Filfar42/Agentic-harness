@@ -50,6 +50,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import agent as agent_mod
 from core import cruscotto as cruscotto_mod
 from core.ciclo import ripresa as ripresa_mod
+from core.ciclo import profilo as profilo_mod
 from core import memory as memory_mod
 from core import ombra as ombra_mod
 from core import profiles
@@ -569,7 +570,11 @@ def start_turn(
                 tools_schema=turn_state.tools_schema(web_search),
                 tool_ctx=tool_ctx_turno,
                 ui_messages=messages,
-                system_prompt=turn_state.system_prompt(web_search, pensiero=pensiero_forzato),
+                system_prompt=profilo_mod.prompt_per_watchdog(
+                    turn_state.system_prompt(web_search, pensiero=pensiero_forzato),
+                    bool(turn_state.settings["think_watchdog"])
+                    and profilo_mod.risolvi(turn_state.settings["profilo_agente"]).watchdog_pensiero,
+                ),
                 # Il turno rilegge il disco: e' qui che l'agente deve vedere
                 # il workspace com'e' adesso, non com'era all'ultimo click.
                 env_header=turn_state.context_header(
@@ -601,6 +606,7 @@ def start_turn(
                 selezione=selezione_turno,
                 valutatore_selezione=valutatore_turno,
                 memoria_progetto=bool(turn_state.settings["memoria_progetto"]),
+                profilo=str(turn_state.settings["profilo_agente"]),
             )
             # Le righe della timeline, dagli stessi eventi che vanno al
             # browser: a fine turno si salvano con la telemetria, e chi
