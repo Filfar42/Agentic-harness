@@ -232,3 +232,38 @@ def test_il_revisore_che_cambia_il_progetto_lo_dice(tmp_path):
                                 tools_schema=[], tool_ctx=ctx, env_header=None, run_turn=run_turn)
     assert esito["file_toccati"] == ["m.py"]
     assert "ATTENZIONE" in esito["rilievi"] and "m.py" in esito["rilievi"]
+
+
+# --- tracce (16/12/2026) ----------------------------------------------------------
+
+
+def test_il_sottoturno_lascia_la_traccia(tmp_path, monkeypatch):
+    from core import session as session_mod
+    from core import tracce
+
+    monkeypatch.setattr(session_mod, "DATA_DIR", tmp_path / "chat")
+
+    def run_turn(**kw: Any):
+        kw["ui_messages"].append({"role": "assistant", "content": "- m.py:1 -- caso -- boom -- cmd"})
+        yield StepStarted(step=1, total=10)
+
+    class Finto:
+        def scope(self, _):
+            return self
+
+    ctx = ToolContext(workspace=str(tmp_path), sandbox="host", chat_id="20261216_120000_abc")
+    revisore_mod.esegui("compito di prova", backend=Finto(), params=GenParams(model="fake"),
+                        tools_schema=[], tool_ctx=ctx, env_header=None, run_turn=run_turn)
+    righe = tracce.percorso_sottoturni(ctx.chat_id).read_text(encoding="utf-8").splitlines()
+    riga = json.loads(righe[-1])
+    assert riga["tipo"] == "revisore" and riga["passi"] == 1
+    assert riga["compito"] == "compito di prova"
+    assert riga["messaggi"][-1]["content"].startswith("- m.py:1")
+    assert riga["esito"]["rilievi"]
+
+
+def test_i_solleciti_portano_il_nome_della_rete(tmp_path, monkeypatch):
+    monkeypatch.setattr(revisore_mod, "esegui", _finto_esegui("- rilievo vero", []))
+    passi = [*_codice_e_test(), [StreamEvent("content", text="Corretto.")]]
+    _e, messaggi = _gira(tmp_path, passi, profilo="capace", revisore=True)
+    assert [m["rete"] for m in messaggi if m.get("hidden") and m.get("rete")] == ["revisione"]

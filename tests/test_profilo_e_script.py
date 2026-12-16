@@ -335,3 +335,20 @@ def test_il_server_offre_script_solo_con_l_impostazione(monkeypatch):
     assert "script" in nomi
     stato.settings["tool_script"] = False
     assert "script" not in {t["function"]["name"] for t in stato.tools_schema()}
+
+
+def test_scritture_senza_libreria_si_vedono_dal_disco(tmp_path):
+    """15/12/2026: una rinomina con pathlib.write_text dava file_scritti vuoto."""
+    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "via.txt").write_text("ciao", encoding="utf-8")
+    ctx = _ctx(tmp_path)
+    esito = _script(ctx, (
+        "import pathlib, os\n"
+        "pathlib.Path('a.py').write_text('x = 2\\n')\n"
+        "os.remove('via.txt')\n"
+        "write('b.py', 'y = 1\\n')\n"
+    ))
+    assert [f["filepath"] for f in esito["file_scritti"]] == ["b.py", "a.py"]
+    assert esito["scritti_senza_libreria"] == ["a.py"]
+    assert esito["file_cancellati"] == ["via.txt"]
+    assert "a.py" in ctx.touched_files

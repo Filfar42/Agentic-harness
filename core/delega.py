@@ -50,6 +50,7 @@ Parziale batte vuoto, e il padre ha comunque i percorsi da cui ripartire.
 
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 from functools import lru_cache
 from typing import Any
@@ -383,6 +384,14 @@ def esegui(
             base_fatti, passi_rimasti=passi_rimasti, totale=MAX_PASSI_DELEGA
         )
 
+    from . import tracce
+
+    inizio = time.time()
+
+    def _traccia(esito: dict[str, Any]) -> dict[str, Any]:
+        tracce.registra_sottoturno(tool_ctx, "esplora", compito, messaggi, esito, inizio, passi)
+        return esito
+
     for evento in run_turn(
         blocco_coda=_coda,
         backend=backend,
@@ -471,7 +480,7 @@ def esegui(
 
     if not referto:
         _registra(False)
-        return {
+        return _traccia({
             "errore": (
                 "L'esplorazione non ha prodotto una risposta"
                 + (
@@ -495,7 +504,7 @@ def esegui(
                 if esaurito
                 else "Rifai la domanda piu' stretta: un solo obiettivo per volta."
             ),
-        }
+        })
 
     # Il troncamento deve essere *visibile*: senza marker il padre non sa di
     # avere informazioni incomplete e rifà da capo tutto il lavoro -- la delega
@@ -531,4 +540,4 @@ def esegui(
             "e' stato ricavato dalle letture che aveva gia' fatto. Trattalo "
             "come parziale."
         )
-    return out
+    return _traccia(out)

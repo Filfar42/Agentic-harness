@@ -35,6 +35,7 @@ della copertura li deve vedere).
 
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 from typing import Any
 
@@ -107,6 +108,7 @@ def esegui(
 ) -> dict[str, Any]:
     from . import delega as delega_mod
     from .agent import StepStarted
+    from . import tracce
     from .strumenti import istantanea
     from .textutils import strip_think
     from .tools import fuori_perimetro
@@ -140,6 +142,7 @@ def esegui(
     messaggi: list[dict[str, Any]] = [
         {"role": "user", "content": compito_completo(compito, perimetro, fatto_quando)}]
     passi = 0
+    inizio = time.time()
     prima = istantanea.fotografa(tool_ctx.base)
     for evento in run_turn(
         backend=backend,
@@ -206,4 +209,5 @@ def esegui(
                                    "lavorava (con un comando): controllali.")
     if cambiati:
         esito["nota_file"] = "Rileggi questi file prima di modificarli: sono cambiati."
+    tracce.registra_sottoturno(tool_ctx, NOME, messaggi[0]["content"], messaggi, esito, inizio, passi)
     return esito

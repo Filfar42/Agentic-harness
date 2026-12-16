@@ -1799,7 +1799,7 @@ class _Turno:
             rilievi = yield from self._revisione()
             if rilievi:
                 _registra_il_detto(ui_messages, reasoning, answer)
-                ui_messages.append({"role": "user", "hidden": True, "content": (
+                ui_messages.append({"role": "user", "hidden": True, "rete": "revisione", "content": (
                     "<revisione>\nUn revisore che non ha visto la conversazione ha "
                     "scritto prove dei casi limite in .analisi/ e le ha eseguite. "
                     "Queste falliscono:\n" + rilievi + "\nCorreggi quelli che sono "
@@ -1904,7 +1904,8 @@ class _Turno:
         elif iv.registra == "se_detto":
             _registra_il_detto(ui_messages, reasoning, answer)
         if iv.sollecito:
-            ui_messages.append({"role": "user", "content": iv.sollecito, "hidden": True})
+            ui_messages.append({"role": "user", "content": iv.sollecito, "hidden": True,
+                                "rete": iv.rete})
         if iv.turno_assistente:
             yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
         if iv.errore_dopo and iv.chiudi == "error":
@@ -2301,7 +2302,8 @@ class _Turno:
             esempio_delega=self._esempio_delega,
         )):
             self.conta(nota.conteggio)
-            ui_messages.append({"role": "user", "content": nota.testo, "hidden": True})
+            ui_messages.append({"role": "user", "content": nota.testo, "hidden": True,
+                                "rete": nota.conteggio})
         if gen.chiamate_scartate:
             self.conta("chiamate_troncate")
             ui_messages.append({"role": "user", "hidden": True, "content": (

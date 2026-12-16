@@ -31,6 +31,7 @@ codice e ha una verifica verde. Solo nel profilo "capace", con l'interruttore
 
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 from typing import Any
 
@@ -111,6 +112,7 @@ def esegui(
     from . import delega as delega_mod
     from .agent import StepStarted
     from .ciclo.profilo import CAPACE, comando_di_sola_verifica
+    from . import tracce
     from .strumenti import istantanea
     from .textutils import strip_think
 
@@ -140,6 +142,7 @@ def esegui(
               if (t.get("function") or {}).get("name") in TOOL_REVISORE]
     messaggi: list[dict[str, Any]] = [{"role": "user", "content": testo_compito}]
     passi = 0
+    inizio = time.time()
     prima = istantanea.fotografa(tool_ctx.base)
     for evento in run_turn(
         backend=backend,
@@ -192,4 +195,5 @@ def esegui(
     esito: dict[str, Any] = {"rilievi": risposta, "passi": passi}
     if toccati:
         esito["file_toccati"] = toccati
+    tracce.registra_sottoturno(tool_ctx, NOME, testo_compito, messaggi, esito, inizio, passi)
     return esito

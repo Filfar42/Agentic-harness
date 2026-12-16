@@ -723,6 +723,11 @@ piano "modelli capaci", 15/12/2026).
   scrivere solo nel perimetro dichiarato e torna referto, file cambiati e stato
   della verifica. I file cambiati escono dai file noti del padre, che deve
   rileggerli. Uno alla volta: il parallelo con Basalt a due slot e' da misurare.
+- **Tracce per i benchmark.** Ogni sotto-turno (esploratore, revisore,
+  lavoratore) lascia in `<chat>.sottoturni.jsonl` compito, passi, durata, esito
+  e tutti i suoi messaggi; i solleciti nascosti portano la chiave `rete`; lo
+  `script` riporta anche i file cambiati senza passare da `write()`/`edit()`.
+  `scripts/analisi_benchmark.py <sessione>` ne fa un referto Markdown.
 
 **v2.40.0** — Profilo "capace" e tool `script`.
 

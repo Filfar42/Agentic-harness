@@ -57,6 +57,7 @@ from .strumenti import script as script_mod
 from .strumenti import diagnostica as diagnostica_mod
 from .strumenti import processi as processi_mod
 from .strumenti import simboli as simboli_mod
+from .strumenti import istantanea as istantanea_mod
 from .strumenti.script import SCRIPT_TOOL
 from .strumenti.base import (
     WorkspaceError as WorkspaceError,
@@ -2144,6 +2145,10 @@ def tool_script(ctx: ToolContext, code: str, timeout_sec: int | None = None) -> 
         perimetro=ctx.perimetro,
     )
     timeout = int(timeout_sec or ctx.timeout_s)
+    # Il disco prima: il 15/12/2026 Qwen4 ha fatto una rinomina su 7 file con
+    # ``pathlib.write_text`` invece di ``write()``, e l'esito diceva
+    # ``file_scritti: []``. Le scritture fuori dalla libreria si vedono solo cosi'.
+    foto_prima = istantanea_mod.fotografa(ctx.base)
     started = time.monotonic()
     if ctx.sandbox == "docker":
         try:
@@ -2204,6 +2209,23 @@ def tool_script(ctx: ToolContext, code: str, timeout_sec: int | None = None) -> 
         scritti.append((rel, effetti.scritti[scritto]))
     for rel in effetti.letti:
         ctx.known_files.add(rel)
+    gia_detti = {rel for rel, _ in scritti}
+    fuori_libreria: list[str] = []
+    cancellati: list[str] = []
+    for rel in istantanea_mod.cambiati(foto_prima, istantanea_mod.fotografa(ctx.base)):
+        if rel in gia_detti:
+            continue
+        path = Path(ctx.base) / rel
+        if not path.exists():
+            cancellati.append(rel)
+            continue
+        ctx.touch(path)
+        try:
+            impronta = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            continue
+        scritti.append((rel, impronta))
+        fuori_libreria.append(rel)
 
     failed = proc.returncode != 0
     payload: dict[str, Any] = {
@@ -2214,6 +2236,18 @@ def tool_script(ctx: ToolContext, code: str, timeout_sec: int | None = None) -> 
             {"filepath": rel, "sha256": impronta} for rel, impronta in scritti
         ],
     }
+    if fuori_libreria:
+        payload["scritti_senza_libreria"] = fuori_libreria
+        payload["nota_scritture"] = (
+            "Questi file sono cambiati senza passare da write()/edit(): l'harness li "
+            "ha visti dal disco, ma senza le sue regole (file mai letti, perimetro, "
+            "simboli nuovi). Usa write()/edit() per le modifiche al progetto."
+        )
+        fuori = [f for f in fuori_libreria if fuori_perimetro(ctx.perimetro, f)]
+        if fuori:
+            payload["fuori_perimetro"] = fuori
+    if cancellati:
+        payload["file_cancellati"] = cancellati
     if not effetti.noti:
         payload["effetti"] = (
             "sconosciuti: lo script non e' arrivato alla fine; controlla i file "
