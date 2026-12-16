@@ -227,7 +227,8 @@ def container_name(workspace: str | Path) -> str:
     return f"agentic-harness-{digest}"
 
 
-def _run_docker(args: list[str], timeout: float = _DOCKER_TIMEOUT) -> subprocess.CompletedProcess:
+def _run_docker(args: list[str], timeout: float = _DOCKER_TIMEOUT,
+                input_text: str | None = None) -> subprocess.CompletedProcess:
     """Un comando docker. Il binario si lascia risolvere a ``subprocess``.
 
     Memorizzare il percorso assoluto con ``shutil.which`` sembra un
@@ -240,6 +241,7 @@ def _run_docker(args: list[str], timeout: float = _DOCKER_TIMEOUT) -> subprocess
     try:
         return run_bounded(
             [shutil.which("docker") or "docker", *args], timeout=timeout,
+            input_text=input_text,
         )
     except OutputLimitExceeded as exc:
         raise SandboxError(str(exc)) from exc
@@ -455,8 +457,13 @@ def run(
     image: str = DEFAULT_IMAGE,
     network: bool = True,
     ports: tuple[int, int] | None = None,
+    stdin_text: str | None = None,
 ) -> CommandResult:
     """Esegue ``command`` nel container del workspace.
+
+    ``stdin_text`` arriva sullo stdin del comando (``docker exec -i``): e' la
+    strada del tool ``script``, che passa il programma a ``python3 -`` invece
+    di scriverlo nel workspace o di metterlo in una riga di comando.
 
     ``ports`` viene propagato a ``ensure_container`` anche qui, e non solo
     dall'anteprima: se un comando qualsiasi creasse il container senza porte,
@@ -492,11 +499,13 @@ def run(
     proc = _run_docker(
         [
             "exec",
+            *(["-i"] if stdin_text is not None else []),
             "--workdir", WORKDIR,
             "--env", f"PYTHONPATH={WORKDIR}",
             name, "/bin/sh", "-lc", wrapped,
         ],
         timeout=timeout_s + 30,
+        input_text=stdin_text,
     )
     # 124 e' la convenzione di coreutils per "scaduto il tempo".
     return CommandResult(

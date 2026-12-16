@@ -102,6 +102,7 @@ SOLLECITI = (
     ("ripetizione", ("Hai gia' chiamato `",)),
     ("stallo", ("Hai chiamato `",)),
     ("oscillazione", ("Il file `",)),
+    ("rilettura", ("Stai rileggendo righe di `",)),
     ("aggiornamento_workspace", ("<aggiornamento_workspace>",)),
     ("nota_harness", ("[Nota dell'harness]",)),
 )

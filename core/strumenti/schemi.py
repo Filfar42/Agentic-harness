@@ -23,6 +23,7 @@ from .nomi import (
     WEB_SEARCH_TOOL,
     WIKI_SEARCH_TOOL,
 )
+from .script import SCRIPT_TOOL
 
 
 # ---------------------------------------------------------------------------
@@ -162,6 +163,80 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                     },
                 },
                 "required": ["filepath", "old_string", "new_string"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "edit_files",
+            "description": (
+                "Piu' sostituzioni in una chiamata, anche su file diversi, "
+                "applicate tutte o nessuna: se una non si puo' fare (testo non "
+                "trovato, ambiguo, sintassi rotta) il disco resta com'era e "
+                "l'errore dice quale. Stesse regole di edit_file per ogni voce. "
+                "Piu' voci sullo stesso file si applicano in ordine, e ognuna "
+                "vede il risultato della precedente. Usalo quando una modifica "
+                "tocca piu' punti o piu' file insieme (una firma e i suoi "
+                "chiamanti, un nome e i suoi usi)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "edits": {
+                        "type": "array",
+                        "description": "Le sostituzioni, nell'ordine in cui applicarle. Al massimo 32.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "filepath": {"type": "string", "description": "Percorso relativo del file."},
+                                "old_string": {
+                                    "type": "string",
+                                    "description": "Testo esatto da sostituire, indentazione inclusa.",
+                                },
+                                "new_string": {"type": "string", "description": "Testo sostitutivo."},
+                                "replace_all": {
+                                    "type": "boolean",
+                                    "description": "true per sostituire tutte le occorrenze. Default false.",
+                                },
+                            },
+                            "required": ["filepath", "old_string", "new_string"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["edits"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_files",
+            "description": (
+                "Legge fino a 8 file (o porzioni) in una chiamata. Ogni voce "
+                "vale come una read_file; il limite di lunghezza si divide fra "
+                "i file, quindi per un file lungo chiedi un intervallo di righe."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "files": {
+                        "type": "array",
+                        "description": "I file da leggere. Al massimo 8.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "filepath": {"type": "string", "description": "Percorso relativo."},
+                                "start_line": {"type": "integer", "description": "Prima riga, 1-based."},
+                                "end_line": {"type": "integer", "description": "Ultima riga, inclusa."},
+                            },
+                            "required": ["filepath"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["files"],
             },
         },
     },
@@ -763,6 +838,135 @@ SCULTA_TOOLS: list[dict[str, Any]] = [
     }
 ]
 
+# Strumenti piu' ricchi (15/12/2026): processi in background con un nome e
+# indice dei simboli. Condizionali (impostazione ``strumenti_ricchi``): costano
+# contesto fisso, e un modello piccolo con due tool in piu' sbaglia di piu'.
+RICCHI_TOOLS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "processo",
+            "description": (
+                "Processi che non finiscono (server, worker, watcher) lasciati "
+                "in background con un nome, fino a 4. action='start' con name e "
+                "command: avvia, aspetta attesa_sec (2 di serie) e torna le "
+                "prime righe del log. 'logs': le ultime righe. 'stop': ferma il "
+                "processo e i suoi figli. 'list': quelli avviati. Per un comando "
+                "che finisce usa run_command; per mostrare un'app all'utente, preview."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["start", "logs", "stop", "list"]},
+                    "name": {"type": "string", "description": "Nome breve, es. 'api' o 'worker'."},
+                    "command": {"type": "string", "description": "Solo con start."},
+                    "lines": {"type": "integer", "description": "Righe di log da tornare (40)."},
+                    "attesa_sec": {"type": "integer", "description": "Solo con start: secondi da aspettare (2)."},
+                },
+                "required": ["action"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "simboli",
+            "description": (
+                "Indice dei simboli di .py/.js/.ts. action='definizione' con "
+                "nome ('avvia' o 'Coda.avvia'): file e riga dove e' definito. "
+                "'usi': le righe che lo nominano, definizioni escluse. 'elenco' "
+                "con percorso di un file: classi, funzioni, metodi e variabili "
+                "di modulo con la riga. percorso restringe la ricerca a una cartella."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["definizione", "usi", "elenco"]},
+                    "nome": {"type": "string", "description": "Il simbolo, es. 'Coda.avvia'."},
+                    "percorso": {"type": "string", "description": "File o cartella relativi."},
+                },
+                "required": ["action"],
+            },
+        },
+    },
+]
+
+# Il lavoratore (``core/lavoratore.py``): solo nel profilo capace e con
+# l'impostazione ``lavoratori`` accesa.
+LAVORATORE_TOOLS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "lavoratore",
+            "description": (
+                "Affida un pezzo chiuso del lavoro a un aiutante che scrive codice "
+                "con un contesto suo (fino a 15 passi) e ti torna solo il referto: "
+                "file cambiati, verifica eseguita, esito. Puo' scrivere solo i "
+                "file in 'file' (percorsi o glob). Non vede la conversazione: il "
+                "compito deve bastare da solo. Utile per lavori larghi e "
+                "separabili (i test di un modulo, un adattamento su piu' file); "
+                "non per una modifica da due righe. Gira uno alla volta."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "compito": {"type": "string", "description": "Cosa fare, dove, con quali vincoli."},
+                    "file": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Il perimetro: percorsi o glob che puo' scrivere.",
+                    },
+                    "fatto_quando": {"type": "string", "description": "Il criterio di fine, verificabile."},
+                },
+                "required": ["compito", "file"],
+            },
+        },
+    },
+]
+
+# Il tool ``script`` (``core/strumenti/script.py``): condizionale come Sculta,
+# compare solo con l'impostazione ``tool_script`` accesa.
+SCRIPT_TOOLS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": SCRIPT_TOOL,
+            "description": (
+                "Esegue un programma Python nel workspace (stessa sandbox di "
+                "run_command) in cui i tool sono funzioni gia' importate: "
+                "read(path, start=None, end=None) -> str; write(path, content); "
+                "edit(path, old, new, count=1) -> int; search(regex, glob='*', "
+                "path='.') -> [(file, riga, testo)]; ls(path='.', pattern='*') -> "
+                "[file]; run(cmd, timeout=120) -> Esito(rc, out, err). Nel "
+                "contesto torna SOLO quello che stampi con print: usalo per il "
+                "lavoro su molti file o con molti passi meccanici (cerca e "
+                "sostituisci in tutto il progetto, leggi venti file e riassumili, "
+                "prova piu' varianti), e stampa un riassunto, non i dati grezzi. "
+                "Regole come i tool: percorsi relativi al workspace, write su un "
+                "file esistente solo dopo averlo letto (qui o prima), edit vuole "
+                "old presente esattamente count volte (count=None: tutte). Un "
+                "errore solleva un'eccezione: il traceback arriva in stderr. Le "
+                "verifiche finali (test, lint) falle con run_command: sono "
+                "quelle che contano."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Il programma Python. Le funzioni sopra sono gia' disponibili.",
+                    },
+                    "timeout_sec": {
+                        "type": "integer",
+                        "description": "Timeout in secondi. Opzionale, default dalle impostazioni.",
+                    },
+                },
+                "required": ["code"],
+            },
+        },
+    }
+]
+
 # Tutti i tool che l'harness sa eseguire, schema condizionale compreso.
 #
 # Non e' la stessa cosa dello schema mandato al modello: quello e' il permesso
@@ -779,7 +983,7 @@ SCULTA_TOOLS: list[dict[str, Any]] = [
 # posto dove un permesso si controlla.
 _TOOL_PARAMETER_SCHEMAS = {
     tool["function"]["name"]: tool["function"]["parameters"]
-    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS)
+    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS)
 }
 for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
     _parameters["additionalProperties"] = False
@@ -789,6 +993,9 @@ for _tool_name, _field_name, _minimum, _maximum in (
     ("read_file", "end_line", 1, 2**31 - 1),
     ("search_files", "context_lines", 0, 4),
     ("run_command", "timeout_sec", 1, 3600),
+    (SCRIPT_TOOL, "timeout_sec", 1, 3600),
+    ("processo", "lines", 1, 400),
+    ("processo", "attesa_sec", 0, 30),
     (PREVIEW_TOOL, "port", 1, 65535),
     (PREVIEW_TOOL, "wait_s", 1, 60),
     (WEB_SEARCH_TOOL, "max_results", 1, 10),
@@ -800,18 +1007,25 @@ for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
     for _field_name, _property in _parameters["properties"].items():
         if _property.get("type") == "string":
             _property["maxLength"] = 2 * 1024 * 1024 if _field_name in {
-                "content", "old_string", "new_string"
+                "content", "old_string", "new_string", "code"
             } else 32768
             if _field_name in _parameters["required"] and _field_name not in {
-                "content", "new_string"
+                "content", "new_string", "code"
             }:
                 _property["minLength"] = 1
         elif _property.get("type") == "array":
             _property["maxItems"] = 128
 _TOOL_PARAMETER_SCHEMAS[SCULTA_TOOL]["properties"]["out"]["maxItems"] = 3
+_TOOL_PARAMETER_SCHEMAS["edit_files"]["properties"]["edits"]["maxItems"] = 32
+_TOOL_PARAMETER_SCHEMAS["edit_files"]["properties"]["edits"]["minItems"] = 1
+_TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["maxItems"] = 8
+_TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["minItems"] = 1
+_TOOL_PARAMETER_SCHEMAS["lavoratore"]["properties"]["file"]["maxItems"] = 20
+_TOOL_PARAMETER_SCHEMAS["lavoratore"]["properties"]["file"]["minItems"] = 1
 
 TOOL_NAMES = frozenset(
-    t["function"]["name"] for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS)
+    t["function"]["name"]
+    for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS)
 )
 
 
@@ -847,7 +1061,36 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
         "Interroga la wiki di un altro progetto: torna solo la risposta "
         "dell'agente cercatore, coi link alle pagine usate."
     ),
+    # Le firme restano: sono il contratto, come i nomi dei parametri.
+    SCRIPT_TOOL: (
+        "Programma Python nella sandbox con i tool come funzioni: read(path, "
+        "start=None, end=None); write(path, content); edit(path, old, new, "
+        "count=1); search(regex, glob='*', path='.') -> [(file, riga, testo)]; "
+        "ls(path='.', pattern='*'); run(cmd, timeout=120) -> Esito(rc, out, "
+        "err). Torna solo cio' che stampi. Per il lavoro su molti file; le "
+        "verifiche finali con run_command."
+    ),
     "list_files": "Elenca file e cartelle di una sottocartella del workspace.",
+    "edit_files": (
+        "Piu' sostituzioni, anche su piu' file, tutte o nessuna. Regole di "
+        "edit_file per ogni voce; le voci sullo stesso file si applicano in ordine."
+    ),
+    "processo": (
+        "Processi in background con un nome (max 4): start con command, logs, "
+        "stop, list. Per server e worker, non per comandi che finiscono."
+    ),
+    "lavoratore": (
+        "Un aiutante che scrive codice nei soli file indicati e torna il "
+        "referto. Per pezzi larghi e separabili; uno alla volta."
+    ),
+    "simboli": (
+        "Dove e' definito un simbolo (definizione), chi lo usa (usi), cosa "
+        "definisce un file (elenco). Python, JS, TS."
+    ),
+    "read_files": (
+        "Legge fino a 8 file o porzioni in una chiamata; il limite di lunghezza "
+        "si divide fra i file."
+    ),
     "read_file": (
         "Legge un file del workspace. Obbligatorio prima di modificarne uno "
         "esistente. start_line/end_line per leggerne solo una porzione."
@@ -943,3 +1186,6 @@ TOOLS_SCHEMA_LEAN = lean_tools_schema()
 # voce con la descrizione lunga -- e la piu' verbosa dell'elenco.
 WEB_SEARCH_TOOLS_LEAN = lean_tools_schema(WEB_SEARCH_TOOLS)
 SCULTA_TOOLS_LEAN = lean_tools_schema(SCULTA_TOOLS)
+SCRIPT_TOOLS_LEAN = lean_tools_schema(SCRIPT_TOOLS)
+RICCHI_TOOLS_LEAN = lean_tools_schema(RICCHI_TOOLS)
+LAVORATORE_TOOLS_LEAN = lean_tools_schema(LAVORATORE_TOOLS)

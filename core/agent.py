@@ -35,6 +35,8 @@ from .compaction import (
 )
 
 from . import delega as delega_mod
+from . import revisore as revisore_mod
+from . import lavoratore as lavoratore_mod
 from . import deposito as deposito_mod
 from . import libreria
 from . import pensiero
@@ -83,6 +85,7 @@ from .tools import (
 # ``core.agent``.
 from .ciclo import reti as reti_mod
 from .ciclo import ripresa as ripresa_mod
+from .ciclo import profilo as profilo_mod
 from . import selezione as selezione_mod
 from .ciclo.avanzamento import Chiamata, leggi_esito
 from .ciclo.reti import (  # noqa: F401 - ri-esportati
@@ -716,6 +719,12 @@ def run_turn(
     # ``core/memoria_progetto.py``). Agisce solo se ``tool_ctx.progetto_dir``
     # c'e', cioe' se la chat sta in un progetto.
     memoria_progetto: bool = True,
+    # Quanto l'harness guida il modello: "guidato" (di serie) o "capace".
+    # Vedi ``core/ciclo/profilo.py`` per cosa cambia e le misure che lo motivano.
+    profilo: str = profilo_mod.GUIDATO,
+    # Il revisore dei casi limite (``core/revisore.py``): l'interruttore. Gira
+    # solo se anche il profilo lo prevede (oggi: "capace").
+    revisore: bool = False,
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -748,6 +757,7 @@ def run_turn(
         initialize_workspace=initialize_workspace, monitor_avanzamento=monitor_avanzamento,
         checkpoint_precedente=checkpoint_precedente, selezione=selezione,
         valutatore_selezione=valutatore_selezione, memoria_progetto=memoria_progetto,
+        profilo=profilo_mod.risolvi(profilo), revisore=revisore,
     )
     yield from turno.esegui()
 
@@ -814,6 +824,14 @@ class _Turno:
 
     def __init__(self, **kw: Any) -> None:
         self.__dict__.update(kw)
+        # Il profilo spegne alcune reti: qui si combinano con gli interruttori
+        # delle impostazioni, cosi' il resto del ciclo legge un flag solo.
+        self.profilo = profilo_mod.risolvi(kw.get("profilo"))
+        self.think_watchdog = bool(self.think_watchdog and self.profilo.watchdog_pensiero)
+        self.revisore = bool(kw.get("revisore")) and self.profilo.revisore
+        self.reti_senza_tool = tuple(
+            r for r in reti_mod.RETI_SENZA_TOOL if r.__name__ not in self.profilo.reti_spente
+        )
         backend = track_backend(kw["backend"])
         self.backend = backend
         self.telemetry_offset = backend.collector.offset()
@@ -892,7 +910,9 @@ class _Turno:
         ):
             deposito_mod.pota(tool_ctx.base, int(getattr(tool_ctx, "deposito_max_mb", 0)),
                               protetti=deposit_references(ui_messages))
-        self.verification = VerificationTracker()
+        self.verification = VerificationTracker(
+            filtro=profilo_mod.misura_il_progetto if self.profilo.solo_verifiche_vere else None
+        )
         tool_ctx.verification = self.verification
 
         # --- chiamate orfane e ripresa (``core/ciclo/ripresa.py``) ---------
@@ -960,6 +980,29 @@ class _Turno:
 
             _delega._harness_owned = True
             tool_ctx.on_delega = _delega
+
+        # Il lavoratore (``core/lavoratore.py``): come la delega, ma scrive.
+        # Ha lo stesso profilo del padre e non genera altri lavoratori.
+        if self.abilita_delega and (
+            tool_ctx.on_lavoratore is None
+            or getattr(tool_ctx.on_lavoratore, "_harness_owned", False)
+        ):
+            def _lavoratore(compito: str, perimetro: tuple[str, ...],
+                            fatto_quando: str) -> dict[str, Any]:
+                return lavoratore_mod.esegui(
+                    compito, perimetro, fatto_quando,
+                    backend=backend.scope("lavoratore"),
+                    params=self.params,
+                    tools_schema=self.tools_schema,
+                    tool_ctx=tool_ctx,
+                    env_header=self.env_header,
+                    run_turn=run_turn,
+                    profilo=self.profilo.nome,
+                    should_stop=self.should_stop,
+                )
+
+            _lavoratore._harness_owned = True
+            tool_ctx.on_lavoratore = _lavoratore
 
         # wiki_search si monta come la delega. Il cercatore non riceve ne'
         # delega ne' wiki_search, quindi non c'e' ricorsione possibile.
@@ -1747,10 +1790,25 @@ class _Turno:
         contesto = self._contesto_reti(step, gen, answer, reasoning)
         contesto.chiamate_nel_testo = nomi_chiamate_nel_testo(answer)
         contesto.risposta_inventata = faked_tool_output or ""
-        intervento = reti_mod.decidi_senza_tool(contesto, reti_mod.RETI_SENZA_TOOL[1:])
+        intervento = reti_mod.decidi_senza_tool(contesto, self.reti_senza_tool[1:])
         if intervento is not None:
             st.avanzamento.passo_a_vuoto(f"sollecito {intervento.rete}")
             return (yield from self._applica(step, intervento, answer, reasoning))
+
+        if self._serve_revisione(step):
+            rilievi = yield from self._revisione()
+            if rilievi:
+                _registra_il_detto(ui_messages, reasoning, answer)
+                ui_messages.append({"role": "user", "hidden": True, "rete": "revisione", "content": (
+                    "<revisione>\nUn revisore che non ha visto la conversazione ha "
+                    "scritto prove dei casi limite in .analisi/ e le ha eseguite. "
+                    "Queste falliscono:\n" + rilievi + "\nCorreggi quelli che sono "
+                    "difetti veri; se uno e' voluto, dillo nella risposta finale.\n"
+                    "</revisione>")})
+                yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
+                self.conta("revisione")
+                st.segna("revisione")
+                return PROSSIMO
 
         ui_messages.append(
             {"role": "assistant", "content": _wrap(reasoning, answer), "ts": time.time()}
@@ -1758,6 +1816,61 @@ class _Turno:
         yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
         yield self.fine("completed", step)
         return FINE
+
+    # ------------------------------------------------------------------
+    # REVISIONE (``core/revisore.py``)
+    # ------------------------------------------------------------------
+    def _file_di_codice_scritti(self) -> list[str]:
+        scritti = set(self.st.avanzamento.file_scritti())
+        scritti |= {str(p) for p in getattr(self.tool_ctx, "touched_files", set()) or set()}
+        return sorted(revisore_mod.file_di_codice(sorted(scritti)))
+
+    def _serve_revisione(self, step: int) -> bool:
+        """Una volta per turno, a chiusura, con codice scritto e una verifica verde."""
+        if not self.revisore or self.st.revisione_fatta or step >= self.max_steps:
+            return False
+        if self.verification.stato() != "verde":
+            return False
+        return bool(self._file_di_codice_scritti())
+
+    def _revisione(self) -> Iterator[AgentEvent]:
+        self.st.revisione_fatta = True
+        tool_ctx = self.tool_ctx
+        file = self._file_di_codice_scritti()
+        verdi = [v.comando for v in self.verification.verifiche.values()
+                 if v.stato == verifiche_mod.VERDE]
+        contratto = getattr(tool_ctx.plan, "contratto", {}) or {}
+        testo = revisore_mod.compito(
+            last_user_request(self.ui_messages), str(contratto.get("fatto_quando") or ""),
+            file, sorted(getattr(tool_ctx, "new_symbols", {}) or {}), verdi,
+        )
+        call_id = f"revisore-{int(time.time() * 1000)}"
+        args = {"file": file}
+        yield ToolStarted(call_id=call_id, name=revisore_mod.NOME, args=args)
+        inizio = time.monotonic()
+        try:
+            esito = revisore_mod.esegui(
+                testo,
+                backend=self.backend.scope("revisore"),
+                params=self.params,
+                tools_schema=self.tools_schema,
+                tool_ctx=tool_ctx,
+                env_header=self.env_header,
+                run_turn=run_turn,
+                should_stop=self.should_stop,
+            )
+        except Exception as exc:  # noqa: BLE001 - il revisore non deve rompere il turno
+            logger.warning("revisore fallito: %s", exc)
+            esito = {"rilievi": "", "passi": 0, "errore": str(exc)}
+        rilievi = str(esito.get("rilievi") or "")
+        yield ToolFinished(
+            call_id=call_id, name=revisore_mod.NOME, args=args,
+            result=json.dumps({"passi": esito.get("passi", 0),
+                               "rilievi": rilievi or revisore_mod.NESSUN_RILIEVO},
+                              ensure_ascii=False),
+            duration_s=round(time.monotonic() - inizio, 2), ok=True,
+        )
+        return rilievi
 
     def _contesto_reti(self, step: int, gen: _Generazione, answer: str,
                        reasoning: str) -> reti_mod.Contesto:
@@ -1791,7 +1904,8 @@ class _Turno:
         elif iv.registra == "se_detto":
             _registra_il_detto(ui_messages, reasoning, answer)
         if iv.sollecito:
-            ui_messages.append({"role": "user", "content": iv.sollecito, "hidden": True})
+            ui_messages.append({"role": "user", "content": iv.sollecito, "hidden": True,
+                                "rete": iv.rete})
         if iv.turno_assistente:
             yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
         if iv.errore_dopo and iv.chiudi == "error":
@@ -2181,12 +2295,15 @@ class _Turno:
         # l'assistant con le tool_calls e i suoi risultati.
         for nota in reti_mod.note_dopo_tool(reti_mod.ContestoDopo(
             stato=st, passo=step, max_passi=self.max_steps, recuperate=gen.recovered,
-            tool_ctx=tool_ctx, require_plan=self.require_plan, enable_nudge=self.enable_nudge,
-            abilita_delega=self.abilita_delega, monitor=self.monitor_avanzamento,
+            tool_ctx=tool_ctx, require_plan=self.require_plan and self.profilo.nota_piano,
+            enable_nudge=self.enable_nudge,
+            abilita_delega=self.abilita_delega and self.profilo.nota_delega,
+            monitor=self.monitor_avanzamento,
             esempio_delega=self._esempio_delega,
         )):
             self.conta(nota.conteggio)
-            ui_messages.append({"role": "user", "content": nota.testo, "hidden": True})
+            ui_messages.append({"role": "user", "content": nota.testo, "hidden": True,
+                                "rete": nota.conteggio})
         if gen.chiamate_scartate:
             self.conta("chiamate_troncate")
             ui_messages.append({"role": "user", "hidden": True, "content": (

@@ -54,6 +54,8 @@ class StatoTurno:
     # Passi di fila con una sola lettura: il segnale del promemoria di batch.
     letture_singole_di_fila: int = 0
     gate_mostrato: bool = False
+    # Il revisore dei casi limite gira al massimo una volta per turno.
+    revisione_fatta: bool = False
     multi_step: bool = False
     # --- generazione ------------------------------------------------------
     watchdog_fires: int = 0

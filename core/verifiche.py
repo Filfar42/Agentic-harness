@@ -39,6 +39,7 @@ import json
 import re
 import shlex
 from dataclasses import dataclass, field
+from collections.abc import Callable
 from typing import Any
 
 # --- stati di una verifica ---------------------------------------------------
@@ -303,8 +304,12 @@ class RegistroVerifiche:
     che non cancella niente -- attacca un motivo a una verifica sola.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, filtro: Callable[[str], bool] | None = None) -> None:
         self.verifiche: dict[str, Verifica] = {}
+        # Profilo capace (``core/ciclo/profilo.py``): se c'e', un comando che il
+        # filtro non riconosce come verifica non entra nel registro. E' la
+        # stessa uscita dei ``NON_DIAGNOSTICI``: un esito, non un rosso.
+        self.filtro = filtro
 
     # --- scrittura ----------------------------------------------------------
     def record(self, name: str, result: str) -> Verifica | None:
@@ -333,6 +338,10 @@ class RegistroVerifiche:
             # e' perche' il timeout l'ha ucciso, e trattarlo come verifica rossa
             # produce il ciclo osservato dal vivo -- l'harness ordina di
             # rilanciare, il comando riparte, viene ucciso di nuovo.
+            self.verifiche.pop(identita, None)
+            return None
+
+        if self.filtro is not None and not self.filtro(comando):
             self.verifiche.pop(identita, None)
             return None
 

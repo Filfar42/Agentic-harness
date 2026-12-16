@@ -23,7 +23,7 @@ APP_NAME = "Local Agent Harness"
 # preferenze. 2.31.0 e' stato il merge del fork Qwen; 2.32.0 i passi del
 # turno sul telefono; 2.33.0 Ctrl+C che spegne davvero e la sincronizzazione
 # in diretta; 2.34.0 il workspace legato alla conversazione.
-APP_VERSION = "2.39.0"
+APP_VERSION = "2.41.0"
 
 # --- percorsi di persistenza ------------------------------------------------
 DATA_DIR = Path("chat_sessions")
@@ -511,6 +511,32 @@ DEFAULTS: dict[str, Any] = {
     # un'anteprima che mente. Se il progetto ne dichiara uno (Flask, FastAPI,
     # Django, Vite, package.json), l'harness lo avvia prima di mostrare.
     "preview_autostart_backend": True,
+    # Quanto l'harness guida il modello. "guidato": tutte le reti, come sono
+    # nate per i modelli piccoli. "capace": restano le reti meccaniche (disco,
+    # protocollo, copertura, avanzamento), si spengono quelle comportamentali
+    # che sui log di Qwen4 del 06-15/12/2026 scattavano a vuoto -- verifiche
+    # rosse su sonde e installazioni, watchdog del pensiero, "fatto" senza
+    # scritture. Le misure e l'elenco stanno in ``core/ciclo/profilo.py``.
+    "profilo_agente": "guidato",
+    # Il tool ``script``: il modello scrive un programma Python che chiama
+    # read/write/edit/search/run come funzioni, gira nella sandbox, e nel
+    # contesto torna solo cio' che stampa. Vedi ``core/strumenti/script.py``.
+    "tool_script": True,
+    # Il revisore dei casi limite: a fine turno, se il modello ha scritto
+    # codice e ha una verifica verde, un sotto-turno senza la conversazione
+    # cerca i casi che i test non coprono. Solo nel profilo "capace".
+    # Vedi ``core/revisore.py``.
+    "revisore": True,
+    # ``processo`` (server e worker in background con un nome) e ``simboli``
+    # (definizioni, usi, elenco). Vedi ``core/strumenti/processi.py`` e
+    # ``core/strumenti/simboli.py``.
+    "strumenti_ricchi": True,
+    # Dopo ogni scrittura di un .py, ruff sulle sole regole dei difetti certi
+    # (sintassi, nomi non definiti). Tace se ruff non c'e'.
+    "diagnostica_scritture": True,
+    # Il tool ``lavoratore``: sotto-turni che scrivono dentro un perimetro di
+    # file (``core/lavoratore.py``). Solo nel profilo "capace".
+    "lavoratori": True,
     # efficienza
     # Se la richiesta ha piu' obiettivi e il modello lavora senza un piano,
     # l'harness glielo chiede. Vedi core/plan.py per il perche'.

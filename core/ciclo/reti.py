@@ -55,6 +55,7 @@ from ..prompts import (
     PIANO_APERTO_NUDGE,
     PLAN_NUDGE,
     PLAN_SUMMARY_NUDGE,
+    RILETTURA_NUDGE,
     RIORIENTA_NUDGE,
     RIPETIZIONE_NUDGE,
     SENZA_PROVA_NUDGE,
@@ -425,6 +426,7 @@ _TESTI_DIAGNOSI = {
     "oscillazione": OSCILLAZIONE_NUDGE.replace("{file}", "{oggetto}"),
     "stallo": STALLO_NUDGE.replace("{tool}", "{oggetto}"),
     "ripetizione": RIPETIZIONE_NUDGE.replace("{tool}", "{oggetto}"),
+    "rilettura": RILETTURA_NUDGE.replace("{file}", "{oggetto}"),
 }
 
 
@@ -476,7 +478,7 @@ def e_una_possibile_scrittura(nome: str, args: dict[str, Any], ok: bool) -> bool
     """
     if not ok:
         return False
-    if nome in ("write_file", "edit_file"):
+    if nome in ("write_file", "edit_file", "edit_files", "script", "lavoratore"):
         return True
     if nome == "run_command":
         comando = str(args.get("command") or "")

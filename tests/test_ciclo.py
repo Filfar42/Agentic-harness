@@ -317,6 +317,43 @@ def test_la_stessa_lettura_riceve_un_avviso_poi_il_riorientamento(tmp_path):
     assert sum("non e' cambiato niente di verificabile" in t for t in nascosti) == 1
 
 
+def test_rileggere_a_fette_diverse_le_stesse_righe_non_e_progresso(tmp_path):
+    # Il giro del benchmark del 16/12/2026: dopo ogni compattazione Qwen4
+    # rileggeva gli stessi moduli con intervalli sempre diversi.
+    (tmp_path / "a.py").write_text("".join(f"x{i} = {i}\n" for i in range(1, 301)), encoding="utf-8")
+    fette = [(1, 130), (100, 300), (150, 300), (1, 90), (50, 250), (120, 200), (1, 300),
+             (10, 290), (2, 299), (3, 298), (4, 297), (5, 296)]
+    passi = [[_call("read_file", {"filepath": "a.py", "start_line": a, "end_line": b}, f"r{i}")]
+             for i, (a, b) in enumerate(fette)]
+    _eventi, messaggi, _ = _gira(tmp_path, passi, "scrivi i test per a.py", max_steps=12,
+                                 require_summary=False)
+    nascosti = [m for m in messaggi if m.get("hidden")]
+    assert any(m.get("rete") == "rilettura" and "Stai rileggendo righe di `a.py`" in m["content"]
+               for m in nascosti)
+    assert any("non e' cambiato niente di verificabile" in m["content"] for m in nascosti)
+
+
+def test_una_rilettura_dopo_una_modifica_e_progresso():
+    a = av.Avanzamento()
+    leggi = lambda contenuto: av.Chiamata(  # noqa: E731
+        "read_file", {"filepath": "a.py", "start_line": 1, "end_line": 2}, True,
+        {"filepath": "a.py", "range": "1-2", "content": contenuto})
+    assert a.registra_passo(1, [leggi("x = 1\ny = 2")])
+    assert not a.registra_passo(2, [av.Chiamata(
+        "read_file", {"filepath": "a.py", "start_line": 2, "end_line": 2}, True,
+        {"filepath": "a.py", "range": "2-2", "content": "y = 2"})])
+    assert a.diagnosi is not None and a.diagnosi.forma == "rilettura"
+    assert a.registra_passo(3, [leggi("x = 1\ny = 3")])
+
+
+def test_sed_che_stampa_e_muto_sed_che_scrive_no():
+    assert av.comando_muto("cd /work && sed -n '128,260p' SPEC.md")
+    assert av.comando_muto("sed -n 1,20p a.py | head -5")
+    for comando in ("sed -i 's/a/b/' x.py", "sed --in-place s/a/b/ x.py",
+                    "sed -n 1,5p a > b", "sed 's/a/b/w out' x"):
+        assert not av.comando_muto(comando), comando
+
+
 # ---------------------------------------------------------------------------
 # Checkpoint, ripresa, diario degli effetti, orfani
 # ---------------------------------------------------------------------------
