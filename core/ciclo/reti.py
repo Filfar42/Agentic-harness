@@ -55,6 +55,7 @@ from ..prompts import (
     PIANO_APERTO_NUDGE,
     PLAN_NUDGE,
     PLAN_SUMMARY_NUDGE,
+    RILETTURA_NUDGE,
     RIORIENTA_NUDGE,
     RIPETIZIONE_NUDGE,
     SENZA_PROVA_NUDGE,
@@ -425,6 +426,7 @@ _TESTI_DIAGNOSI = {
     "oscillazione": OSCILLAZIONE_NUDGE.replace("{file}", "{oggetto}"),
     "stallo": STALLO_NUDGE.replace("{tool}", "{oggetto}"),
     "ripetizione": RIPETIZIONE_NUDGE.replace("{tool}", "{oggetto}"),
+    "rilettura": RILETTURA_NUDGE.replace("{file}", "{oggetto}"),
 }
 
 
