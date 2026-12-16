@@ -13,7 +13,7 @@ import signal
 import subprocess
 import tempfile
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import IO
 
 MAX_OUTPUT_BYTES = 4 * 1024 * 1024
@@ -21,6 +21,10 @@ MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 
 class OutputLimitExceeded(RuntimeError):
     """A command exceeded the capture budget; effects may already have occurred."""
+
+
+class ComandoAnnullato(RuntimeError):
+    """The caller asked to stop the command (``annulla``); the tree was killed."""
 
 
 def _kill_tree(process: subprocess.Popen) -> None:
@@ -51,6 +55,7 @@ def run_bounded(
     cwd: str | None = None, env: Mapping[str, str] | None = None,
     shell: bool = False, max_output_bytes: int = MAX_OUTPUT_BYTES,
     input_text: str | None = None,
+    annulla: Callable[[], bool] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Execute with finite time and output budgets; never buffer unlimited output.
 
@@ -61,6 +66,10 @@ The caller must inspect state before repeating a command that may have had effec
 ``input_text``, if given, is written to stdin and stdin is closed; otherwise
 stdin is /dev/null. The child must read it before producing much output
 (``python -`` does: it reads the whole program first).
+
+``annulla``, if given, is polled with the budgets: when it returns True the
+process tree is terminated and ``ComandoAnnullato`` is raised. It is the stop
+of a command left running in background (``core/strumenti/attesa.py``).
     """
     if not math.isfinite(timeout) or timeout <= 0 or type(max_output_bytes) is not int or max_output_bytes <= 0:
         raise ValueError("Process budgets must be positive")
@@ -97,6 +106,8 @@ stdin is /dev/null. The child must read it before producing much output
             while process.poll() is None:
                 if size(stdout) + size(stderr) > max_output_bytes:
                     raise OutputLimitExceeded("Output del comando oltre il limite di 4 MiB; effetti da verificare.")
+                if annulla is not None and annulla():
+                    raise ComandoAnnullato("Comando annullato: il turno e' finito.")
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise subprocess.TimeoutExpired(args, timeout)

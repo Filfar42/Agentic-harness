@@ -28,6 +28,7 @@ from core import sculta as sculta_mod
 from core import session as session_mod
 from core import settings as settings_mod
 from core import skills as skills_mod
+from core.strumenti import attesa as attesa_mod
 from core.backend import build_backend, forget_model_info
 from core.config import (
     SKILLS_DIR,
@@ -847,4 +848,7 @@ class AppState:
             deposito_max_mb=int(self.settings["deposito_max_mb"]),
             riformula_compito=bool(self.settings.get("riformula_compito", True)),
             diagnostica=bool(self.settings.get("diagnostica_scritture", True)),
+            soglia_background_s=(
+                attesa_mod.SOGLIA_S if self.settings.get("comandi_in_background") else 0.0
+            ),
         )
