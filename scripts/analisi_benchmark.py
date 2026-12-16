@@ -50,7 +50,7 @@ def _esito(contenuto: Any) -> dict[str, Any]:
 def _fallito(nome: str, esito: dict[str, Any], msg: dict[str, Any]) -> bool:
     if msg.get("ok") is False or "error" in esito or "errore" in esito:
         return True
-    return nome in ("run_command", "script") and esito.get("esito") not in (None, "ok")
+    return nome in ("run_command", "script") and esito.get("esito") not in (None, "ok", "IN CORSO")
 
 
 def _ora(ts: float | None) -> str:
@@ -88,6 +88,27 @@ def tabella_tool(msgs: list[dict[str, Any]]) -> list[str]:
     return righe
 
 
+def comandi_in_background(msgs: list[dict[str, Any]]) -> list[str]:
+    """Quanti comandi sono passati in background e quanto tempo hanno coperto."""
+    partiti = sum(1 for m in msgs if m.get("role") == "tool" and m.get("name") == "run_command"
+                  and _esito(m.get("content")).get("esito") == "IN CORSO")
+    if not partiti:
+        return []
+    esiti = []
+    for m in msgs:
+        if m.get("role") == "user" and m.get("rete") == "notifica_comando":
+            testo = str(m.get("content") or "")
+            corpo = testo.split("Esito:\n", 1)[-1].rsplit("\n</notifica>", 1)[0]
+            esiti.append(_esito(corpo))
+    secondi = sum(float(e.get("duration_s") or 0) for e in esiti)
+    da_rifare = sum(1 for e in esiti if e.get("da_rifare"))
+    rossi = sum(1 for e in esiti if e.get("esito") not in (None, "ok"))
+    return ["## Comandi in background", "",
+            f"- partiti in background: {partiti}; notifiche consegnate: {len(esiti)} "
+            f"({rossi} rosse, {da_rifare} con file cambiati durante il comando)",
+            f"- secondi di comando coperti dal background: {secondi:.1f}", ""]
+
+
 def referto(cartella: Path, sid: str) -> str:
     msgs = _jsonl(cartella / f"{sid}.jsonl")
     sotto = _jsonl(cartella / f"{sid}.sottoturni.jsonl")
@@ -123,6 +144,9 @@ def referto(cartella: Path, sid: str) -> str:
                 falliti.append(f"- `{cmd or m.get('name')}` -> {out_err.strip()!r}")
     if falliti:
         out += ["### Comandi falliti", "", *falliti[:25], ""]
+
+    # --- comandi in background (``core/strumenti/attesa.py``) ---------------
+    out += comandi_in_background(msgs)
 
     # --- solleciti ----------------------------------------------------------
     reti: Counter[str] = Counter()

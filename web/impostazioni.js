@@ -351,6 +351,13 @@ const IMP_SEZIONI = [
             cerca: 'diagnostica ruff lint nomi non definiti scritture',
           },
           {
+            k: 'comandi_in_background', tipo: 'interruttore', etichetta: 'Comandi lunghi in background',
+            descr: 'Se un comando o un test dura più di 8 secondi il modello non lo aspetta: '
+              + 'prosegue con altro lavoro e l\'esito gli arriva come notifica appena finisce. '
+              + 'Prima di chiudere il turno o un punto del piano l\'harness aspetta comunque.',
+            cerca: 'background attesa comandi test notifica paralleli asincrono',
+          },
+          {
             k: 'lavoratori', tipo: 'interruttore', etichetta: 'Lavoratori con perimetro',
             descr: 'Solo nel profilo capace. Il modello può affidare un pezzo chiuso del lavoro a un '
               + 'aiutante che scrive solo nei file indicati e gli torna un referto con i file '
