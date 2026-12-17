@@ -72,6 +72,7 @@ from .tools import (
     PREVIEW_TOOL,
     ToolContext,
     dispatch,
+    esito_comando_finito,
     looks_like_readonly_request,
     normalise_question,
     preview_kind,
@@ -86,6 +87,7 @@ from .tools import (
 # ``core.agent``.
 from .ciclo import reti as reti_mod
 from .ciclo import ripresa as ripresa_mod
+from .strumenti import attesa as attesa_mod
 from .ciclo import profilo as profilo_mod
 from . import selezione as selezione_mod
 from .ciclo.avanzamento import Chiamata, leggi_esito
@@ -950,6 +952,12 @@ class _Turno:
             filtro=profilo_mod.misura_il_progetto if self.profilo.solo_verifiche_vere else None
         )
         tool_ctx.verification = self.verification
+        # Comandi in background (``core/strumenti/attesa.py``): lo stop del
+        # turno interrompe anche l'attesa di un comando, e gli esiti finiti
+        # aspettano qui il primo punto pulito della cronologia.
+        tool_ctx.ferma_attesa = self.stopped
+        self.notifiche_comandi: list[tuple[str, str, str]] = []
+        self.attese_annunciate: set[str] = set()
 
         # --- chiamate orfane e ripresa (``core/ciclo/ripresa.py``) ---------
         # Una chiamata senza risultato in cronologia rompe i template severi e
@@ -1212,12 +1220,19 @@ class _Turno:
         nel cruscotto), e chi guarda vede il turno finire quando e' finito
         davvero. ``fine()`` si rifa' per la stessa ragione.
         """
-        for evento in self._ciclo():
-            if isinstance(evento, TurnFinished) and self._memoria_dovuta(evento):
-                yield from self._scrivi_memoria()
-                yield self.fine(evento.reason, evento.steps)
-                continue
-            yield evento
+        try:
+            for evento in self._ciclo():
+                if isinstance(evento, TurnFinished):
+                    # Un comando in background appartiene al turno: chi lo
+                    # aspettava non c'e' piu'.
+                    attesa_mod.annulla_tutti(self.tool_ctx)
+                if isinstance(evento, TurnFinished) and self._memoria_dovuta(evento):
+                    yield from self._scrivi_memoria()
+                    yield self.fine(evento.reason, evento.steps)
+                    continue
+                yield evento
+        finally:
+            attesa_mod.annulla_tutti(self.tool_ctx)
 
     def _ciclo(self) -> Iterator[AgentEvent]:
         for step in range(1, self.max_steps + 1):
@@ -1231,6 +1246,7 @@ class _Turno:
             # un passo, e farlo qui e' l'unico punto che li copre tutti.
             self.marca_pensiero()
             yield StepStarted(step=step, total=self.max_steps)
+            yield from self._consegna_comandi()
 
             prep = yield from self._prepara(step)
             if prep is None:
@@ -1822,6 +1838,19 @@ class _Turno:
         if gen.tool_calls:
             return AVANTI
 
+        # --- comandi ancora in corso: chiudere adesso vorrebbe dire chiudere
+        # senza il loro esito. Si aspetta, si consegna, e la parola torna al
+        # modello. E' anche la strada di "non ho altro da fare: aspetto".
+        if attesa_mod.in_corso(self.tool_ctx) and step < self.max_steps:
+            yield from self._raccogli_comandi(attendi=True)
+            if self.stopped():
+                yield from self.halt(step, reasoning, answer)
+                return FINE
+            _registra_il_detto(ui_messages, reasoning, answer)
+            yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
+            self.conta("attesa_comandi")
+            return PROSSIMO
+
         # --- nessuna tool call: le reti di sicurezza, in ordine ---------------
         contesto = self._contesto_reti(step, gen, answer, reasoning)
         contesto.chiamate_nel_testo = nomi_chiamate_nel_testo(answer)
@@ -1852,6 +1881,60 @@ class _Turno:
         yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
         yield self.fine("completed", step)
         return FINE
+
+    # ------------------------------------------------------------------
+    # COMANDI IN BACKGROUND (``core/strumenti/attesa.py``)
+    # ------------------------------------------------------------------
+    def _raccogli_comandi(self, attendi: bool = False) -> Iterator[AgentEvent]:
+        """Prende gli esiti dei comandi finiti (o li aspetta tutti).
+
+        L'esito entra subito nel registro delle verifiche, cosi' un
+        ``complete`` subito dopo vede il verdetto; in cronologia va invece al
+        primo punto pulito (``_consegna_comandi``), mai fra una chiamata e il
+        suo risultato. Un esito su file cambiati nel frattempo non vale come
+        verde: un rosso si', e' comunque un segnale.
+        """
+        tool_ctx = self.tool_ctx
+        if attendi:
+            for c in attesa_mod.in_corso(tool_ctx):
+                if not c.finito() and c.id not in self.attese_annunciate:
+                    # La UI vede l'attesa come un tool che lavora: e' quello
+                    # che succede, e la scheda si chiude con la notifica.
+                    self.attese_annunciate.add(c.id)
+                    yield ToolStarted(call_id=f"notifica-{c.id}", name="run_command",
+                                      args={"command": c.comando, "notifica": c.id})
+                attesa_mod.aspetta(c, None, self.stopped)
+        for c in attesa_mod.finiti(tool_ctx):
+            result = esito_comando_finito(tool_ctx, c)
+            riuscito = _comando_riuscito(result)
+            if not (riuscito and '"da_rifare"' in result):
+                self.verification.record("run_command", result)
+                red_now = self.verification.unresolved
+                tool_ctx.red_command = red_now[0] if red_now else None
+            self.notifiche_comandi.append((c.id, c.comando, result))
+
+    def _consegna_comandi(self) -> Iterator[AgentEvent]:
+        """All'inizio del passo: gli esiti pronti diventano notifiche."""
+        yield from self._raccogli_comandi()
+        pronte, self.notifiche_comandi = self.notifiche_comandi, []
+        for cid, comando, result in pronte:
+            self.ui_messages.append({
+                "role": "user", "hidden": True, "rete": "notifica_comando",
+                "content": (
+                    f"<notifica>\nIl comando {cid} (`{comando}`), che girava in "
+                    f"background, e' finito. Esito:\n{result}\n</notifica>"
+                ),
+            })
+            self.conta("notifica_comando")
+            # Alla UI come un risultato di tool: la scheda "IN CORSO" resta
+            # dov'era, l'esito compare qui.
+            args = {"command": comando, "notifica": cid}
+            if cid not in self.attese_annunciate:
+                yield ToolStarted(call_id=f"notifica-{cid}", name="run_command", args=args)
+            self.attese_annunciate.discard(cid)
+            yield ToolFinished(call_id=f"notifica-{cid}", name="run_command", args=args,
+                               result=result, duration_s=0.0,
+                               ok=_comando_riuscito(result))
 
     # ------------------------------------------------------------------
     # REVISIONE (``core/revisore.py``)
@@ -2154,21 +2237,32 @@ class _Turno:
                 ))
             yield ToolStarted(call_id=call["id"], name=call["name"], args=args)
 
+            if (
+                call["name"] == PLAN_TOOL
+                and str(args.get("action") or "").strip().lower() == "complete"
+                and attesa_mod.in_corso(tool_ctx)
+            ):
+                # Chiudere un punto chiede una verifica verde: se la verifica
+                # sta ancora girando, il verdetto si aspetta, non si indovina.
+                yield from self._raccogli_comandi(attendi=True)
+
             started = time.monotonic()
             result = dispatch(tool_ctx, call["name"], args)
             duration = time.monotonic() - started
 
             ok = _esito_del_tool(result)
+            in_corso = call["name"] == "run_command" and _in_corso(result)
             # Ripetizioni, fallimenti ripetuti e file che tornano indietro non
             # si contano piu' qui: sono diagnosi dell'arbitro del progresso
             # (``core/ciclo/avanzamento.py``), che le legge dalle chiamate del
             # passo in ``_dopo_tool``.
-            self.verification.record(call["name"], result)
+            if not in_corso:
+                self.verification.record(call["name"], result)
             # Il guard sui file di test ha bisogno di sapere se c'e' una
             # verifica rossa aperta: qui e' l'unico punto che lo sa.
             red_now = self.verification.unresolved
             tool_ctx.red_command = red_now[0] if red_now else None
-            if call["name"] == "run_command" and not _comando_riuscito(result):
+            if call["name"] == "run_command" and not in_corso and not _comando_riuscito(result):
                 ok = False
             if not ok:
                 st.retry_reasoning = True
@@ -2682,6 +2776,15 @@ def _comando_riuscito(result: str) -> bool:
     if not isinstance(payload, dict):
         return True
     return payload.get("esito") == "ok"
+
+
+def _in_corso(result: str) -> bool:
+    """``run_command`` ha lasciato il comando in background?"""
+    try:
+        payload = json.loads(result)
+    except (json.JSONDecodeError, TypeError):
+        return False
+    return isinstance(payload, dict) and payload.get("esito") == "IN CORSO"
 
 
 def _registra_il_detto(
