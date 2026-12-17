@@ -1006,6 +1006,25 @@ def _da_saltare(nome: str) -> bool:
     return nome in IGNORED_DIRS or nome.startswith(".")
 
 
+def _glob_combacia(rel: str, nome: str, glob: str) -> bool:
+    """Il file passa il filtro ``glob`` di ``search_files``?
+
+    Un glob senza ``/`` vale sul nome, a qualunque profondita' (com'era). Uno
+    con la ``/`` vale sul percorso relativo alla cartella cercata: prima si
+    confrontava anche quello col solo nome, e ``scadenze/*.py`` non combaciava
+    mai. Nel bench del 17/12/2026 il modello ha avuto quattro "nessuna
+    corrispondenza" su file che esistevano, e ha concluso che le classi
+    segnalate dalla copertura non c'erano.
+    """
+    g = (glob or "*").strip()
+    if g.startswith("./"):
+        g = g[2:]
+    g = g or "*"
+    if "/" not in g:
+        return fnmatch.fnmatch(nome, g)
+    return fnmatch.fnmatch(rel, g) or (g.startswith("**/") and fnmatch.fnmatch(rel, g[3:]))
+
+
 def _cerca_per_nome(ctx: ToolContext, root: Path, subfolder: str, pattern: str) -> str:
     """Percorsi che corrispondono a un modello di nome, a qualunque profondita'.
 
@@ -1758,7 +1777,9 @@ def tool_search_files(
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if not _da_saltare(d)]
         for name in sorted(filenames):
-            if _da_saltare(name) or not fnmatch.fnmatch(name, glob or "*"):
+            if _da_saltare(name) or not _glob_combacia(
+                (Path(dirpath) / name).relative_to(root).as_posix(), name, glob
+            ):
                 continue
             fpath = Path(dirpath) / name
             # os.walk does not follow directory links, but its file entries can

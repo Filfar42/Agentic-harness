@@ -369,6 +369,26 @@ def rete_senza_prova(c: Contesto) -> Intervento | None:
                       registra="se_detto", turno_assistente=True)
 
 
+# Perche' una risposta che sembrava finale non chiude il turno: la riga che
+# l'utente legge sotto quella risposta, segnata come provvisoria.
+MOTIVI_RIAPERTURA = {
+    "verifica": "una verifica e' ancora rossa",
+    "piano_aperto": "il piano ha ancora punti aperti",
+    "copertura": "ci sono funzioni nuove che nessun test esercita",
+    "spinta": "ha annunciato un'azione senza eseguirla",
+    "senza_prova": "dice fatto ma non ha modificato nessun file",
+    "canale": "ha scritto una chiamata a tool come testo",
+    "troncato": "la risposta e' stata tagliata",
+    "pensiero": "il ragionamento e' stato interrotto",
+    "revisione": "il revisore ha trovato casi limite che falliscono",
+    "attesa_comandi": "ci sono comandi ancora in corso in background",
+}
+
+
+def motivo_riapertura(rete: str) -> str:
+    return MOTIVI_RIAPERTURA.get(rete, "l'harness ha chiesto altro lavoro")
+
+
 RETI_SENZA_TOOL: tuple[Callable[[Contesto], Intervento | None], ...] = (
     rete_pensiero,
     rete_troncato,

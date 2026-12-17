@@ -261,7 +261,11 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                     },
                     "glob": {
                         "type": "string",
-                        "description": "Filtro sui nomi file, es. '*.py'. Default '*'.",
+                        "description": (
+                            "Filtro sui file, es. '*.py' (sul nome, a ogni "
+                            "profondita') o 'pkg/*.py' (con la / vale sul percorso "
+                            "relativo a subfolder). Default '*'."
+                        ),
                     },
                     "subfolder": {
                         "type": "string",
