@@ -38,6 +38,7 @@ _EVENT_NAMES = {
     agent_mod.PreviewUpdated: "preview",
     agent_mod.TurnFinished: "done",
     agent_mod.AgentError: "error",
+    agent_mod.AvvisoHarness: "note",
     agent_mod.Metriche: "metriche",
     agent_mod.MemoriaProgetto: "memoria",
 }

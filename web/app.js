@@ -552,6 +552,16 @@ function makeTurn() {
       this.append(this._forzato);
     },
 
+    /** Segna come provvisoria una risposta che sembrava finale.
+     *
+     *  L'harness ha riaperto il turno dopo di lei (verifica rossa, copertura,
+     *  revisore, comandi in corso): senza questa riga si leggeva "ho finito"
+     *  e subito dopo il modello si rimetteva a lavorare, senza sapere perche'. */
+    markRiaperta(motivo) {
+      this.append(el('div', 'notice',
+        esc(`Non è ancora la risposta finale: ${motivo}. Il modello continua qui sotto.`)));
+    },
+
     /** Mostra le gocce dei file a fine ciclo. Idempotente. */
     showFiles() {
       if (!this._files.size || this._filesNode) return;
@@ -710,6 +720,7 @@ function renderHistory(messages, opzioni = {}) {
       // da solo e abbia tirato le somme, quando invece il turno è finito
       // perché i passi erano finiti. La differenza cambia la mossa dopo.
       if (msg.forzato && answer) t.markForzato();
+      if (msg.riaperta && answer) t.markRiaperta(msg.riaperta);
       return;
     }
 
@@ -1294,6 +1305,7 @@ function handleEvent(event, turn, status, setStatus) {
       break;
     case 'assistant':
       turn.setAnswer(event.content || '', { final: true });
+      if (event.riaperta) turn.markRiaperta(event.riaperta);
       if (event.recovered) {
         turn.append(el('div', 'notice',
           'Il modello ha stampato la chiamata come testo invece di usare il function ' +
