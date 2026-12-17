@@ -351,6 +351,13 @@ const IMP_SEZIONI = [
             cerca: 'diagnostica ruff lint nomi non definiti scritture',
           },
           {
+            k: 'comandi_in_background', tipo: 'interruttore', etichetta: 'Comandi lunghi in background',
+            descr: 'Se un comando o un test dura più di 8 secondi il modello non lo aspetta: '
+              + 'prosegue con altro lavoro e l\'esito gli arriva come notifica appena finisce. '
+              + 'Prima di chiudere il turno o un punto del piano l\'harness aspetta comunque.',
+            cerca: 'background attesa comandi test notifica paralleli asincrono',
+          },
+          {
             k: 'lavoratori', tipo: 'interruttore', etichetta: 'Lavoratori con perimetro',
             descr: 'Solo nel profilo capace. Il modello può affidare un pezzo chiuso del lavoro a un '
               + 'aiutante che scrive solo nei file indicati e gli torna un referto con i file '
@@ -767,6 +774,13 @@ const IMP_DOPO = {
   timeout_seconds: () => impRicontrollaServer(),
   model_name: () => { refreshProfile(); refreshReadiness(); },
   native_think: () => { refreshProfile(); if (Imp.sezione === 'istruzioni') impCaricaPrompt(); },
+  // Finestra, risposta e soglia si controllano insieme contro il server
+  // (``core/limiti.py``): il verdetto viaggia con il profilo.
+  num_ctx: () => { refreshProfile(); refreshReadiness(); },
+  max_tokens: () => { refreshProfile(); refreshReadiness(); },
+  compact_threshold: () => { refreshProfile(); refreshReadiness(); },
+  compact_max_tokens: () => { refreshProfile(); refreshReadiness(); },
+  compact_history: () => { refreshProfile(); refreshReadiness(); },
   sandbox: () => { refreshSandbox(); refreshReadiness(); },
   docker_image: () => { refreshSandbox(); refreshReadiness(); },
   sandbox_network: () => { refreshSandbox(); refreshReadiness(); },
@@ -1369,6 +1383,12 @@ function impRiallineaRiga(riga, c) {
   let testoNota = '';
   if (!applicabile) testoNota = ragione;
   else if (bloccata) testoNota = `Conta solo con «${padre.etichetta}» attiva.`;
+  // Un valore che il server non può rispettare: si dice sulla voce stessa,
+  // con quello che l'harness userà al suo posto.
+  const limite = !testoNota ? impAvvisoLimite(campo.k) : null;
+  if (limite) testoNota = limite.testo;
+  riga.classList.toggle('imp-oltre-limite', !!limite);
+  riga.classList.toggle('imp-oltre-limite-grave', !!(limite && limite.livello === 'error'));
   nota.textContent = testoNota;
   nota.hidden = !testoNota;
 
@@ -1385,6 +1405,23 @@ function impRiallineaRiga(riga, c) {
     ripristina.setAttribute('aria-label', `${campo.etichetta}: ${titolo.toLowerCase()}`);
     ripristina.hidden = !modificata;
   }
+}
+
+/** L'avviso del server su questa voce (``/api/profile`` › ``limiti``), o null. */
+function impAvvisoLimite(chiave) {
+  const limiti = state.profilo && state.profilo.limiti;
+  if (!limiti || !Array.isArray(limiti.avvisi)) return null;
+  return limiti.avvisi.find((a) => a.chiave === chiave) || null;
+}
+
+/** Il segno sulla scheda di una sezione che ha voci oltre i limiti del server. */
+function impSegnaLimiti(sezioneId, chiavi) {
+  const segno = $('#imp-segno-' + sezioneId);
+  if (!segno) return;
+  const avvisi = chiavi.map(impAvvisoLimite).filter(Boolean);
+  const grave = avvisi.some((a) => a.livello === 'error');
+  segno.className = 'imp-scheda-segno' + (avvisi.length ? (grave ? ' err' : ' warn') : '');
+  segno.title = avvisi.length ? 'Il server non può rispettare questi valori' : '';
 }
 
 function impUguali(a, b) {
@@ -1847,6 +1884,8 @@ function impDisegnaStati() {
   const problema = sb && (sb.mode !== 'docker' || !sb.available);
   segnoSandbox.className = 'imp-scheda-segno' + (problema ? ' warn' : '');
   segnoSandbox.title = problema ? (sb.mode !== 'docker' ? 'Comandi senza recinto' : 'Docker non raggiungibile') : '';
+  impSegnaLimiti('generazione', ['num_ctx', 'max_tokens']);
+  impSegnaLimiti('contesto', ['compact_threshold', 'compact_max_tokens']);
   const segnoMemorie = $('#imp-segno-memorie');
   const quante = (state.memories || []).length;
   segnoMemorie.className = 'imp-scheda-segno' + (quante ? ' numero' : '');
@@ -1962,6 +2001,10 @@ function impDisegnaProfilo() {
   let vram = '';
   if (info.server_num_ctx) {
     vram = `La finestra la fissa il server: ${impNumeroIt(info.server_num_ctx)} token.`;
+    const lim = info.limiti;
+    if (lim && lim.soglia_effettiva) {
+      vram += ` Con le impostazioni di adesso si riassume a ${impNumeroIt(lim.soglia_effettiva)} token di prompt.`;
+    }
   } else if (info.free_vram_mb) {
     vram = `VRAM libera ${impNumeroIt(info.free_vram_mb / 1024, 1)} GB: il contesto proposto è calcolato su questa.${kv}`;
   } else if (c.server === 'ollama' && info.vram && info.vram.remote) {

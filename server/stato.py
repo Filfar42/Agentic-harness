@@ -28,6 +28,7 @@ from core import sculta as sculta_mod
 from core import session as session_mod
 from core import settings as settings_mod
 from core import skills as skills_mod
+from core.strumenti import attesa as attesa_mod
 from core.backend import build_backend, forget_model_info
 from core.config import (
     SKILLS_DIR,
@@ -419,6 +420,22 @@ class AppState:
         if detected is not None:      # se Ollama non risponde, si riprova dopo
             self._think = (key, value)
         return value
+
+    def limiti(self):
+        """Le impostazioni contro la finestra vera del server (``core/limiti``).
+
+        Senza una finestra dichiarata (Ollama, endpoint OpenAI) il confronto
+        si fa sul ``num_ctx`` impostato: risposta e soglia contro la finestra
+        vanno controllate lo stesso.
+        """
+        from core import limiti as limiti_mod
+
+        dal_server = getattr(self.backend(), "server_num_ctx", None)
+        try:
+            finestra = dal_server() if callable(dal_server) else None
+        except Exception:  # noqa: BLE001 - un server spento non e' un limite
+            finestra = None
+        return limiti_mod.da_impostazioni(self.settings, finestra)
 
     def gen_params(self) -> GenParams:
         s = self.settings
@@ -847,4 +864,7 @@ class AppState:
             deposito_max_mb=int(self.settings["deposito_max_mb"]),
             riformula_compito=bool(self.settings.get("riformula_compito", True)),
             diagnostica=bool(self.settings.get("diagnostica_scritture", True)),
+            soglia_background_s=(
+                attesa_mod.SOGLIA_S if self.settings.get("comandi_in_background") else 0.0
+            ),
         )

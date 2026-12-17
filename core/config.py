@@ -537,6 +537,10 @@ DEFAULTS: dict[str, Any] = {
     # Il tool ``lavoratore``: sotto-turni che scrivono dentro un perimetro di
     # file (``core/lavoratore.py``). Solo nel profilo "capace".
     "lavoratori": True,
+    # Oltre qualche secondo ``run_command`` lascia il comando in background e
+    # il modello prosegue; l'esito arriva come notifica. Spento di serie per
+    # confrontare i benchmark. Vedi ``core/strumenti/attesa.py``.
+    "comandi_in_background": False,
     # efficienza
     # Se la richiesta ha piu' obiettivi e il modello lavora senza un piano,
     # l'harness glielo chiede. Vedi core/plan.py per il perche'.

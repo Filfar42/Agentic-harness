@@ -261,7 +261,11 @@ def test_un_turno_pulito_non_riporta_solleciti(fake_ollama, tmp_path):
     eventi = list(
         agent_mod.run_turn(
             backend=OllamaBackend(url, timeout_s=20),
-            params=GenParams(model="fake:latest", num_ctx=8192),
+            # max_tokens 1024: con 2048 in 8k la soglia effettiva di
+            # compattazione (finestra - risposta, ``core/limiti.py``) cade
+            # sotto il prompt di partenza, e il tentativo a vuoto e' un
+            # sollecito. Il test riguarda i solleciti, non la finestra.
+            params=GenParams(model="fake:latest", num_ctx=8192, max_tokens=1024),
             tools_schema=TOOLS_SCHEMA,
             tool_ctx=ToolContext(workspace=str(tmp_path), sandbox="host"),
             ui_messages=[{"role": "user", "content": "cosa c'e' nel progetto?"}],

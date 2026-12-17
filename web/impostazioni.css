@@ -251,6 +251,8 @@ html[data-theme="dark"] .imp-finestra {
 }
 .imp-riga-nota { margin-top: 6px; font-size: 12px; color: var(--warn); }
 .imp-riga-nota[hidden] { display: none; }
+.imp-riga.imp-oltre-limite .imp-riga-nota { color: var(--warn); font-weight: 600; }
+.imp-riga.imp-oltre-limite-grave .imp-riga-nota { color: var(--err); }
 .imp-controllo { flex: 0 1 auto; margin-left: auto; display: flex; align-items: center; gap: 8px; max-width: 100%; }
 
 .imp-badge {

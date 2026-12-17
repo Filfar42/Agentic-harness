@@ -340,6 +340,10 @@ def esegui(
         read_cache={},
         new_symbols={},
         step=0,
+        # Il registro dei comandi in background e' del padre: un figlio che
+        # finisce non deve annullare i suoi comandi, ne' vederli.
+        comandi_in_corso={},
+        soglia_background_s=0.0,
         budgets=budgets_figlio,
         # Il perimetro di sola lettura, come **dato** e non come schema.
         # ``schema_ridotto`` dice al figlio quali tool esistono; questo gli
