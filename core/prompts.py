@@ -353,6 +353,17 @@ RIAPERTA_SUFFISSO = (
     "dopo di essa, poi il resto."
 )
 
+TEST_PARTENZA_NOTA = (
+    "<test_sul_codice_di_partenza>\nL'harness ha fatto girare i test che hai "
+    "scritto o cambiato in questo turno sul codice com'era all'inizio del turno, "
+    "prima delle tue correzioni. Questi passano anche li':\n{test}\n"
+    "Un test che passa sul codice vecchio non dimostra la correzione: non "
+    "fallirebbe se il difetto tornasse. Per ognuno che doveva provare una "
+    "correzione, fallo fallire sul caso corretto (un valore atteso esatto sul "
+    "dato che prima veniva sbagliato). Se e' un test di regressione voluto, "
+    "lascialo com'e'.\n</test_sul_codice_di_partenza>"
+)
+
 REVISIONE_NOTA = (
     "<revisione>\nUn revisore che non ha visto la conversazione ha "
     "scritto prove dei casi limite in .analisi/ e le ha eseguite. "

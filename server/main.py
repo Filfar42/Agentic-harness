@@ -615,6 +615,9 @@ def start_turn(
                 strip_thinking=bool(turn_state.settings["strip_think_from_context"]),
                 coda_persistente=bool(turn_state.settings["coda_persistente"]),
                 livello_pensiero_fisso=bool(turn_state.settings["livello_pensiero_fisso"]),
+                test_sul_codice_di_partenza=bool(
+                    turn_state.settings["test_sul_codice_di_partenza"]
+                ),
                 compact_old_tools=bool(turn_state.settings["compact_old_tool_results"]),
                 require_plan=bool(turn_state.settings["require_plan"]),
                 plan_gate=bool(turn_state.settings["plan_gate"]),

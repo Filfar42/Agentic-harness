@@ -586,6 +586,11 @@ DEFAULTS: dict[str, Any] = {
     # passo per passo. Il template di glimmer scrive il livello nel prompt di
     # sistema: ogni cambio di livello costa il ricalcolo di tutto il prompt.
     "livello_pensiero_fisso": False,
+    # Ai controlli di chiusura i test nuovi girano sul codice di inizio turno
+    # (copia Docker usa e getta): quelli che passano lo stesso non provano le
+    # correzioni e il modello lo sa prima del riepilogo. Benchmark estremo del
+    # 20/12/2026: 10-11 difetti su 31 senza un test che li scoprisse.
+    "test_sul_codice_di_partenza": False,
     "compact_old_tool_results": True,
     # Quando il contesto si riempie, il tratto vecchio viene riassunto da una
     # chiamata dedicata e tolto dalla vista del modello -- nella chat resta.

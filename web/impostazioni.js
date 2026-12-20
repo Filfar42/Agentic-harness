@@ -372,6 +372,14 @@ const IMP_SEZIONI = [
             cerca: 'controprove sonde proprieta controesempio pytest docker',
           },
           {
+            k: 'test_sul_codice_di_partenza', tipo: 'interruttore',
+            etichetta: 'Test nuovi provati sul codice di partenza',
+            descr: 'Solo con la sandbox Docker. Prima del riepilogo finale i test scritti o cambiati '
+              + 'nel turno girano su una copia del codice com\'era all\'inizio: quelli che passano '
+              + 'lo stesso non provano le correzioni, e il modello lo sa in tempo per sistemarli.',
+            cerca: 'test codice partenza vecchio mutazione difetti regressione docker',
+          },
+          {
             k: 'lavoratori', tipo: 'interruttore', etichetta: 'Lavoratori con perimetro',
             descr: 'Solo nel profilo capace. Il modello può affidare un pezzo chiuso del lavoro a un '
               + 'aiutante che scrive solo nei file indicati e gli torna un referto con i file '
