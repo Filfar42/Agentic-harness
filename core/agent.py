@@ -876,9 +876,9 @@ class _Turno:
         self.__dict__.update(kw)
         self.coda_persistente = bool(kw.get("coda_persistente"))
         self.livello_pensiero_fisso = bool(kw.get("livello_pensiero_fisso"))
-        # Code gia' spedite in questo turno: (posizione in ui_messages, testo).
-        self.code_fissate: list[tuple[int, str]] = []
-        self._coda_passo: tuple[int, str] = (0, "")
+        # Code gia' spedite in questo turno: (messaggio dopo cui stanno, testo).
+        self.code_fissate: list[tuple[dict[str, Any], str]] = []
+        self._coda_passo: tuple[dict[str, Any] | None, str] = (None, "")
         self.test_sul_codice_di_partenza = bool(kw.get("test_sul_codice_di_partenza"))
         self.partenza: test_partenza_mod.Partenza | None = None
         # Il profilo spegne alcune reti: qui si combinano con gli interruttori
@@ -1190,7 +1190,10 @@ class _Turno:
             coda_out=coda_out,
         )
         if messaggi is None:
-            self._coda_passo = (len(self.ui_messages), coda_out[0] if coda_out else "")
+            self._coda_passo = (
+                self.ui_messages[-1] if self.ui_messages else None,
+                coda_out[0] if coda_out else "",
+            )
         return risultato
 
     def _fissa_coda(self) -> None:
@@ -1203,9 +1206,9 @@ class _Turno:
         """
         if not self.coda_persistente:
             return
-        posizione, testo = self._coda_passo
-        if testo:
-            self.code_fissate.append((posizione, testo))
+        ancora, testo = self._coda_passo
+        if testo and ancora is not None:
+            self.code_fissate.append((ancora, testo))
 
     # ------------------------------------------------------------------
     # Telemetria, chiusura, conteggi

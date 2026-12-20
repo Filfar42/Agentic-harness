@@ -40,7 +40,7 @@ def test_la_coda_fissata_resta_dove_il_modello_l_ha_letta():
     ui = _ui(1)
     passo_1 = build_api_messages(ui, system_prompt="S", env_header="E",
                                  plan_block="<piano>1</piano>")
-    fissate = [(len(ui), "<piano>1</piano>")]
+    fissate = [(ui[-1], "<piano>1</piano>")]
     ui += _ui(2)[3:]
     passo_2 = build_api_messages(ui, system_prompt="S", env_header="E",
                                  plan_block="<piano>2</piano>", code_fissate=fissate)
@@ -54,9 +54,26 @@ def test_una_coda_uguale_all_ultima_non_si_ripete():
     out: list[str] = []
     api = build_api_messages(ui, system_prompt="S", env_header="E",
                              plan_block="<piano>1</piano>",
-                             code_fissate=[(3, "<piano>1</piano>")], coda_out=out)
+                             code_fissate=[(ui[2], "<piano>1</piano>")], coda_out=out)
     assert [m["content"] for m in api].count("<piano>1</piano>") == 1
     assert out == [""], "niente da fissare: la coda non e' stata aggiunta"
+
+
+def test_un_inserimento_in_mezzo_non_sposta_la_coda_fra_chiamata_e_risultato():
+    """Il guasto della prima prova: compattazione e selezione *inseriscono* in
+    cronologia, e la coda agganciata a un indice e' finita fra un assistant
+    con tool_calls e il suo risultato (HTTP 400 dal template)."""
+    ui = _ui(2)
+    fissate = [(ui[2], "<piano>1</piano>")]
+    ui.insert(1, {"role": "user", "content": "inserito", "hidden": True})
+    api = build_api_messages(ui, system_prompt="S", env_header="E",
+                             plan_block="<piano>1</piano>", code_fissate=fissate)
+    ruoli = [(m["role"], m.get("content")) for m in api]
+    i = ruoli.index(("user", "<piano>1</piano>"))
+    assert api[i - 1]["role"] == "tool" and api[i + 1]["role"] == "assistant"
+    for a, b in pairwise(api):
+        if a.get("tool_calls"):
+            assert b["role"] == "tool"
 
 
 def test_senza_l_interruttore_la_coda_si_sposta_come_prima():
