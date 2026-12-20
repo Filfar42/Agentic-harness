@@ -574,6 +574,19 @@ DEFAULTS: dict[str, Any] = {
     # chiude il turno con un riepilogo invece di arrivare al tetto dei passi.
     "monitor_avanzamento": True,
     "strip_think_from_context": True,
+    # Prefisso stabile per i server che non sanno riavvolgere la cache
+    # (modelli ibridi: Basalt con glimmer-1.5). Misura del 20/12/2026: cache al
+    # 9%, prefill pari a un terzo del turno. (Tenere la coda in cronologia
+    # riusava la cache ma gonfiava il prompt fino a 226k token: scartato.)
+    # ``livello_pensiero_fisso``: niente modulazione del livello di pensiero
+    # passo per passo. Il template di glimmer scrive il livello nel prompt di
+    # sistema: ogni cambio di livello costa il ricalcolo di tutto il prompt.
+    "livello_pensiero_fisso": False,
+    # Ai controlli di chiusura i test nuovi girano sul codice di inizio turno
+    # (copia Docker usa e getta): quelli che passano lo stesso non provano le
+    # correzioni e il modello lo sa prima del riepilogo. Benchmark estremo del
+    # 20/12/2026: 10-11 difetti su 31 senza un test che li scoprisse.
+    "test_sul_codice_di_partenza": False,
     "compact_old_tool_results": True,
     # Quando il contesto si riempie, il tratto vecchio viene riassunto da una
     # chiamata dedicata e tolto dalla vista del modello -- nella chat resta.

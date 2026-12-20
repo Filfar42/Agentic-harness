@@ -42,6 +42,7 @@ from . import deposito as deposito_mod
 from . import libreria
 from . import pensiero
 from . import regia_pensiero as regia
+from .ciclo import test_partenza as test_partenza_mod
 from . import spec_delega as spec_delega_mod
 from . import memoria_progetto as memoria_mod
 from . import progetto as progetto_mod
@@ -55,6 +56,7 @@ from .prompts import (
     DELEGA_ESEMPIO,
     RIAPERTA_SUFFISSO,
     REVISIONE_NOTA,
+    TEST_PARTENZA_NOTA,
     PROMPT_RIEPILOGO_FINALE,
     PROMPT_RIEPILOGO_STALLO,
     render_promemoria_batch,
@@ -762,6 +764,13 @@ def run_turn(
     revisore: bool = False,
     inserisci_correzioni: Callable[[], None] | None = None,
     correzioni_in_attesa: Callable[[], bool] | None = None,
+    # Prefisso stabile per i server che non riavvolgono la cache: vedi la voce
+    # omonima in ``core/config.py``.
+    livello_pensiero_fisso: bool = False,
+    # Ai controlli di chiusura, i test nuovi girano sul codice com'era
+    # all'inizio del turno: quelli che passano lo stesso non provano le
+    # correzioni. Vedi ``core/ciclo/test_partenza.py``.
+    test_sul_codice_di_partenza: bool = False,
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -796,6 +805,8 @@ def run_turn(
         valutatore_selezione=valutatore_selezione, memoria_progetto=memoria_progetto,
         profilo=profilo_mod.risolvi(profilo), revisore=revisore,
         inserisci_correzioni=inserisci_correzioni, correzioni_in_attesa=correzioni_in_attesa,
+        livello_pensiero_fisso=livello_pensiero_fisso,
+        test_sul_codice_di_partenza=test_sul_codice_di_partenza,
     )
     yield from turno.esegui()
 
@@ -862,6 +873,9 @@ class _Turno:
 
     def __init__(self, **kw: Any) -> None:
         self.__dict__.update(kw)
+        self.livello_pensiero_fisso = bool(kw.get("livello_pensiero_fisso"))
+        self.test_sul_codice_di_partenza = bool(kw.get("test_sul_codice_di_partenza"))
+        self.partenza: test_partenza_mod.Partenza | None = None
         # Il profilo spegne alcune reti: qui si combinano con gli interruttori
         # delle impostazioni, cosi' il resto del ciclo legge un flag solo.
         self.profilo = profilo_mod.risolvi(kw.get("profilo"))
@@ -1258,6 +1272,16 @@ class _Turno:
         nel cruscotto), e chi guarda vede il turno finire quando e' finito
         davvero. ``fine()`` si rifa' per la stessa ragione.
         """
+        tool_ctx = self.tool_ctx
+        if (
+            self.test_sul_codice_di_partenza
+            and tool_ctx.sandbox == "docker"
+            and not tool_ctx.readonly_request
+            and tool_ctx.perimetro is None
+        ):
+            partenza = test_partenza_mod.Partenza()
+            if partenza.fotografa(tool_ctx.base):
+                self.partenza = partenza
         try:
             for evento in self._ciclo():
                 if isinstance(evento, TurnFinished):
@@ -1271,6 +1295,8 @@ class _Turno:
                 yield evento
         finally:
             attesa_mod.annulla_tutti(self.tool_ctx)
+            if self.partenza is not None:
+                self.partenza.chiudi()
 
     def _ciclo(self) -> Iterator[AgentEvent]:
         for step in range(1, self.max_steps + 1):
@@ -1453,6 +1479,10 @@ class _Turno:
         params_passo = params_for_step(
             params, tool_ctx.plan, st.phase_step, regia_passo.tipo_effettivo
         )
+        if self.livello_pensiero_fisso:
+            # Il livello configurato per tutto il turno: su glimmer ogni cambio
+            # riscrive il prompt di sistema e costa il ricalcolo intero.
+            params_passo = params
         # Il tetto si taglia **dopo** la compattazione e il drop dei turni
         # vecchi: prima di quelli il prompt non e' ancora quello che partira'.
         tetto_passo, spazio_finestra = tetto_per_la_finestra(
@@ -2071,6 +2101,18 @@ class _Turno:
                 elenco = ", ".join(f"{n} (in {f})" for n, f in scoperti[:5])
                 voci.append(COVERAGE_NUDGE.format(symbols=elenco))
                 brevi.append(f"funzioni nuove senza test ({elenco})")
+        if self.partenza is not None and not st.scattata("test_partenza"):
+            st.segna("test_partenza")
+            verdi = self.partenza.controlla(
+                self.tool_ctx.base, str(getattr(self.tool_ctx, "docker_image", "") or "")
+            )
+            if verdi:
+                self.conta("test_partenza")
+                elenco = "\n".join(f"- {n}" for n in verdi[:test_partenza_mod.MAX_RIPORTATE])
+                if len(verdi) > test_partenza_mod.MAX_RIPORTATE:
+                    elenco += f"\n- ... e altri {len(verdi) - test_partenza_mod.MAX_RIPORTATE}"
+                voci.append(TEST_PARTENZA_NOTA.format(test=elenco))
+                brevi.append(f"{len(verdi)} test nuovi passano anche sul codice di partenza")
         cambiati = False
         if self._serve_revisione(step):
             rilievi, cambiati = yield from self._revisione()
