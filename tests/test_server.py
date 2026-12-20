@@ -8,6 +8,7 @@ turno sia legato alla **conversazione** e non alla connessione del browser.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 import time
@@ -1152,6 +1153,38 @@ def test_riaprire_nella_stessa_cartella_non_tocca_piu_docker(client, monkeypatch
     client.post(f"/api/sessions/{b}/open", json={})
     client.post(f"/api/sessions/{a}/open", json={})
     assert fermate == [], "tre aperture nella stessa cartella, zero smontaggi"
+
+
+def test_cambiare_cartella_dal_selettore_smonta_il_container_della_vecchia(client, tmp_path, monkeypatch):
+    """Il bug dei benchmark del 19 e del 20/12/2026.
+
+    Tutti i workspace pubblicano lo stesso intervallo di porte. Il selettore
+    di cartella spostava l'harness senza smontare il container della cartella
+    che si lasciava: quello restava acceso con le porte, e ogni comando nella
+    cartella nuova falliva con "Porte occupate da un altro workspace".
+    Lo smontaggio deve avvenire **prima** dello spostamento, perche'
+    ``ferma_anteprime`` lavora sulla cartella corrente.
+    """
+    stato = client.server.STATE
+    monkeypatch.setattr(client.server, "maybe_prepare_workspace", lambda: None)
+    vecchia = tmp_path / "vecchia"
+    nuova = tmp_path / "nuova"
+    vecchia.mkdir()
+    nuova.mkdir()
+    client.post("/api/workspace", json={"path": str(vecchia)})
+
+    smontate: list[str] = []
+    monkeypatch.setattr(
+        stato, "ferma_anteprime",
+        lambda: bool(smontate.append(str(stato.settings["workspace_dir"]))),
+    )
+
+    client.post("/api/workspace", json={"path": str(nuova)})
+    assert smontate == [str(vecchia.resolve())]
+
+    # La stessa cartella, scritta con un'altra forma, non e' un cambio.
+    client.post("/api/workspace", json={"path": str(nuova) + os.sep})
+    assert smontate == [str(vecchia.resolve())]
 
 
 def test_la_ricerca_non_viene_scambiata_per_un_id_di_conversazione(client):

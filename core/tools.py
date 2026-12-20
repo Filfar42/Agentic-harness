@@ -2066,6 +2066,27 @@ def esito_comando_finito(ctx: ToolContext, c: attesa_mod.ComandoInCorso) -> str:
     return json.dumps(dati, ensure_ascii=False)
 
 
+def _hint_sandbox(exc: sandbox_mod.SandboxError) -> str:
+    """Il consiglio giusto per il guasto giusto.
+
+    "Avvia Docker Desktop" valeva per tutti gli errori della sandbox, anche per
+    le porte tenute dal container di un'altra cartella: li' Docker funziona, e
+    il consiglio mandava l'agente a riprovare lo stesso comando decine di volte.
+    """
+    if isinstance(exc, sandbox_mod.PortConflictError):
+        return (
+            "Non riprovare: nessun comando partira' finche' le porte restano "
+            "prese, e da qui non le puoi liberare. Dillo all'utente con il nome "
+            "del container riportato nell'errore e intanto prosegui con il "
+            "lavoro che non richiede di eseguire comandi."
+        )
+    return (
+        "Avvia Docker Desktop e riprova. Se vuoi davvero eseguire i "
+        "comandi direttamente sulla macchina, cambia 'Sandbox' in "
+        "'host' nelle impostazioni: l'agente vedra' tutto il disco."
+    )
+
+
 def _esegui_comando(ctx: ToolContext, command: str, timeout: int,
                     annulla: Callable[[], bool] | None = None) -> Any:
     """Esegue e basta: un ``CompletedProcess``, o la stringa JSON di un errore.
@@ -2087,14 +2108,7 @@ def _esegui_comando(ctx: ToolContext, command: str, timeout: int,
             )
         except sandbox_mod.SandboxError as exc:
             # Non si ripiega sull'host: sarebbe il buco che la sandbox chiude.
-            return _err(
-                f"Sandbox Docker non utilizzabile: {exc}",
-                hint=(
-                    "Avvia Docker Desktop e riprova. Se vuoi davvero eseguire i "
-                    "comandi direttamente sulla macchina, cambia 'Sandbox' in "
-                    "'host' nelle impostazioni: l'agente vedra' tutto il disco."
-                ),
-            )
+            return _err(f"Sandbox Docker non utilizzabile: {exc}", hint=_hint_sandbox(exc))
         if result.timed_out:
             # Su un comando che *non finisce mai per progetto* il timeout non
             # e' un errore da riparare: e' il tool sbagliato. Senza questo
@@ -2304,8 +2318,7 @@ def tool_script(ctx: ToolContext, code: str, timeout_sec: int | None = None) -> 
                 network=ctx.sandbox_network, ports=ctx.preview_ports, stdin_text=programma,
             )
         except sandbox_mod.SandboxError as exc:
-            return _err(f"Sandbox Docker non utilizzabile: {exc}",
-                        hint="Avvia Docker Desktop e riprova.")
+            return _err(f"Sandbox Docker non utilizzabile: {exc}", hint=_hint_sandbox(exc))
         scaduto = proc.timed_out
     else:
         env = dict(os.environ)

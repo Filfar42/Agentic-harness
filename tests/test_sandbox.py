@@ -237,6 +237,20 @@ def test_the_error_explains_how_to_get_out_of_it(fake_docker, workspace, monkeyp
     assert "host" in result["hint"]
 
 
+def test_a_port_conflict_does_not_send_the_agent_to_start_docker(fake_docker, workspace, monkeypatch):
+    """Docker funziona: il consiglio di avviarlo faceva solo ripetere il comando."""
+    monkeypatch.setenv(
+        "DOCKER_FOREIGN_PS", "fed456|agentic-harness-9c1d|127.0.0.1:8204-8207->8204-8207/tcp"
+    )
+    result = json.loads(dispatch(
+        ctx_for(workspace, sandbox="docker", preview_ports=(8204, 8207)),
+        "run_command", {"command": "ls"},
+    ))
+    assert "agentic-harness-9c1d" in result["error"]
+    assert "Docker Desktop" not in result["hint"]
+    assert "Non riprovare" in result["hint"]
+
+
 # --- integrazione con run_command -------------------------------------------
 
 
@@ -418,11 +432,37 @@ def test_the_dockerfile_builds_even_without_a_requirements_file():
 def test_other_workspace_port_conflict_never_removes_its_container(fake_docker, workspace, monkeypatch):
     """A live container in another workspace is not an automatic eviction target."""
     monkeypatch.setenv("DOCKER_FOREIGN_PS", "fed456|agentic-harness-9c1d|127.0.0.1:8204-8207->8204-8207/tcp")
-    with pytest.raises(sandbox.SandboxError, match="altro workspace"):
+    with pytest.raises(sandbox.PortConflictError, match="altra cartella"):
         sandbox.ensure_container(workspace, ports=(8204, 8207))
     calls = fake_docker()
     assert not any(c[0] == "rm" and c[-1] == "agentic-harness-9c1d" for c in calls)
     assert not any(c[0] == "run" for c in calls)
+
+
+def test_port_conflict_names_the_other_folder_and_how_to_free_it(fake_docker, workspace, monkeypatch):
+    """Il messaggio deve dire di chi sono le porte e che da dentro non si liberano.
+
+    Il 19 e il 20/12/2026 l'agente ha ricevuto "Porte occupate da un altro
+    workspace: agentic-harness-81e43f360e. Ferma esplicitamente l'anteprima":
+    un nome che non dice quale progetto, e un consiglio inapplicabile.
+    """
+    monkeypatch.setenv(
+        "DOCKER_FOREIGN_PS",
+        r"fed456|agentic-harness-9c1d|127.0.0.1:8204-8207->8204-8207/tcp|C:\bench\duro|<no value>",
+    )
+    with pytest.raises(sandbox.PortConflictError) as info:
+        sandbox.ensure_container(workspace, ports=(8204, 8207))
+    testo = str(info.value)
+    assert r"C:\bench\duro" in testo
+    assert "docker rm -f agentic-harness-9c1d" in testo
+    assert "Ferma esplicitamente l'anteprima" not in testo
+
+
+def test_the_container_records_its_folder(fake_docker, workspace):
+    """Senza l'etichetta, il prossimo conflitto tornerebbe anonimo."""
+    sandbox.ensure_container(workspace, ports=(8204, 8207))
+    run = next(c for c in fake_docker() if c[0] == "run")
+    assert f"{sandbox.WORKSPACE_LABEL}={Path(workspace).resolve()}" in run
 
 
 def test_no_overlap_means_no_removals(fake_docker, workspace, monkeypatch):

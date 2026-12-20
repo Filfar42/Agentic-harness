@@ -2,8 +2,8 @@
 
     python run.py                        # http://127.0.0.1:8123
     python run.py --port 9000 --reload
-    python run.py --mobile               # + interfaccia mobile su 0.0.0.0:8200
-    python run.py --mobile --mobile-port 8210
+    python run.py --mobile               # + interfaccia mobile su 0.0.0.0:8210
+    python run.py --mobile --mobile-port 8220
 
 Con ``--mobile`` lo stesso comando solleva anche il ponte del telefono
 (``server/mobile.py``, bind 0.0.0.0 per la LAN): un solo processo da lanciare,
@@ -103,8 +103,12 @@ def main() -> None:
     parser.add_argument(
         "--mobile-port",
         type=int,
-        default=8200,
-        help="porta dell'interfaccia mobile (default 8200)",
+        # Non 8200: e' la base delle porte delle anteprime della sandbox
+        # (``preview_port_base``, 8200-8203). Il ponte su 0.0.0.0:8200 e il
+        # container su 127.0.0.1:8200 convivevano su Windows, e una richiesta
+        # all'anteprima poteva finire al ponte del telefono.
+        default=8210,
+        help="porta dell'interfaccia mobile (default 8210)",
     )
     args = parser.parse_args()
 

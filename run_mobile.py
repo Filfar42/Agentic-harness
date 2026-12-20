@@ -1,7 +1,7 @@
 """Avvio dell'interfaccia mobile, accanto a quella principale.
 
-    python run_mobile.py                 # ascolta su tutte le interfacce, :8200
-    python run_mobile.py --port 8201     # se la 8200 e' occupata
+    python run_mobile.py                 # ascolta su tutte le interfacce, :8210
+    python run_mobile.py --port 8211     # se la 8210 e' occupata
 
 Stampa gli URL da aprire dal telefono: quello LAN e' quello giusto quando
 il PC e il telefono sono sulla stessa rete Wi-Fi. Il server principale deve
@@ -51,7 +51,7 @@ def ip_lan() -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Interfaccia mobile dell'harness")
     parser.add_argument("--host", default="0.0.0.0", help="0.0.0.0 per la LAN")
-    parser.add_argument("--port", type=int, default=int(os.environ.get("MOBILE_PORT", "8200")))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("MOBILE_PORT", "8210")))
     parser.add_argument(
         "--upstream",
         default=os.environ.get("HARNESS_UPSTREAM", "http://127.0.0.1:8123"),
