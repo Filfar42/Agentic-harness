@@ -1,0 +1,98 @@
+{
+  "dotenv_False": {
+    "test_bug.py::test_comment": "failed",
+    "test_extra.py::test_tab": "failed",
+    "test_extra.py::test_hash": "passed",
+    "test_extra.py::test_multiline": "failed",
+    "test_extra.py::test_embedded": "passed",
+    "test_extra.py::test_quoted": "passed"
+  },
+  "dotenv_True": {
+    "test_bug.py::test_comment": "passed",
+    "test_extra.py::test_tab": "passed",
+    "test_extra.py::test_hash": "passed",
+    "test_extra.py::test_multiline": "passed",
+    "test_extra.py::test_embedded": "passed",
+    "test_extra.py::test_quoted": "passed"
+  },
+  "pack_False": {
+    "test_bug.py::test_bad_version": "failed",
+    "test_extra.py::test_kelvin": "failed",
+    "test_extra.py::test_dotless": "failed",
+    "test_extra.py::test_longs": "failed",
+    "test_extra.py::test_spaces": "passed",
+    "test_extra.py::test_normalized": "passed"
+  },
+  "pack_True": {
+    "test_bug.py::test_bad_version": "passed",
+    "test_extra.py::test_kelvin": "passed",
+    "test_extra.py::test_dotless": "passed",
+    "test_extra.py::test_longs": "passed",
+    "test_extra.py::test_spaces": "passed",
+    "test_extra.py::test_normalized": "passed"
+  },
+  "bol_False": {
+    "test_bug.py::test_zero": "failed",
+    "test_extra.py::test_lazy_input": "failed",
+    "test_extra.py::test_empty": "failed",
+    "test_extra.py::test_tuple": "failed",
+    "test_extra.py::test_one": "passed",
+    "test_extra.py::test_unlimited": "passed"
+  },
+  "bol_True": {
+    "test_bug.py::test_zero": "passed",
+    "test_extra.py::test_lazy_input": "passed",
+    "test_extra.py::test_empty": "passed",
+    "test_extra.py::test_tuple": "passed",
+    "test_extra.py::test_one": "passed",
+    "test_extra.py::test_unlimited": "passed"
+  },
+  "more_False": {
+    "test_bug.py::test_no_input": "failed",
+    "test_extra.py::test_no_calls": "failed",
+    "test_extra.py::test_one": "passed",
+    "test_extra.py::test_none": "passed",
+    "test_extra.py::test_empty_iterator": "failed",
+    "test_extra.py::test_replace": "passed"
+  },
+  "more_True": {
+    "test_bug.py::test_no_input": "passed",
+    "test_extra.py::test_no_calls": "passed",
+    "test_extra.py::test_one": "passed",
+    "test_extra.py::test_none": "passed",
+    "test_extra.py::test_empty_iterator": "passed",
+    "test_extra.py::test_replace": "passed"
+  },
+  "human_False": {
+    "test_bug.py::test_round_up": "failed",
+    "test_extra.py::test_zero": "failed",
+    "test_extra.py::test_negative": "failed",
+    "test_extra.py::test_one": "failed",
+    "test_extra.py::test_mixed": "passed",
+    "test_extra.py::test_small": "passed"
+  },
+  "human_True": {
+    "test_bug.py::test_round_up": "passed",
+    "test_extra.py::test_zero": "passed",
+    "test_extra.py::test_negative": "passed",
+    "test_extra.py::test_one": "passed",
+    "test_extra.py::test_mixed": "passed",
+    "test_extra.py::test_small": "passed"
+  },
+  "text_False": {
+    "test_bug.py::test_extra_space": "failed",
+    "test_extra.py::test_keep_spaces": "passed",
+    "test_extra.py::test_prefix": "failed",
+    "test_extra.py::test_no_break": "passed",
+    "test_extra.py::test_normal": "passed",
+    "test_extra.py::test_limit": "failed"
+  },
+  "text_True": {
+    "test_bug.py::test_extra_space": "passed",
+    "test_extra.py::test_keep_spaces": "passed",
+    "test_extra.py::test_prefix": "passed",
+    "test_extra.py::test_no_break": "passed",
+    "test_extra.py::test_normal": "passed",
+    "test_extra.py::test_limit": "passed"
+  }
+}

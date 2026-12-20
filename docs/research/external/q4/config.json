@@ -1,0 +1,13 @@
+{
+  "file": "Qwen4-35B-A3B-NVFP4.basalt",
+  "alias": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "max_tokens": 4096,
+  "num_ctx": 1048576,
+  "top_k": 20,
+  "docker": "sha256:1c42ca268713b49fc35c3f0fa8a50dfe8aa3fcdc267208bf9f17ea7810ce5674",
+  "cases": "fb667f6f4d48dca9a8253050d8f43821c76b8a11375c2c71090d5defa46399fc",
+  "repos": "add29eb107918f5f5d72d7abbb82d913067bbc112c590a06c6becae81b90501b"
+}

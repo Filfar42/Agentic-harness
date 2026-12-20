@@ -1,0 +1,151 @@
+{
+  "id": "2_text_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 23.85,
+  "steps": 8,
+  "reason": "completed",
+  "input": 93625,
+  "output": 5219,
+  "calls": 9,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_extra_space": "passed",
+    "test_extra.py::test_keep_spaces": "passed",
+    "test_extra.py::test_prefix": "passed",
+    "test_extra.py::test_no_break": "passed",
+    "test_extra.py::test_normal": "passed",
+    "test_extra.py::test_limit": "passed"
+  },
+  "intact": true,
+  "changed_lines": 6,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "step": 2,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 0.902,
+      "command": "cd /work && python -m pytest test_bug.py -x -q 2>&1 | tail -15"
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.343,
+      "command": "cd /work && python -c \"\nimport textwrap\nprint(textwrap.wrap('cat elephant', width=4))\nprint(textwrap.wrap('cat  elephant', width=4))\nprint(textwrap.wrap('cat elephant', width=4, drop_whitespace=False)"
+    },
+    {
+      "step": 4,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "step": 5,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.734,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -5 && python -c \"\nimport subject\nprint(subject.wrap('cat elephant', width=4))\nprint(subject.wrap('cat  elephant', width=4))\nprint(subject.wrap('",
+      "controprova": {
+        "file": "test_bug.py",
+        "sonde": 3,
+        "stato": "superata",
+        "motivo": "più condizioni",
+        "secondi": 1.031
+      }
+    },
+    {
+      "step": 7,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.724,
+      "command": "cd /work && python -m pytest test_bug.py -x -q 2>&1 | tail -15"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 6.296,
+    "percent": 0.026
+  },
+  "controprove": [
+    {
+      "stato": "superata",
+      "motivo": "più condizioni",
+      "secondi": 1.031
+    }
+  ],
+  "probe_usage": {
+    "calls": 1,
+    "completed": 1,
+    "error": 0,
+    "interrupted": 0,
+    "input_tokens_estimated": 508,
+    "schema_tokens_estimated": 0,
+    "output_tokens_estimated": 101,
+    "wall_time_ms": 477.926,
+    "usage_reported_calls": 1,
+    "usage_missing_calls": 0,
+    "usage_input_tokens": 449,
+    "usage_output_tokens": 109,
+    "usage_total_tokens": 558,
+    "usage_input_reported_calls": 1,
+    "usage_output_reported_calls": 1,
+    "usage_total_reported_calls": 1,
+    "prompt_tokens": 449,
+    "completion_tokens": 109,
+    "total_tokens": null,
+    "cached_tokens": 0,
+    "reasoning_tokens": null,
+    "prompt_eval_ms": 142,
+    "eval_ms": 247,
+    "total_ms": 389,
+    "load_ms": null,
+    "draft_n": 113,
+    "draft_accepted": 82,
+    "prompt_processed_tokens": 449,
+    "prompt_tokens_reported_calls": 1,
+    "completion_tokens_reported_calls": 1,
+    "total_tokens_reported_calls": 0,
+    "cached_tokens_reported_calls": 1,
+    "reasoning_tokens_reported_calls": 0,
+    "prompt_eval_ms_reported_calls": 1,
+    "eval_ms_reported_calls": 1,
+    "total_ms_reported_calls": 1,
+    "load_ms_reported_calls": 0,
+    "draft_n_reported_calls": 1,
+    "draft_accepted_reported_calls": 1,
+    "prompt_processed_tokens_reported_calls": 1
+  },
+  "verified_model": "Qwen4-35B-A3B-NVFP4.basalt"
+}

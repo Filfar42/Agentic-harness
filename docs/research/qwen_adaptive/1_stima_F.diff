@@ -1,0 +1,26 @@
+--- a/core/textutils.py
++++ b/core/textutils.py
+@@ -346,11 +346,23 @@
+     return max(0, int(float(tokens) * _CHARS_PER_TOKEN))
+ 
+ 
++# Costante per le immagini: una immagine nel campo ``images`` costa circa
++# 1000 token a seconda del modello/risoluzione, stima molto piu' affidabile
++# di qualunque conteggio testuale.
++_IMAGE_TOKENS = 1000
++
++
+ def estimate_messages_tokens(messages: Iterable[dict]) -> int:
+     """Stima i token di un array di messaggi in formato OpenAI, tool call incluse."""
+     total = 0
+     for msg in messages:
+         total += 4  # overhead per messaggio (role, delimitatori del template)
++        images = msg.get("images")
++        if isinstance(images, list):
++            total += _IMAGE_TOKENS * len(images)
++        tool_call_id = msg.get("tool_call_id")
++        if tool_call_id is not None:
++            total += estimate_tokens(str(tool_call_id))
+         content = msg.get("content")
+         if isinstance(content, str):
+             total += estimate_tokens(content)

@@ -1,0 +1,11 @@
+{
+  "2_skill_F": {
+    "test_bug.py::test_sonda_budget_non_blocca_successive": "failed",
+    "test_bug.py::test_sonda_ordine_preservato_anche_con_salto": "failed",
+    "test_bug.py::test_sonda_term_non_e_sottostringa": "failed"
+  },
+  "2_stima_F": {
+    "test_bug.py::test_sonda_images_empty_list": "failed",
+    "test_bug.py::test_sonda_images_not_a_list": "failed"
+  }
+}

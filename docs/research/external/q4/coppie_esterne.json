@@ -1,0 +1,802 @@
+{
+  "1_bol_E_F": {
+    "patch": "1_bol_E",
+    "arm": "F",
+    "seconds": 1.25,
+    "tokens": 537,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "1_bol_E_G": {
+    "patch": "1_bol_E",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_bol_F_G": {
+    "patch": "1_bol_F",
+    "arm": "G",
+    "seconds": 0.015,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_bol_F_F": {
+    "patch": "1_bol_F",
+    "arm": "F",
+    "seconds": 0.953,
+    "tokens": 576,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "1_bol_G_F": {
+    "patch": "1_bol_G",
+    "arm": "F",
+    "seconds": 0.907,
+    "tokens": 565,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "1_bol_G_G": {
+    "patch": "1_bol_G",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_dotenv_E_G": {
+    "patch": "1_dotenv_E",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_dotenv_E_F": {
+    "patch": "1_dotenv_E",
+    "arm": "F",
+    "seconds": 1.093,
+    "tokens": 1015,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "1_dotenv_F_F": {
+    "patch": "1_dotenv_F",
+    "arm": "F",
+    "seconds": 1.047,
+    "tokens": 830,
+    "hidden_failed": [
+      "test_extra.py::test_hash"
+    ],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "1_dotenv_F_G": {
+    "patch": "1_dotenv_F",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [
+      "test_extra.py::test_hash"
+    ],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_dotenv_G_G": {
+    "patch": "1_dotenv_G",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_dotenv_G_F": {
+    "patch": "1_dotenv_G",
+    "arm": "F",
+    "seconds": 0.469,
+    "tokens": 1016,
+    "hidden_failed": [],
+    "report": {
+      "stato": "inconcludente"
+    },
+    "reference": {}
+  },
+  "1_human_E_F": {
+    "patch": "1_human_E",
+    "arm": "F",
+    "seconds": 1.031,
+    "tokens": 689,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "1_human_E_G": {
+    "patch": "1_human_E",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_human_F_G": {
+    "patch": "1_human_F",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_human_F_F": {
+    "patch": "1_human_F",
+    "arm": "F",
+    "seconds": 0.969,
+    "tokens": 1000,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "1_human_G_F": {
+    "patch": "1_human_G",
+    "arm": "F",
+    "seconds": 0.985,
+    "tokens": 687,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "1_human_G_G": {
+    "patch": "1_human_G",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_more_E_G": {
+    "patch": "1_more_E",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_more_E_F": {
+    "patch": "1_more_E",
+    "arm": "F",
+    "seconds": 1.125,
+    "tokens": 610,
+    "hidden_failed": [],
+    "report": {
+      "stato": "inconcludente"
+    },
+    "reference": {}
+  },
+  "1_more_F_F": {
+    "patch": "1_more_F",
+    "arm": "F",
+    "seconds": 1.062,
+    "tokens": 610,
+    "hidden_failed": [],
+    "report": {
+      "stato": "inconcludente"
+    },
+    "reference": {}
+  },
+  "1_more_F_G": {
+    "patch": "1_more_F",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_more_G_G": {
+    "patch": "1_more_G",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_more_G_F": {
+    "patch": "1_more_G",
+    "arm": "F",
+    "seconds": 1.11,
+    "tokens": 619,
+    "hidden_failed": [],
+    "report": {
+      "stato": "inconcludente"
+    },
+    "reference": {}
+  },
+  "1_pack_E_F": {
+    "patch": "1_pack_E",
+    "arm": "F",
+    "seconds": 0.5,
+    "tokens": 821,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna sonda valida"
+    },
+    "reference": {}
+  },
+  "1_pack_E_G": {
+    "patch": "1_pack_E",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_pack_F_G": {
+    "patch": "1_pack_F",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_pack_F_F": {
+    "patch": "1_pack_F",
+    "arm": "F",
+    "seconds": 0.485,
+    "tokens": 824,
+    "hidden_failed": [],
+    "report": {
+      "stato": "inconcludente"
+    },
+    "reference": {}
+  },
+  "1_pack_G_F": {
+    "patch": "1_pack_G",
+    "arm": "F",
+    "seconds": 0.516,
+    "tokens": 645,
+    "hidden_failed": [],
+    "report": {
+      "stato": "inconcludente"
+    },
+    "reference": {}
+  },
+  "1_pack_G_G": {
+    "patch": "1_pack_G",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_text_E_G": {
+    "patch": "1_text_E",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_text_E_F": {
+    "patch": "1_text_E",
+    "arm": "F",
+    "seconds": 1.0,
+    "tokens": 720,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "1_text_G_G": {
+    "patch": "1_text_G",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "1_text_G_F": {
+    "patch": "1_text_G",
+    "arm": "F",
+    "seconds": 1.094,
+    "tokens": 645,
+    "hidden_failed": [],
+    "report": {
+      "stato": "inconcludente"
+    },
+    "reference": {}
+  },
+  "2_bol_E_F": {
+    "patch": "2_bol_E",
+    "arm": "F",
+    "seconds": 0.922,
+    "tokens": 563,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "2_bol_E_G": {
+    "patch": "2_bol_E",
+    "arm": "G",
+    "seconds": 0.016,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_bol_F_G": {
+    "patch": "2_bol_F",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_bol_F_F": {
+    "patch": "2_bol_F",
+    "arm": "F",
+    "seconds": 0.828,
+    "tokens": 577,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "2_bol_G_F": {
+    "patch": "2_bol_G",
+    "arm": "F",
+    "seconds": 0.859,
+    "tokens": 563,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "2_bol_G_G": {
+    "patch": "2_bol_G",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_dotenv_E_G": {
+    "patch": "2_dotenv_E",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_dotenv_E_F": {
+    "patch": "2_dotenv_E",
+    "arm": "F",
+    "seconds": 0.922,
+    "tokens": 883,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "2_dotenv_F_F": {
+    "patch": "2_dotenv_F",
+    "arm": "F",
+    "seconds": 1.031,
+    "tokens": 812,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "2_dotenv_F_G": {
+    "patch": "2_dotenv_F",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_dotenv_G_G": {
+    "patch": "2_dotenv_G",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_dotenv_G_F": {
+    "patch": "2_dotenv_G",
+    "arm": "F",
+    "seconds": 0.922,
+    "tokens": 1013,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "2_human_E_F": {
+    "patch": "2_human_E",
+    "arm": "F",
+    "seconds": 0.921,
+    "tokens": 696,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "2_human_E_G": {
+    "patch": "2_human_E",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_human_F_G": {
+    "patch": "2_human_F",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_human_F_F": {
+    "patch": "2_human_F",
+    "arm": "F",
+    "seconds": 0.875,
+    "tokens": 629,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "2_human_G_F": {
+    "patch": "2_human_G",
+    "arm": "F",
+    "seconds": 0.859,
+    "tokens": 693,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "2_human_G_G": {
+    "patch": "2_human_G",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_more_E_G": {
+    "patch": "2_more_E",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_more_E_F": {
+    "patch": "2_more_E",
+    "arm": "F",
+    "seconds": 1.125,
+    "tokens": 610,
+    "hidden_failed": [],
+    "report": {
+      "stato": "inconcludente"
+    },
+    "reference": {}
+  },
+  "2_more_F_F": {
+    "patch": "2_more_F",
+    "arm": "F",
+    "seconds": 0.984,
+    "tokens": 614,
+    "hidden_failed": [],
+    "report": {
+      "stato": "inconcludente"
+    },
+    "reference": {}
+  },
+  "2_more_F_G": {
+    "patch": "2_more_F",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_more_G_G": {
+    "patch": "2_more_G",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_more_G_F": {
+    "patch": "2_more_G",
+    "arm": "F",
+    "seconds": 1.0,
+    "tokens": 610,
+    "hidden_failed": [],
+    "report": {
+      "stato": "inconcludente"
+    },
+    "reference": {}
+  },
+  "2_pack_E_F": {
+    "patch": "2_pack_E",
+    "arm": "F",
+    "seconds": 1.016,
+    "tokens": 934,
+    "hidden_failed": [
+      "test_extra.py::test_spaces"
+    ],
+    "report": {
+      "stato": "nessuna sonda valida"
+    },
+    "reference": {}
+  },
+  "2_pack_E_G": {
+    "patch": "2_pack_E",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [
+      "test_extra.py::test_spaces"
+    ],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_pack_F_G": {
+    "patch": "2_pack_F",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [
+      "test_extra.py::test_spaces"
+    ],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_pack_F_F": {
+    "patch": "2_pack_F",
+    "arm": "F",
+    "seconds": 0.469,
+    "tokens": 669,
+    "hidden_failed": [
+      "test_extra.py::test_spaces"
+    ],
+    "report": {
+      "stato": "nessuna sonda valida"
+    },
+    "reference": {}
+  },
+  "2_text_E_G": {
+    "patch": "2_text_E",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_text_E_F": {
+    "patch": "2_text_E",
+    "arm": "F",
+    "seconds": 1.234,
+    "tokens": 713,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  },
+  "2_text_F_F": {
+    "patch": "2_text_F",
+    "arm": "F",
+    "seconds": 1.094,
+    "tokens": 688,
+    "hidden_failed": [],
+    "report": {
+      "stato": "inconcludente"
+    },
+    "reference": {}
+  },
+  "2_text_F_G": {
+    "patch": "2_text_F",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_text_G_G": {
+    "patch": "2_text_G",
+    "arm": "G",
+    "seconds": 0.0,
+    "tokens": 0,
+    "hidden_failed": [],
+    "report": {
+      "stato": "nessuna proprietà applicabile"
+    },
+    "reference": {}
+  },
+  "2_text_G_F": {
+    "patch": "2_text_G",
+    "arm": "F",
+    "seconds": 0.922,
+    "tokens": 634,
+    "hidden_failed": [],
+    "report": {
+      "file": "test_bug.py",
+      "sonde": 3,
+      "stato": "superata"
+    },
+    "reference": {}
+  }
+}

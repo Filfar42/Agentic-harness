@@ -53,6 +53,8 @@ from core.textutils import estimate_tokens
 from core.tools import (
     SCRIPT_TOOLS,
     SCRIPT_TOOLS_LEAN,
+    PROVA_TOOLS,
+    PROVA_TOOLS_LEAN,
     RICCHI_TOOLS,
     RICCHI_TOOLS_LEAN,
     LAVORATORE_TOOLS,
@@ -716,6 +718,8 @@ class AppState:
         if self.settings.get("tool_script"):
             # Il tool ``script``: un'impostazione, come la goccia della ricerca.
             base = base + (SCRIPT_TOOLS_LEAN if snello else SCRIPT_TOOLS)
+        if self.settings.get("prova_patch") and self.settings.get("sandbox") == "docker":
+            base = base + (PROVA_TOOLS_LEAN if snello else PROVA_TOOLS)
         if self.settings.get("strumenti_ricchi"):
             # ``processo`` e ``simboli``: un'impostazione, come ``script``.
             base = base + (RICCHI_TOOLS_LEAN if snello else RICCHI_TOOLS)
@@ -864,6 +868,7 @@ class AppState:
             deposito_max_mb=int(self.settings["deposito_max_mb"]),
             riformula_compito=bool(self.settings.get("riformula_compito", True)),
             diagnostica=bool(self.settings.get("diagnostica_scritture", True)),
+            controprove_automatiche=bool(self.settings.get("controprove_automatiche", False)),
             soglia_background_s=(
                 attesa_mod.SOGLIA_S if self.settings.get("comandi_in_background") else 0.0
             ),

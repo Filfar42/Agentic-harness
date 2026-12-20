@@ -1,0 +1,131 @@
+{
+  "id": "2_memoria_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 6.94,
+  "steps": 4,
+  "reason": "completed",
+  "input": 31349,
+  "output": 1506,
+  "calls": 5,
+  "missing": 0,
+  "passed": 8,
+  "checks": {
+    "test_bug.py::test_ambiguous": "passed",
+    "test_bug.py::test_middle": "passed",
+    "test_bug.py::test_prefix": "passed",
+    "test_extra.py::test_id": "passed",
+    "test_extra.py::test_exact_first": "passed",
+    "test_extra.py::test_empty": "passed",
+    "test_extra.py::test_ambiguous_other": "passed",
+    "test_extra.py::test_partial_id": "passed"
+  },
+  "intact": true,
+  "changed_lines": 33,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "step": 2,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 2.611,
+      "command": "cd /work && python -m pytest test_bug.py -v 2>&1",
+      "controprova": {
+        "file": "test_bug.py",
+        "sonde": 3,
+        "stato": "superata",
+        "motivo": "più condizioni",
+        "secondi": 1.344
+      }
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 7.997,
+    "percent": 0.115
+  },
+  "controprove": [
+    {
+      "stato": "superata",
+      "motivo": "più condizioni",
+      "secondi": 1.344
+    }
+  ],
+  "probe_usage": {
+    "calls": 1,
+    "completed": 1,
+    "error": 0,
+    "interrupted": 0,
+    "input_tokens_estimated": 858,
+    "schema_tokens_estimated": 0,
+    "output_tokens_estimated": 171,
+    "wall_time_ms": 570.234,
+    "usage_reported_calls": 1,
+    "usage_missing_calls": 0,
+    "usage_input_tokens": 825,
+    "usage_output_tokens": 191,
+    "usage_total_tokens": 1016,
+    "usage_input_reported_calls": 1,
+    "usage_output_reported_calls": 1,
+    "usage_total_reported_calls": 1,
+    "prompt_tokens": 825,
+    "completion_tokens": 191,
+    "total_tokens": null,
+    "cached_tokens": 0,
+    "reasoning_tokens": null,
+    "prompt_eval_ms": 172,
+    "eval_ms": 374,
+    "total_ms": 546,
+    "load_ms": null,
+    "draft_n": 189,
+    "draft_accepted": 147,
+    "prompt_processed_tokens": 825,
+    "prompt_tokens_reported_calls": 1,
+    "completion_tokens_reported_calls": 1,
+    "total_tokens_reported_calls": 0,
+    "cached_tokens_reported_calls": 1,
+    "reasoning_tokens_reported_calls": 0,
+    "prompt_eval_ms_reported_calls": 1,
+    "eval_ms_reported_calls": 1,
+    "total_ms_reported_calls": 1,
+    "load_ms_reported_calls": 0,
+    "draft_n_reported_calls": 1,
+    "draft_accepted_reported_calls": 1,
+    "prompt_processed_tokens_reported_calls": 1
+  }
+}

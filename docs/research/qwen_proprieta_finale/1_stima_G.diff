@@ -1,0 +1,16 @@
+--- a/core/textutils.py
++++ b/core/textutils.py
+@@ -363,4 +363,13 @@
+             total += estimate_tokens(str(fn.get("name", "")))
+             total += estimate_tokens(str(fn.get("arguments", "")))
+             total += 8
++        # Campi testuali dei messaggi di ruolo/nome e degli esiti dei tool:
++        # senza di essi la finestra sottostima le conversazioni con tool call.
++        total += estimate_tokens(str(msg.get("name") or ""))
++        total += estimate_tokens(str(msg.get("tool_call_id") or ""))
++        # Le immagini non passano dal tokenizer testuale: si conta un costo
++        # fisso di 1000 token ciascuna, valore tipico dei modelli vision.
++        images = msg.get("images")
++        if isinstance(images, list):
++            total += 1000 * len(images)
+     return total

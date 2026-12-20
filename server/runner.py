@@ -24,6 +24,7 @@ import json
 import logging
 import queue
 import threading
+import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Any
 
@@ -130,6 +131,56 @@ def dimentica_spegnimento() -> None:
         _SVEGLIE.clear()
 
 
+class TurnInbox:
+    """Ingresso FIFO del worker, indipendente dagli abbonamenti SSE."""
+
+    def __init__(self) -> None:
+        self.turn_id = uuid.uuid4().hex
+        self._lock = threading.Lock()
+        self._items: dict[str, dict[str, str]] = {}
+        self._closed = False
+
+    def enqueue(self, turn_id: str, message_id: str, kind: str, text: str) -> str:
+        with self._lock:
+            previous = self._items.get(message_id)
+            if previous:
+                if (previous["turn_id"], previous["kind"], previous["text"]) != (turn_id, kind, text):
+                    raise ValueError("ID già utilizzato per un altro messaggio.")
+                return previous["status"]
+            if self._closed or turn_id != self.turn_id:
+                raise ValueError("Turno già chiuso o cambiato.")
+            if len(self._items) >= 32:
+                raise ValueError("Coda piena. Attendi la fine del lavoro.")
+            self._items[message_id] = {
+                "turn_id": turn_id, "message_id": message_id, "kind": kind,
+                "text": text, "status": "queued",
+            }
+            return "queued"
+
+    def pending(self, kind: str | None = None) -> list[dict[str, str]]:
+        with self._lock:
+            return [item.copy() for item in self._items.values()
+                    if item["status"] == "queued" and (kind is None or item["kind"] == kind)]
+
+    def delivered(self, item: dict[str, str]) -> None:
+        with self._lock:
+            self._items[item["message_id"]]["status"] = "delivered"
+
+    def finish(self, completed: bool) -> dict[str, str] | None:
+        """Chiude le ammissioni prima di scegliere il prossimo turno."""
+        with self._lock:
+            self._closed = True
+            pending = [i for i in self._items.values() if i["status"] == "queued"]
+            if completed and pending and all(i["kind"] == "follow_up" for i in pending):
+                return pending[0].copy()
+            return None
+
+    def reopen(self) -> None:
+        with self._lock:
+            self.turn_id = uuid.uuid4().hex
+            self._closed = False
+
+
 class TurnRunner:
     """Un turno agentico in esecuzione per una conversazione.
 
@@ -140,6 +191,7 @@ class TurnRunner:
 
     def __init__(self, session_id: str, snapshot: list[dict[str, Any]]) -> None:
         self.session_id = session_id
+        self.inbox = TurnInbox()
         # Cronologia com'era *prima* dell'inizio del turno: chi si ricollega
         # ridisegna questa e poi riapplica i frame, senza duplicati.
         self.snapshot = snapshot

@@ -1,0 +1,41 @@
+--- a/core/memory.py
++++ b/core/memory.py
+@@ -90,17 +90,30 @@
+ 
+ 
+ def remove_memory(memories: list[dict[str, str]], needle: str) -> bool:
+-    """Rimuove per id esatto, oppure per testo (match case-insensitive)."""
+-    needle_l = needle.strip().lower()
++    """Rimuove per id esatto o testo esatto (case-insensitive).
++
++    Ammette anche un prefisso del testo, ma solo se uniquely identifica una
++    memoria (confronto case-insensitive): per un prefisso ambiguo solleva
++    ``ValueError`` senza toccare la lista, per una sottostringa interna
++    restituisce ``False``.
++    """
++    needle_s = needle.strip()
++    needle_l = needle_s.lower()
+     for idx, mem in enumerate(memories):
+-        if mem["id"] == needle.strip() or mem["text"].lower() == needle_l:
++        if mem["id"] == needle_s or mem["text"].lower() == needle_l:
+             memories.pop(idx)
+             return True
+-    # fallback: match parziale, utile quando il modello cita la memoria a memoria
+-    for idx, mem in enumerate(memories):
+-        if needle_l and needle_l in mem["text"].lower():
+-            memories.pop(idx)
+-            return True
++    if not needle_l:
++        return False
++    prefix_matches = [mem for mem in memories if mem["text"].lower().startswith(needle_l)]
++    if len(prefix_matches) > 1:
++        raise ValueError(
++            "Prefisso ambiguo: "
++            + ", ".join(repr(m["text"]) for m in prefix_matches)
++        )
++    if prefix_matches:
++        memories.remove(prefix_matches[0])
++        return True
+     return False
+ 
+ 

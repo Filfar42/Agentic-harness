@@ -1,0 +1,96 @@
+{
+  "id": "1_skill_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 9.33,
+  "steps": 4,
+  "reason": "completed",
+  "input": 32539,
+  "output": 1623,
+  "calls": 5,
+  "missing": 0,
+  "passed": 7,
+  "checks": {
+    "test_bug.py::test_term": "passed",
+    "test_bug.py::test_budget": "passed",
+    "test_extra.py::test_left": "passed",
+    "test_extra.py::test_unicode": "passed",
+    "test_extra.py::test_symbols": "passed",
+    "test_extra.py::test_capacity": "passed",
+    "test_extra.py::test_exact_budget": "passed"
+  },
+  "intact": true,
+  "changed_lines": 8,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 2,
+      "tool": "edit_files",
+      "ok": true,
+      "seconds": 0.012
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 3.25,
+      "command": "cd /work && python -m pytest test_bug.py -q",
+      "controprova": {
+        "file": "test_bug.py",
+        "sonde": 3,
+        "stato": "controesempio",
+        "funzioni": {
+          "test_sonda_budget_piccola_prima_grande_piccola": "def test_sonda_budget_piccola_prima_grande_piccola():\n    a = Skill(\"a\", \"\", [\"test\"], \"x\" * 100)\n    b = Skill(\"b\", \"\", [\"test\"], \"x\" * 3600)\n    c = Skill(\"c\", \"\", [\"test\"], \"x\" * 100)\n    assert scegli([a, b, c], \"test\") == [a, c]",
+          "test_sonda_term_stesso_contenuto_posizioni": "def test_sonda_term_stesso_contenuto_posizioni():\n    s = Skill(\"s\", \"\", [\"test\"], \"x\")\n    assert not s.combacia(\"il test è qui\")\n    assert not s.combacia(\"provala\")\n    assert s.combacia(\"test.\")\n    assert s.combacia(\"(test)\")"
+        },
+        "errori": {
+          "test_sonda_budget_piccola_prima_grande_piccola": "assert [Skill(nome='..., origine='')] == [Skill(nome='..., origine='')]\n  \n  At index 1 diff: Skill(nome='b', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "test_sonda_term_stesso_contenuto_posizioni": "assert not True\n +  where True = combacia('il test è qui')\n +    where combacia = Skill(nome='s', descrizione='', termini=['test'], corpo='x', origine='').combacia"
+        },
+        "motivo": "più condizioni",
+        "secondi": 2.203
+      }
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 13.31,
+    "percent": 0.143
+  },
+  "controprove": [
+    {
+      "stato": "controesempio",
+      "motivo": "più condizioni",
+      "secondi": 2.203
+    }
+  ]
+}

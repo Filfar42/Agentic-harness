@@ -229,6 +229,19 @@ def vista(ctx, nome, args, risultato):
                        f"{json.dumps(json.dumps(risultato))})")
 
 
+def test_patch_confermata_nella_copia(js):
+    args = {"test": "test_api.py"}
+    report = {"minima_confermata": [1, 2], "prove": [
+        {"indici": [3], "riparati": 1, "regressioni": 1},
+        {"indici": [1, 2], "riparati": 1, "regressioni": 0},
+    ]}
+    line = riga(js, "prova_patch", args, report)
+    assert "1 + 2" in line["meta"] and "non applicata" in line["meta"]
+    detail = vista(js, "prova_patch", args, report)
+    assert detail["tipo"] == "elenco" and len(detail["righe"]) == 2
+    assert "1 regressione" in detail["righe"][0]["t"]
+
+
 def test_una_lettura_si_apre_con_i_numeri_di_riga_veri(js) -> None:
     v = vista(js, "read_file", {"filepath": "a.py"},
               {"filepath": "a.py", "range": "1200-1202", "total_lines": 3914, "content": "a\nb\nc"})

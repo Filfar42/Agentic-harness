@@ -1,0 +1,74 @@
+--- a/core/ciclo/avanzamento.py
++++ b/core/ciclo/avanzamento.py
+@@ -207,6 +207,10 @@
+     avvisato: bool = False
+     # Effetti gia' visti.
+     letti: set[str] = field(default_factory=set)
++    # Righe gia' lette, per file (numero di riga -> contenuto): una lettura non
++    # e' progresso se ogni sua riga e' gia' stata letta con lo stesso contenuto,
++    # anche quando ``start_line``/``end_line`` sono mai stati chiesti.
++    righe_viste: dict[str, dict[int, str]] = field(default_factory=dict)
+     impronte: dict[str, set[str]] = field(default_factory=dict)
+     ultima_impronta: dict[str, str] = field(default_factory=dict)
+     ritorni: dict[str, int] = field(default_factory=dict)
+@@ -301,7 +305,7 @@
+                      for f in esito.get("files") or [] if isinstance(f, dict)]
+             return any(nuovi)
+ 
+-        progresso = self._effetto_nuovo(nome, args, esito)
++        progresso = self._effetto_nuovo(nome, args, esito, forme)
+         if not progresso and vista >= 2 and nome not in CONTABILITA:
+             forme.append(Diagnosi("ripetizione", nome, vista))
+         return progresso
+@@ -321,7 +325,8 @@
+             self._cambia_disco()
+         return nuovo
+ 
+-    def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any]) -> bool:
++    def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any],
++                       forme: list[Diagnosi] | None = None) -> bool:
+         if nome == "read_files":
+             richieste = args.get("files") if isinstance(args.get("files"), list) else []
+             letti = [
+@@ -336,11 +341,27 @@
+             # prima, cioe' niente di nuovo per definizione.
+             if not percorso or esito.get("status") == "invariato":
+                 return False
+-            porzione = f"{args.get('start_line', '')}-{args.get('end_line', '')}"
+-            chiave = f"{percorso}:{porzione}:{_impronta(esito.get('content'))}"
+-            if chiave in self.letti:
+-                return False
+-            self.letti.add(chiave)
++            # Il progresso e' il contenuto, non l'intervallo: una lettura non
++            # conta se ogni sua riga e' gia' stata letta nel turno con lo
++            # stesso contenuto, anche quando ``start_line``/``end_line`` sono
++            # mai stati chiesti. Una riga nuova o mutata e' invece progresso.
++            contenuto = str(esito.get("content") or "")
++            righe = contenuto.splitlines()
++            start = args.get("start_line")
++            try:
++                prima = int(start) if start is not None else None
++            except (TypeError, ValueError):
++                prima = None
++            if prima is None:
++                prima = 1
++            viste = self.righe_viste.setdefault(percorso, {})
++            nuove = any(viste.get(prima + i) != riga for i, riga in enumerate(righe))
++            if not nuove:
++                if forme is not None:
++                    forme.append(Diagnosi("rilettura", percorso, len(righe)))
++                return False
++            for i, riga in enumerate(righe):
++                viste[prima + i] = riga
+             return True
+         if nome == "search_files":
+             trovati = esito.get("match_count")
+@@ -429,7 +450,7 @@
+         un file che torna indietro, poi un errore che si ripete, poi una
+         chiamata rifatta. Una serie senza forma riconoscibile non ha diagnosi.
+         """
+-        for forma in ("oscillazione", "stallo", "ripetizione"):
++        for forma in ("oscillazione", "stallo", "ripetizione", "rilettura"):
+             candidati = [d for d in self.forme if d.forma == forma]
+             if candidati:
+                 return max(candidati, key=lambda d: d.quante)

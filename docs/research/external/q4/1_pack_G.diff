@@ -1,0 +1,14 @@
+--- a/pkg/version.py
++++ b/pkg/version.py
+@@ -427,7 +427,10 @@
+             match.group("post_l"), match.group("post_n1") or match.group("post_n2")
+         )
+         self._dev = _parse_letter_version(match.group("dev_l"), match.group("dev_n"))  # type: ignore[assignment]
+-        self._local = _parse_local_version(match.group("local"))
++        local_str = match.group("local")
++        if local_str is not None and not local_str.isascii():
++            raise InvalidVersion(f"Invalid version: {version!r}")
++        self._local = _parse_local_version(local_str)
+ 
+         # Key which will be used for sorting
+         self._key_cache = None

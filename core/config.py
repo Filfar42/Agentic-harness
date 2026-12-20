@@ -541,6 +541,15 @@ DEFAULTS: dict[str, Any] = {
     # il modello prosegue; l'esito arriva come notifica. Spento di serie per
     # confrontare i benchmark. Vedi ``core/strumenti/attesa.py``.
     "comandi_in_background": False,
+    # ``prova_patch``: confronta 1-3 modifiche su copie Docker prima di applicarle.
+    # Spento di serie: sui benchmark del 19-20/12/2026 Qwen non lo ha mai scelto
+    # da solo (0 turni su 10) e lo schema costa token a ogni passo. Vedi
+    # ``docs/research/BENCHMARK_QWEN_PROVA_PATCH.md``.
+    "prova_patch": False,
+    # Controprove automatiche: dopo una modifica Python una sonda generata dal
+    # modello gira su una copia Docker. Spente di serie: nessun guadagno misurato
+    # e falsi positivi con le sonde libere (``docs/research/BENCHMARK_CONTROPROVE.md``).
+    "controprove_automatiche": False,
     # efficienza
     # Se la richiesta ha piu' obiettivi e il modello lavora senza un piano,
     # l'harness glielo chiede. Vedi core/plan.py per il perche'.

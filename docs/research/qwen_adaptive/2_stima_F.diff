@@ -1,0 +1,14 @@
+--- a/core/textutils.py
++++ b/core/textutils.py
+@@ -358,6 +358,11 @@
+             for part in content:
+                 if isinstance(part, dict):
+                     total += estimate_tokens(str(part.get("text", "")))
++        images = msg.get("images")
++        if isinstance(images, list):
++            total += 1000 * len(images)
++        total += estimate_tokens(str(msg.get("name") or ""))
++        total += estimate_tokens(str(msg.get("tool_call_id") or ""))
+         for call in msg.get("tool_calls") or []:
+             fn = call.get("function", {}) if isinstance(call, dict) else {}
+             total += estimate_tokens(str(fn.get("name", "")))

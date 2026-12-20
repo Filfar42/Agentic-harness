@@ -971,6 +971,33 @@ SCRIPT_TOOLS: list[dict[str, Any]] = [
     }
 ]
 
+# In Docker il modello può confrontare modifiche prima di applicarle.
+PROVA_TOOLS = [{
+    "type": "function",
+    "function": {
+        "name": "prova_patch",
+        "description": (
+            "Bug con più cause possibili? Proponi 1-3 sostituzioni indipendenti e un file pytest "
+            "che riproduce il problema. Confronto originale, singole e combinazioni in Docker "
+            "senza rete. Restituisco test riparati, regressioni e indici della combinazione "
+            "minima confermata. Nulla è applicato. Usa poi edit_files e verifica con run_command."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "test": {"type": "string", "description": "File pytest relativo, es. tests/test_api.py"},
+                "edits": {"type": "array", "items": {
+                    "type": "object", "additionalProperties": False,
+                    "properties": {k: {"type": "string", "maxLength": 8192}
+                                   for k in ("filepath", "old_string", "new_string")},
+                    "required": ["filepath", "old_string", "new_string"],
+                }},
+            },
+            "required": ["test", "edits"],
+        },
+    },
+}]
+
 # Tutti i tool che l'harness sa eseguire, schema condizionale compreso.
 #
 # Non e' la stessa cosa dello schema mandato al modello: quello e' il permesso
@@ -987,7 +1014,7 @@ SCRIPT_TOOLS: list[dict[str, Any]] = [
 # posto dove un permesso si controlla.
 _TOOL_PARAMETER_SCHEMAS = {
     tool["function"]["name"]: tool["function"]["parameters"]
-    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS)
+    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS, *PROVA_TOOLS)
 }
 for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
     _parameters["additionalProperties"] = False
@@ -1020,6 +1047,7 @@ for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
         elif _property.get("type") == "array":
             _property["maxItems"] = 128
 _TOOL_PARAMETER_SCHEMAS[SCULTA_TOOL]["properties"]["out"]["maxItems"] = 3
+_TOOL_PARAMETER_SCHEMAS["prova_patch"]["properties"]["edits"].update(minItems=1, maxItems=3)
 _TOOL_PARAMETER_SCHEMAS["edit_files"]["properties"]["edits"]["maxItems"] = 32
 _TOOL_PARAMETER_SCHEMAS["edit_files"]["properties"]["edits"]["minItems"] = 1
 _TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["maxItems"] = 8
@@ -1029,7 +1057,7 @@ _TOOL_PARAMETER_SCHEMAS["lavoratore"]["properties"]["file"]["minItems"] = 1
 
 TOOL_NAMES = frozenset(
     t["function"]["name"]
-    for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS)
+    for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS, *PROVA_TOOLS)
 )
 
 
@@ -1050,6 +1078,10 @@ TOOL_NAMES = frozenset(
 # contratto, e accorciarli produrrebbe chiamate malformate. Si accorciano solo
 # le descrizioni in prosa.
 LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
+    "prova_patch": (
+        "Confronta 1-3 modifiche su un file pytest in Docker, senza applicarle. "
+        "Applica la combinazione confermata con edit_files e verifica con run_command."
+    ),
     DELEGA_TOOL: "Manda un esploratore a rispondere a una domanda sul workspace.",
     SCULTA_TOOL: (
         "Modellazione 3D: valuta uno script Sculta-Pipe (meglio da un file "
@@ -1191,5 +1223,6 @@ TOOLS_SCHEMA_LEAN = lean_tools_schema()
 WEB_SEARCH_TOOLS_LEAN = lean_tools_schema(WEB_SEARCH_TOOLS)
 SCULTA_TOOLS_LEAN = lean_tools_schema(SCULTA_TOOLS)
 SCRIPT_TOOLS_LEAN = lean_tools_schema(SCRIPT_TOOLS)
+PROVA_TOOLS_LEAN = lean_tools_schema(PROVA_TOOLS)
 RICCHI_TOOLS_LEAN = lean_tools_schema(RICCHI_TOOLS)
 LAVORATORE_TOOLS_LEAN = lean_tools_schema(LAVORATORE_TOOLS)

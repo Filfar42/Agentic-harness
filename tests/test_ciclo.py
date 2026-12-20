@@ -381,7 +381,7 @@ def test_le_verifiche_rosse_tornano_nel_registro():
 
 
 def test_l_intento_ha_lo_sha_di_prima_e_un_contenuto_vuoto(tmp_path):
-    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "a.py").write_bytes(b"x = 1\n")
     rec = ripresa.intento("c1", "edit_file", {"filepath": "a.py"}, str(tmp_path))
     assert rec["role"] == "intento" and rec["content"] == ""
     assert rec["sha_prima"] == hashlib.sha256(b"x = 1\n").hexdigest()

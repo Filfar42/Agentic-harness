@@ -1,0 +1,138 @@
+{
+  "id": "1_skill_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 10.09,
+  "steps": 4,
+  "reason": "completed",
+  "input": 32489,
+  "output": 2334,
+  "calls": 5,
+  "missing": 0,
+  "passed": 7,
+  "checks": {
+    "test_bug.py::test_term": "passed",
+    "test_bug.py::test_budget": "passed",
+    "test_extra.py::test_left": "passed",
+    "test_extra.py::test_unicode": "passed",
+    "test_extra.py::test_symbols": "passed",
+    "test_extra.py::test_capacity": "passed",
+    "test_extra.py::test_exact_budget": "passed"
+  },
+  "intact": true,
+  "changed_lines": 8,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.011
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 2,
+      "tool": "edit_files",
+      "ok": true,
+      "seconds": 0.025
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 3.174,
+      "command": "cd /work && python -m pytest test_bug.py -q",
+      "controprova": {
+        "file": "test_bug.py",
+        "sonde": 3,
+        "stato": "controesempio",
+        "funzioni": {
+          "test_sonda_budget_ordine_preservato": "def test_sonda_budget_ordine_preservato():\n    \"\"\"La skill piccola in seconda posizione deve essere inclusa prima di una grande.\"\"\"\n    a, b, c = skill(\"a\", 100), skill(\"b\", 3600), skill(\"c\", 3500)\n    assert scegli([a, b, c], \"test\") == [a, c]",
+          "test_sonda_budget_tre_piccole": "def test_sonda_budget_tre_piccole():\n    \"\"\"Tre skill piccole devono tutte entrare nel budget senza superarlo.\"\"\"\n    a, b, c = skill(\"a\", 100), skill(\"b\", 200), skill(\"c\", 300)\n    risultato = scegli([a, b, c], \"test\")\n    assert risultato == [a, b, c]\n    assert sum(len(s.corpo) for s in risultato) <= 3600 + 3600"
+        },
+        "errori": {
+          "test_sonda_budget_ordine_preservato": "assert [Skill(nome='..., origine='')] == [Skill(nome='..., origine='')]\n  \n  At index 1 diff: Skill(nome='b', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "test_sonda_budget_tre_piccole": "assert [Skill(nome='..., origine='')] == [Skill(nome='..., origine='')]\n  \n  Right contains one more item: Skill(nome='c', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...xxxxxxxxxxxx"
+        },
+        "motivo": "più condizioni",
+        "secondi": 2.125
+      }
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 16.86,
+    "percent": 0.167
+  },
+  "controprove": [
+    {
+      "stato": "controesempio",
+      "motivo": "più condizioni",
+      "secondi": 2.125
+    }
+  ],
+  "probe_usage": {
+    "calls": 1,
+    "completed": 1,
+    "error": 0,
+    "interrupted": 0,
+    "input_tokens_estimated": 600,
+    "schema_tokens_estimated": 0,
+    "output_tokens_estimated": 253,
+    "wall_time_ms": 933.399,
+    "usage_reported_calls": 1,
+    "usage_missing_calls": 0,
+    "usage_input_tokens": 588,
+    "usage_output_tokens": 310,
+    "usage_total_tokens": 898,
+    "usage_input_reported_calls": 1,
+    "usage_output_reported_calls": 1,
+    "usage_total_reported_calls": 1,
+    "prompt_tokens": 588,
+    "completion_tokens": 310,
+    "total_tokens": null,
+    "cached_tokens": 0,
+    "reasoning_tokens": null,
+    "prompt_eval_ms": 144,
+    "eval_ms": 760,
+    "total_ms": 903,
+    "load_ms": null,
+    "draft_n": 294,
+    "draft_accepted": 216,
+    "prompt_processed_tokens": 588,
+    "prompt_tokens_reported_calls": 1,
+    "completion_tokens_reported_calls": 1,
+    "total_tokens_reported_calls": 0,
+    "cached_tokens_reported_calls": 1,
+    "reasoning_tokens_reported_calls": 0,
+    "prompt_eval_ms_reported_calls": 1,
+    "eval_ms_reported_calls": 1,
+    "total_ms_reported_calls": 1,
+    "load_ms_reported_calls": 0,
+    "draft_n_reported_calls": 1,
+    "draft_accepted_reported_calls": 1,
+    "prompt_processed_tokens_reported_calls": 1
+  }
+}

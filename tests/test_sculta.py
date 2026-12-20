@@ -144,6 +144,8 @@ def test_spec_con_argomento(ctx: ToolContext):
 
 
 def test_comando_spento_scritto_o_trovato(monkeypatch, tmp_path: Path):
+    # Anche una CLI già installata fuori dal PATH falserebbe il caso assente.
+    monkeypatch.setattr(sculta_mod, "cartelle_note", lambda: [])
     assert sculta_mod.comando({"sculta_enabled": False}) is None
     monkeypatch.setattr(shutil, "which", lambda nome: None)
     assert sculta_mod.comando({}) is None

@@ -1,0 +1,21 @@
+--- a/subject.py
++++ b/subject.py
+@@ -299,8 +299,16 @@
+             # The current line is full, and the next chunk is too big to
+             # fit on *any* line (not just this one).
+             if chunks and len(chunks[-1]) > width:
+-                self._handle_long_word(chunks, cur_line, cur_len, width)
+-                cur_len = sum(map(len, cur_line))
++                if (self.drop_whitespace and cur_line and
++                        cur_line[-1].strip() == ''):
++                    # The line ends with whitespace that would be dropped
++                    # anyway: don't split the long word onto this line
++                    # (which would leave a trailing space), start it on a
++                    # fresh line instead.
++                    del cur_line[-1]
++                else:
++                    self._handle_long_word(chunks, cur_line, cur_len, width)
++                    cur_len = sum(map(len, cur_line))
+ 
+             # If the last chunk on this line is all whitespace, drop it.
+             if self.drop_whitespace and cur_line and cur_line[-1].strip() == '':

@@ -219,6 +219,11 @@ try {
               <span class="chip-label">continua</span>
             </button>
           </div>
+          <div id="turn-actions" hidden>
+      <button type="button" id="turn-steer" title="Le operazioni già avviate possono terminare">Correggi al prossimo passo</button>
+      <button type="button" id="turn-follow">Chiedi dopo</button>
+    </div>
+    <div id="turn-status" role="status" hidden></div>
           <div id="composer">
             <div class="companion-rail" aria-hidden="true">
               <div id="composer-companion"></div>
@@ -497,6 +502,7 @@ try {
 <!-- Prima di app.js, come gli altri: pezzi spezzati da app.js. -->
 <script src="/static/prontezza.js"></script>
 <script src="/static/anteprima.js"></script>
+<script src="/static/coda.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

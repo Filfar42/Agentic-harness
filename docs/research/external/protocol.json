@@ -1,0 +1,12 @@
+{
+  "sha256": {
+    "core/ciclo/proprieta.py": "b9ff6fc6f27ccf06ff3c8fb88775f2f2d9c43a97462ec1b6792d2e216fa0fb7e",
+    "core/ciclo/controprove.py": "510a5b1586b9ce601cedbf780ae298a78c3c700297ce52907fca87e65cbfb839",
+    "core/agent.py": "6cca1e3324f71b62af94089789324fb37f8c0ff3b2d6cacd23f14d48e085bc78",
+    "core/strumenti/esperimento.py": "03cd4c7d9968c5e52b41c7c930ecd795c073cab64e61af02c8d1030764224599",
+    "core/tools.py": "ed6451ef45b01dc1c7345109de1204da5059fca31e552c1235cb25f750bdd653",
+    "core/verifiche.py": "7c205caf2323c051ae039b4659a688fe412e7daa510e67250b5827ea3168b0ea",
+    "core/sandbox.py": "0270c3db1cb7e560bcf82bfac283c35e6e6cd36ff48325e68ee687c44ec9e7eb"
+  },
+  "protocol": "6 external historical Python fixes, >=3 repositories, single-module or minimal dependency set. One failing visible pytest per issue plus independent held-out checks. Verify buggy/fixed pair before scoring. EFG with cyclic order, 2 repetitions in reversed order, 10 steps, 4096 tokens/call, same agent and tool settings. No changes after selection. False positives = distinct reported functions per turn also failing on upstream fix. Track coverage and abstention separately."
+}

@@ -449,6 +449,29 @@ def ensure_container(
     return name
 
 
+def pipeline_pytest(command: str) -> bool:
+    """Un filtro dopo pytest può nascondere l'exit status del runner."""
+    if "|" not in command or "test" not in command.lower():
+        return False
+    lexer = shlex.shlex(command, posix=False, punctuation_chars="|;&")
+    lexer.whitespace_split = True
+    found = False
+    try:
+        for token in lexer:
+            if token == "|" and found:
+                return True
+            if token in {"&&", "||", ";"}:
+                found = False
+            elif token.strip("'\"").lower().replace("\\", "/").split("/")[-1] in {
+                "pytest", "py.test", "pytest.exe", "py.test.exe",
+            }:
+                found = True
+    except ValueError:
+        # Sintassi di una shell diversa. In caso di dubbio preserva pipefail.
+        return "pytest" in command.lower() or "py.test" in command.lower()
+    return False
+
+
 def run(
     command: str,
     workspace: str | Path,
@@ -486,9 +509,12 @@ def run(
     #     meta' di un comando composto girava senza limite.
     # Con ``sh -c`` la shell interna gestisce builtin, pipe e `&&`, e il
     # timeout vale per tutto l'insieme.
+    # Il filtro (tipicamente tail) può uscire con 0 anche su test rossi.
+    # Solo queste pipeline richiedono Bash. Senza Bash falliscono esplicitamente.
+    shell = "/bin/bash -o pipefail" if pipeline_pytest(command) else "/bin/sh"
     wrapped = (
         f"timeout --signal=TERM --kill-after=5 {int(timeout_s)} "
-        f"/bin/sh -c {shlex.quote(command)}"
+        f"{shell} -c {shlex.quote(command)}"
     )
     # La radice del workspace sul path di import. Senza, uno script eseguito da
     # una sottocartella -- il caso tipico e' una prova in `.analisi/` -- non

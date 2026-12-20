@@ -21,12 +21,14 @@ from ..compaction import (
     CODA_DEFAULT,
     Compattazione,
     costruisci_riassunto,
+    numera_aperti,
     render_messaggio,
     richieste_utente,
     taglio,
     trascrizione,
 )
 from ..config import HISTORY_COMPACT_THRESHOLD, Budgets
+from ..evidenze import mostra_registro, nota_scritture, registro_tool
 from ..textutils import estimate_messages_tokens, estimate_tokens
 from .messaggi import build_api_messages
 
@@ -121,10 +123,12 @@ def compatta_cronologia(
     # La specifica originale resta testuale anche al secondo checkpoint.
     richieste = richieste_utente(ui_messages[:cut])
     da_riassumere = list(vecchi)
+    evidenze_precedenti = []
     stato_precedente = ""
     fonte_precedente = ""
     if ultimo_riassunto >= 0:
         precedente = ui_messages[ultimo_riassunto]
+        evidenze_precedenti = precedente.get("evidenze") or []
         testo_precedente = str(precedente.get("content") or "")
         stato_precedente = stato_attivo(str(precedente.get("active_state", testo_precedente) or ""))
         percorso = precedente.get("archive_path")
@@ -144,9 +148,10 @@ def compatta_cronologia(
     if stato_precedente:
         trascritto = (
             "[STATO ATTIVO PRECEDENTE: confronta con i nuovi eventi]\n"
-            + limita_stato_attivo(stato_precedente, fonte_precedente)
+            + limita_stato_attivo(numera_aperti(stato_precedente), fonte_precedente)
             + "\n\n[NUOVI EVENTI]\n" + trascritto
         )
+    trascritto = nota_scritture(evidenze_precedenti) + trascritto
     riassunto = costruisci_riassunto(
         trascritto,
         backend=backend,
@@ -182,6 +187,7 @@ def compatta_cronologia(
         # verifiche tagliate: conserviamo la vista precedente.
         return None
 
+    registro = registro_tool(evidenze_precedenti, vecchi, num_ctx)
     testo = render_messaggio(riassunto, richieste, voce=voce, stato=stato)
     ui_messages.insert(
         cut,
@@ -193,6 +199,7 @@ def compatta_cronologia(
             "source_end": cut,
             "archive_path": voce.percorso if voce is not None else None,
             "active_state": stato,
+            "evidenze": registro,
             "ts": time.time(),
         },
     )
@@ -200,7 +207,7 @@ def compatta_cronologia(
         messaggi_prima=cut_delta,
         messaggi_dopo=1,
         token_prima=prima,
-        token_dopo=estimate_tokens(testo),
+        token_dopo=estimate_tokens(testo + mostra_registro(registro, ui_messages[cut + 1:])),
         riassunto=riassunto,
         richieste=richieste,
     )

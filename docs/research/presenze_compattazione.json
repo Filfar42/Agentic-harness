@@ -1,0 +1,129 @@
+{
+  "A": {
+    "fine": "max_steps",
+    "passi_30": {
+      "passi": 30,
+      "compattazioni": 0,
+      "letture": 52,
+      "riletture": 26,
+      "troncate": 5,
+      "comandi": 6,
+      "errori_comando": 0,
+      "comandi_identici": 0,
+      "letture_shell": 13,
+      "ripetizioni_shell": 0,
+      "ricerche": 2,
+      "ricerche_identiche": 0,
+      "pytest": 1,
+      "pytest_ripetuti": 0,
+      "scritture": 6,
+      "riorientamenti": 0
+    },
+    "passi_60": {
+      "passi": 60,
+      "compattazioni": 1,
+      "letture": 89,
+      "riletture": 55,
+      "troncate": 9,
+      "comandi": 10,
+      "errori_comando": 3,
+      "comandi_identici": 0,
+      "letture_shell": 14,
+      "ripetizioni_shell": 0,
+      "ricerche": 12,
+      "ricerche_identiche": 1,
+      "pytest": 5,
+      "pytest_ripetuti": 1,
+      "scritture": 8,
+      "riorientamenti": 0
+    },
+    "dopo_passi": [
+      54
+    ]
+  },
+  "B": {
+    "fine": "max_steps",
+    "passi_30": {
+      "passi": 30,
+      "compattazioni": 0,
+      "letture": 30,
+      "riletture": 9,
+      "troncate": 5,
+      "comandi": 23,
+      "errori_comando": 0,
+      "comandi_identici": 0,
+      "letture_shell": 91,
+      "ripetizioni_shell": 53,
+      "ricerche": 0,
+      "ricerche_identiche": 0,
+      "pytest": 1,
+      "pytest_ripetuti": 0,
+      "scritture": 0,
+      "riorientamenti": 0
+    },
+    "passi_60": {
+      "passi": 60,
+      "compattazioni": 2,
+      "letture": 92,
+      "riletture": 58,
+      "troncate": 12,
+      "comandi": 34,
+      "errori_comando": 1,
+      "comandi_identici": 0,
+      "letture_shell": 118,
+      "ripetizioni_shell": 60,
+      "ricerche": 0,
+      "ricerche_identiche": 0,
+      "pytest": 4,
+      "pytest_ripetuti": 1,
+      "scritture": 1,
+      "riorientamenti": 0
+    },
+    "dopo_passi": [
+      43,
+      45
+    ]
+  },
+  "C2": {
+    "fine": "max_steps",
+    "passi_30": {
+      "passi": 30,
+      "compattazioni": 0,
+      "letture": 84,
+      "riletture": 54,
+      "troncate": 8,
+      "comandi": 7,
+      "errori_comando": 2,
+      "comandi_identici": 0,
+      "letture_shell": 22,
+      "ripetizioni_shell": 4,
+      "ricerche": 0,
+      "ricerche_identiche": 0,
+      "pytest": 1,
+      "pytest_ripetuti": 0,
+      "scritture": 1,
+      "riorientamenti": 0
+    },
+    "passi_60": {
+      "passi": 60,
+      "compattazioni": 1,
+      "letture": 134,
+      "riletture": 95,
+      "troncate": 12,
+      "comandi": 11,
+      "errori_comando": 2,
+      "comandi_identici": 0,
+      "letture_shell": 25,
+      "ripetizioni_shell": 4,
+      "ricerche": 4,
+      "ricerche_identiche": 0,
+      "pytest": 1,
+      "pytest_ripetuti": 0,
+      "scritture": 4,
+      "riorientamenti": 0
+    },
+    "dopo_passi": [
+      37
+    ]
+  }
+}

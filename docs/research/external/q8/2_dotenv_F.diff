@@ -1,0 +1,29 @@
+--- a/envparse.py
++++ b/envparse.py
+@@ -127,8 +127,12 @@
+     return re.sub(r"\s+#.*", "", part).rstrip()
+ 
+ 
+-def parse_value(reader: Reader) -> str:
++def parse_value(reader: Reader, space_terminated: bool = False) -> str:
+     char = reader.peek(1)
++    if space_terminated and char == "#":
++        # Whitespace followed the '=' and a comment starts here:
++        # the unquoted value is empty.
++        return ""
+     if char == "'":
+         (value,) = reader.read_regex(_single_quoted_value)
+         return decode_escapes(_single_quote_escapes, value)
+@@ -156,8 +160,10 @@
+         key = parse_key(reader)
+         reader.read_regex(_whitespace)
+         if reader.peek(1) == "=":
+-            reader.read_regex(_equal_sign)
+-            value: Optional[str] = parse_value(reader)
++            (equal_sign,) = reader.read_regex(_equal_sign)
++            value: Optional[str] = parse_value(
++                reader, space_terminated=equal_sign != "="
++            )
+         else:
+             value = None
+         reader.read_regex(_comment)

@@ -1,0 +1,75 @@
+{
+  "id": "1_piano_E",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 7.84,
+  "steps": 4,
+  "reason": "completed",
+  "input": 42840,
+  "output": 1372,
+  "calls": 4,
+  "missing": 0,
+  "passed": 7,
+  "checks": {
+    "test_bug.py::test_omission": "passed",
+    "test_bug.py::test_reorder": "passed",
+    "test_extra.py::test_replace": "passed",
+    "test_extra.py::test_not_first": "passed",
+    "test_extra.py::test_no_active": "passed",
+    "test_extra.py::test_clean": "passed",
+    "test_extra.py::test_closed": "passed"
+  },
+  "intact": true,
+  "changed_lines": 14,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.014
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.008
+    },
+    {
+      "step": 2,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.014
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.149,
+      "command": "cd /work && python -m pytest test_bug.py -v 2>&1 | tail -20"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 22.571,
+    "percent": 0.288
+  },
+  "controprove": []
+}

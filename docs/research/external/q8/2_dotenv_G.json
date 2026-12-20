@@ -1,0 +1,76 @@
+{
+  "id": "2_dotenv_G",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 9.86,
+  "steps": 4,
+  "reason": "completed",
+  "input": 30520,
+  "output": 2044,
+  "calls": 4,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_comment": "passed",
+    "test_extra.py::test_tab": "passed",
+    "test_extra.py::test_hash": "passed",
+    "test_extra.py::test_multiline": "passed",
+    "test_extra.py::test_embedded": "passed",
+    "test_extra.py::test_quoted": "passed"
+  },
+  "intact": true,
+  "changed_lines": 14,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.011
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "step": 2,
+      "tool": "edit_files",
+      "ok": true,
+      "seconds": 0.041
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.078,
+      "command": "python -m pytest test_bug.py -q && python -c \"\nfrom io import StringIO\nfrom envparse import parse_stream\ndef p(t): return [(b.key,b.value) for b in parse_stream(StringIO(t)) if b.key]\nprint(p('A=#x'),"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 20.915,
+    "percent": 0.212
+  },
+  "controprove": [],
+  "probe_usage": {},
+  "verified_model": "Qwen4-35B-A3B-MXFP8.basalt"
+}

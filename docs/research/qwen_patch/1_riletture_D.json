@@ -1,0 +1,105 @@
+{
+  "id": "1_riletture_D",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 17.36,
+  "steps": 8,
+  "reason": "completed",
+  "input": 109697,
+  "output": 4214,
+  "calls": 8,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_subset": "passed",
+    "test_bug.py::test_edit": "passed",
+    "test_extra.py::test_union": "passed",
+    "test_extra.py::test_same_text_other_line": "passed",
+    "test_extra.py::test_other_file": "passed",
+    "test_extra.py::test_range_without_args": "failed",
+    "test_extra.py::test_cache": "passed"
+  },
+  "intact": true,
+  "changed_lines": 38,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 2,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.018
+    },
+    {
+      "step": 3,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.013
+    },
+    {
+      "step": 3,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.024
+    },
+    {
+      "step": 4,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "step": 5,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 1.194,
+      "command": "cd /work && python -m pytest test_bug.py -q"
+    },
+    {
+      "step": 6,
+      "tool": "edit_files",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "step": 7,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.844,
+      "command": "cd /work && python -m pytest test_bug.py -q"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 14.494,
+    "percent": 0.084
+  }
+}

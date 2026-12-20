@@ -1,0 +1,28 @@
+{
+  "1_riletture_G": {
+    "test_bug.py::test_sonda_rappresentazioni_subset": "passed"
+  },
+  "1_skill_F": {
+    "test_bug.py::test_sonda_budget_ordine_preservato": "failed",
+    "test_bug.py::test_sonda_budget_tre_piccole": "failed"
+  },
+  "1_stima_F": {
+    "test_bug.py::test_sonda_images_empty_list": "failed",
+    "test_bug.py::test_sonda_images_single": "failed",
+    "test_bug.py::test_sonda_no_images_key": "failed"
+  },
+  "2_riletture_F": {
+    "test_bug.py::test_sonda_rilettura_file_indipendenti": "passed"
+  },
+  "2_riletture_G": {
+    "test_bug.py::test_sonda_rappresentazioni_subset": "failed"
+  },
+  "2_skill_F": {
+    "test_bug.py::test_sonda_budget_piccola_seguono_dopo_grande": "failed",
+    "test_bug.py::test_sonda_ordine_preservato_tra_salto": "failed"
+  },
+  "2_stima_F": {
+    "test_bug.py::test_sonda_images_empty_list": "failed",
+    "test_bug.py::test_sonda_no_extra_fields": "failed"
+  }
+}

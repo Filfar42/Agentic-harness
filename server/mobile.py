@@ -42,7 +42,7 @@ WEB_MOBILE_DIR = Path(__file__).resolve().parent.parent / "web_mobile"
 # lavoro dell'agente (righe dei tool, pensiero, blocchi). Una copia sola, in
 # ``web/``: due copie di "com'e' fatto un passo" erano gia' divergite una volta.
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
-COMUNI = {"passi.js": "text/javascript", "passi.css": "text/css"}
+COMUNI = {"coda.js": "text/javascript", "passi.js": "text/javascript", "passi.css": "text/css"}
 
 DEFAULT_UPSTREAM = "http://127.0.0.1:8123"
 

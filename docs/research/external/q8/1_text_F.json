@@ -1,0 +1,126 @@
+{
+  "id": "1_text_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 20.15,
+  "steps": 10,
+  "reason": "max_steps",
+  "input": 133708,
+  "output": 3497,
+  "calls": 11,
+  "missing": 0,
+  "passed": 3,
+  "checks": {
+    "test_bug.py::test_extra_space": "failed",
+    "test_extra.py::test_keep_spaces": "passed",
+    "test_extra.py::test_prefix": "failed",
+    "test_extra.py::test_no_break": "passed",
+    "test_extra.py::test_normal": "passed",
+    "test_extra.py::test_limit": "failed"
+  },
+  "intact": true,
+  "changed_lines": 0,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.011
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.013
+    },
+    {
+      "step": 2,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.068,
+      "command": "cd /work && python -m pytest test_bug.py -x -q 2>&1 | tail -5; python -c \"import textwrap; print(textwrap.wrap('cat elephant', width=4)); import subject; print(subject.wrap('cat elephant', width=4))\""
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.581,
+      "command": "cd /work && python - <<'EOF'\nimport textwrap, inspect, re\nsrc = open('subject.py').read()\n# extract _wrap_chunks and _handle_long_word from both\nimport difflib\ns = inspect.getsource(textwrap).splitlin"
+    },
+    {
+      "step": 4,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.217,
+      "command": "cd /work && python - <<'EOF'\nimport textwrap\nprint(textwrap.wrap('cat elephant', width=4))\nprint(textwrap.__file__)\nEOF"
+    },
+    {
+      "step": 5,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 0.243,
+      "command": "cd /work && python - <<'EOF'\nimport textwrap\nfor t,w,kw in [('cat elephant',4,{}),('cat elephant',4,{'drop_whitespace':False}),('ab cdef',4,{}),('x elephant',4,{}),('cat elephant',4,{'break_long_words"
+    },
+    {
+      "step": 6,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 0.553,
+      "command": "cd /work && python - <<'EOF'\nimport textwrap, inspect, difflib\nsrc = open('subject.py').read()\ndef grab(lines, name):\n    out=[]; on=False\n    for l in lines:\n        if l.strip().startswith('def '+na"
+    },
+    {
+      "step": 7,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.204,
+      "command": "cd /work && python - <<'EOF'\nimport textwrap, subject\nfor pat in ['wordsep_re','wordsep_simple_re','sentence_end_re']:\n    a=getattr(textwrap.TextWrapper,pat).pattern; b=getattr(subject.TextWrapper,pa"
+    },
+    {
+      "step": 8,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.255,
+      "command": "cd /work && python - <<'EOF'\nimport textwrap\nprint(textwrap.wrap('cat elephant', width=4, break_long_words=False))\nprint(textwrap.wrap('x elephant', width=4, break_long_words=False))\nprint(textwrap.wr"
+    },
+    {
+      "step": 9,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.252,
+      "command": "cd /work && python - <<'EOF'\nimport textwrap, inspect\ndef grab(lines, name):\n    out=[]; on=False\n    for l in lines:\n        if l.strip().startswith('def '+name): on=True\n        elif on and l.strip("
+    },
+    {
+      "step": 10,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.534,
+      "command": "cd /work && python - <<'EOF'\nimport textwrap, inspect\nsrc = inspect.getsource(textwrap)\nlines = src.splitlines()\nfor i,l in enumerate(lines):\n    if 'drop_whitespace' in l or 'rstrip' in l or 'lstrip'"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 23.694,
+    "percent": 0.118
+  },
+  "controprove": [],
+  "probe_usage": {},
+  "verified_model": "Qwen4-35B-A3B-MXFP8.basalt"
+}

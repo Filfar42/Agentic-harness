@@ -1,0 +1,20 @@
+--- a/subject.py
++++ b/subject.py
+@@ -296,6 +296,17 @@
+                 else:
+                     break
+ 
++            # If the last chunk on this line is all whitespace, drop it.
++            # If a long word is about to be broken onto this line, the
++            # whitespace is dropped first so that its width becomes
++            # available to the word instead of leaving a trailing space.
++            if (self.drop_whitespace and cur_line and
++                    cur_line[-1].strip() == '' and
++                    (not chunks or len(chunks[-1]) <= width or
++                     not self.break_long_words)):
++                cur_len -= len(cur_line[-1])
++                del cur_line[-1]
++
+             # The current line is full, and the next chunk is too big to
+             # fit on *any* line (not just this one).
+             if chunks and len(chunks[-1]) > width:

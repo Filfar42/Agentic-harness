@@ -1,0 +1,13 @@
+--- a/core/textutils.py
++++ b/core/textutils.py
+@@ -363,4 +363,10 @@
+             total += estimate_tokens(str(fn.get("name", "")))
+             total += estimate_tokens(str(fn.get("arguments", "")))
+             total += 8
++        # Campi di primo livello: nome e id della chiamata, allegati
++        images = msg.get("images")
++        if isinstance(images, list):
++            total += 1000 * len(images)
++        total += estimate_tokens(str(msg.get("name", "")))
++        total += estimate_tokens(str(msg.get("tool_call_id", "")))
+     return total

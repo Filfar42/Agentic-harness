@@ -1,0 +1,17 @@
+--- a/pkg/version.py
++++ b/pkg/version.py
+@@ -379,7 +379,13 @@
+     :meta hide-value:
+     """
+ 
+-    _regex = re.compile(r"\s*" + VERSION_PATTERN + r"\s*", re.VERBOSE | re.IGNORECASE)
++    # re.ASCII makes IGNORECASE affect only ASCII letters, so non-ASCII
++    # characters (e.g. the dotless capital I) are rejected in the local segment.
++    # \s stays Unicode-aware so surrounding whitespace is still stripped.
++    _regex = re.compile(
++        r"[\s\u00a0]*" + VERSION_PATTERN + r"[\s\u00a0]*",
++        re.VERBOSE | re.IGNORECASE | re.ASCII,
++    )
+ 
+     _epoch: int
+     _release: tuple[int, ...]

@@ -1,0 +1,102 @@
+--- a/core/ciclo/avanzamento.py
++++ b/core/ciclo/avanzamento.py
+@@ -47,8 +47,11 @@
+ Un **effetto nuovo**, non una chiamata nuova:
+ 
+ * una scrittura che porta un file a un contenuto mai visto nel turno;
+-* una lettura che restituisce un contenuto mai visto per quel file e quella
+-  porzione (quindi rileggere dopo una modifica conta, rileggere uguale no);
++* una lettura che mostra una posizione o un contenuto mai visto per quel
++  file: si guarda riga per riga (numero di riga e contenuto), cosi' cambiare
++  gli intervalli di ``read_file`` non fa tornare "nuovo" il gia' letto.
++  Rileggere dopo una modifica conta, rileggere tutto gia' visto no, e in quel
++  caso la serie a vuoto prende la diagnosi ``rilettura``;
+ * una ricerca o un elenco con un risultato mai visto e non vuoto;
+ * un ``run_command`` riuscito, che non sia solo un elenco o una stampa, con
+   un'identita' mai riuscita prima (``pytest -q`` e ``pytest -v -x`` sono la
+@@ -131,9 +134,9 @@
+     """Perche' gli ultimi passi sono a vuoto, quando ha una forma riconoscibile.
+ 
+     ``forma`` e' il nome storico della rete (``oscillazione``, ``stallo``,
+-    ``ripetizione``): resta quello perche' lo leggono la telemetria e gli
+-    script di analisi. ``oggetto`` e' il file o il tool, ``quante`` il conteggio
+-    da dire al modello.
++    ``ripetizione``, ``rilettura``): resta quello perche' lo leggono la
++    telemetria e gli script di analisi. ``oggetto`` e' il file o il tool,
++    ``quante`` il conteggio da dire al modello.
+     """
+ 
+     forma: str
+@@ -207,6 +210,11 @@
+     avvisato: bool = False
+     # Effetti gia' visti.
+     letti: set[str] = field(default_factory=set)
++    # Righe gia' lette, per file: (numero di riga, impronta del contenuto). Una
++    # lettura conta come progresso solo se porta almeno una coppia nuova.
++    righe_viste: dict[str, set[tuple[int, str]]] = field(default_factory=dict)
++    # Quante volte di fila una lettura ha trovato solo righe gia' viste.
++    riletture: dict[str, int] = field(default_factory=dict)
+     impronte: dict[str, set[str]] = field(default_factory=dict)
+     ultima_impronta: dict[str, str] = field(default_factory=dict)
+     ritorni: dict[str, int] = field(default_factory=dict)
+@@ -302,6 +310,12 @@
+             return any(nuovi)
+ 
+         progresso = self._effetto_nuovo(nome, args, esito)
++        if not progresso and nome == "read_file":
++            percorso = str(esito.get("filepath") or args.get("filepath") or "")
++            if percorso:
++                volte = self.riletture.get(percorso, 0)
++                if volte:
++                    forme.append(Diagnosi("rilettura", percorso, volte))
+         if not progresso and vista >= 2 and nome not in CONTABILITA:
+             forme.append(Diagnosi("ripetizione", nome, vista))
+         return progresso
+@@ -336,12 +350,28 @@
+             # prima, cioe' niente di nuovo per definizione.
+             if not percorso or esito.get("status") == "invariato":
+                 return False
+-            porzione = f"{args.get('start_line', '')}-{args.get('end_line', '')}"
+-            chiave = f"{percorso}:{porzione}:{_impronta(esito.get('content'))}"
+-            if chiave in self.letti:
+-                return False
+-            self.letti.add(chiave)
+-            return True
++            # La misura e' la riga, non la porzione: cambiare gli intervalli di
++            # read_file non deve far tornare "nuovo" il contenuto gia' letto.
++            inizio = args.get("start_line")
++            try:
++                prima_riga = int(inizio) if inizio is not None else 1
++            except (TypeError, ValueError):
++                prima_riga = 1
++            nuove = 0
++            viste = self.righe_viste.setdefault(percorso, set())
++            for offset, riga in enumerate(str(esito.get("content") or "").splitlines()):
++                coppia = (prima_riga + offset, _impronta(riga))
++                if coppia not in viste:
++                    nuove += 1
++                    viste.add(coppia)
++            if nuove:
++                self.riletture.pop(percorso, None)
++                return True
++            # Solo righe gia' viste: niente di nuovo, e la serie a vuoto in corso
++            # impara perche'.
++            volte = self.riletture.get(percorso, 0) + 1
++            self.riletture[percorso] = volte
++            return False
+         if nome == "search_files":
+             trovati = esito.get("match_count")
+             elenco = esito.get("files") or esito.get("matches") or []
+@@ -427,9 +457,10 @@
+ 
+         L'ordine e' quello in cui un modello si riconosce piu' facilmente:
+         un file che torna indietro, poi un errore che si ripete, poi una
+-        chiamata rifatta. Una serie senza forma riconoscibile non ha diagnosi.
++        chiamata rifatta, poi una rilettura di righe gia' viste. Una serie
++        senza forma riconoscibile non ha diagnosi.
+         """
+-        for forma in ("oscillazione", "stallo", "ripetizione"):
++        for forma in ("oscillazione", "stallo", "ripetizione", "rilettura"):
+             candidati = [d for d in self.forme if d.forma == forma]
+             if candidati:
+                 return max(candidati, key=lambda d: d.quante)

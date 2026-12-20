@@ -923,3 +923,31 @@ def test_lo_scarto_non_butta_la_richiesta_del_turno_in_corso():
     assert len(con) < len(msgs)
     ids_chiamate = {c["id"] for m in con for c in m.get("tool_calls") or []}
     assert {m["tool_call_id"] for m in con if m.get("role") == "tool"} <= ids_chiamate
+
+
+def test_il_tetto_del_riassunto_segue_la_trascrizione():
+    """20/12/2026: cinque compattazioni su cinque tagliate a 1.200 token su
+    trascrizioni da 9-10k, riassunto buttato e prompt fino a 63k."""
+    corto = compaction.tetto_riassunto("riga\n" * 100)
+    lungo = compaction.tetto_riassunto("riga di lavoro con un esito\n" * 1_500)
+    assert corto == compaction.MAX_TOKEN_RIASSUNTO
+    assert compaction.MAX_TOKEN_RIASSUNTO < lungo <= compaction.MAX_TOKEN_RIASSUNTO_TETTO
+
+
+def test_un_riassunto_tagliato_si_riprova_una_volta_col_tetto_pieno():
+    class TagliaUnaVolta(FintoBackend):
+        def stream(self, messages, tools, params):
+            if not self.chiamate:
+                self.chiamate.append((messages, params))
+                yield StreamEvent(kind="content", text="FATTO: mezzo")
+                yield StreamEvent(kind="usage", usage={"done_reason": "length"})
+                return
+            yield from super().stream(messages, tools, params)
+
+    be = TagliaUnaVolta()
+    testo = compaction.costruisci_riassunto(
+        "riga di lavoro\n" * 200, backend=be, params=GenParams(num_ctx=65536, max_tokens=32768)
+    )
+    assert testo
+    assert len(be.chiamate) == 2
+    assert be.chiamate[1][1].max_tokens == compaction.MAX_TOKEN_RIASSUNTO_TETTO

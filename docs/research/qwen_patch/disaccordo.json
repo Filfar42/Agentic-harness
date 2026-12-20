@@ -1,0 +1,26 @@
+{
+  "candidates": [
+    "1_riletture_A",
+    "1_riletture_B",
+    "1_riletture_C",
+    "1_riletture_D",
+    "2_riletture_B",
+    "2_riletture_C"
+  ],
+  "pairs": 15,
+  "discernible": 13,
+  "splits": {
+    "test_bug.py::test_entrambi_i_file_in_batch": 0,
+    "test_bug.py::test_prima_senza_argomenti": 5,
+    "test_bug.py::test_riga_identica_altrove": 0,
+    "test_bug.py::test_riga_vuota_con_posizione": 5,
+    "test_bug.py::test_ripristino_testo_gia_visto": 9,
+    "test_bug.py::test_stesso_intervallo": 0,
+    "test_bug.py::test_ultima_riga_intero_file": 5
+  },
+  "minimal_subset": [
+    "test_bug.py::test_prima_senza_argomenti",
+    "test_bug.py::test_riga_vuota_con_posizione",
+    "test_bug.py::test_ripristino_testo_gia_visto"
+  ]
+}

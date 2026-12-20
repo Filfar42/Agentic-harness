@@ -1,0 +1,16 @@
+--- a/subject.py
++++ b/subject.py
+@@ -220,7 +220,12 @@
+                 hyphen = chunk.rfind('-', 0, space_left)
+                 if hyphen > 0 and any(c != '-' for c in chunk[:hyphen]):
+                     end = hyphen + 1
+-            cur_line.append(chunk[:end])
++            # Don't append an empty piece when nothing fits on the
++            # current line: that would leave a trailing whitespace
++            # chunk behind (the empty string masks it from the
++            # drop_whitespace check below).
++            if end > 0:
++                cur_line.append(chunk[:end])
+             reversed_chunks[-1] = chunk[end:]
+ 
+         # Otherwise, we have to preserve the long word intact.  Only add

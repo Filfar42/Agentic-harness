@@ -1,0 +1,23 @@
+--- a/humanize/number.py
++++ b/humanize/number.py
+@@ -359,11 +359,18 @@
+ 
+     whole_number = int(number)
+     frac = Fraction(number - whole_number).limit_denominator(1000)
++    # When the fractional part rounds up to a whole (e.g. 4.9999999 ->
++    # 1000/1000) the approximation would print as "4 1000/1000"; fold it
++    # into the whole number instead, keeping the sign for negatives.
++    if abs(frac.numerator) == frac.denominator:
++        whole_number += 1 if number > 0 else -1
++        frac = Fraction(0, 1)
+     numerator = frac.numerator
+     denominator = frac.denominator
+-    if whole_number and not numerator and denominator == 1:
++    if not numerator and denominator == 1:
+         # this means that an integer was passed in
+-        # (or variants of that integer like 1.0000)
++        # (or variants of that integer like 1.0000, or a value whose
++        # fractional part rounded up to a whole)
+         return f"{whole_number:.0f}"
+ 
+     if not whole_number:

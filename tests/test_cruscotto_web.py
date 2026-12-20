@@ -133,7 +133,9 @@ def test_a_riposo_la_timeline_viene_dallo_storico_del_server(js):
             "tool": {"edit_file": 1}}
     evento(js, "stats", {"context_used": 10400, "context_window": 16384,
                          "cruscotto": {"punti": [[10000, 25.0, 0]], "turni": [],
-                                       "ultimo": {"righe": [riga], "durata_ms": 5200}}})
+                                       "ultimo": {"righe": [riga], "durata_ms": 5200,
+                                                  "file_reads": {"percent": 1.5}}}})
+    assert js.eval("S.riassunto.letture.percent") == 1.5
     assert js.eval("S.righe.length") == 1 and js.eval("S.righe[0].vivo") is False
     assert js.eval("S.riassunto.tok_s") == pytest.approx(25.0)
     # A riposo il contesto e' la stima del server per il prossimo messaggio,
@@ -147,7 +149,9 @@ def test_fine_turno_riassume_e_conta_le_correzioni(js):
     evento(js, "metriche", metrica(1, definitivo=True))
     evento(js, "fine", {"reason": "completed", "steps": 1,
                         "usage": {"completion_tokens": 300, "eval_ms": 10000,
+                                  "file_reads": {"calls": 2, "wall_ms": 140, "percent": 1},
                                   "total_ms": 14000, "nudges": {"verify": 2, "tool": 0}}})
+    assert js.eval("S.riassunto.letture.wall_ms") == 140
     assert js.eval("S.vivo") is False
     assert js.eval("S.riassunto.tok_s") == pytest.approx(30.0)
     assert json.loads(js.eval("JSON.stringify(S.riassunto.nudges)")) == [["verify", 2]]

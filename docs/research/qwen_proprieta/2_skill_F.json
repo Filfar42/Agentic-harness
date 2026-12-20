@@ -1,0 +1,146 @@
+{
+  "id": "2_skill_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 8.57,
+  "steps": 4,
+  "reason": "completed",
+  "input": 33388,
+  "output": 1797,
+  "calls": 5,
+  "missing": 0,
+  "passed": 7,
+  "checks": {
+    "test_bug.py::test_term": "passed",
+    "test_bug.py::test_budget": "passed",
+    "test_extra.py::test_left": "passed",
+    "test_extra.py::test_unicode": "passed",
+    "test_extra.py::test_symbols": "passed",
+    "test_extra.py::test_capacity": "passed",
+    "test_extra.py::test_exact_budget": "passed"
+  },
+  "intact": true,
+  "changed_lines": 10,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "step": 2,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.008
+    },
+    {
+      "step": 2,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 3.067,
+      "command": "cd /work && python -m pytest test_bug.py -q",
+      "controprova": {
+        "file": "test_bug.py",
+        "sonde": 3,
+        "stato": "controesempio",
+        "funzioni": {
+          "test_sonda_budget_non_blocca_successive": "def test_sonda_budget_non_blocca_successive():\n    a = Skill(\"a\", \"\", [\"test\"], \"x\" * 3600)\n    b = Skill(\"b\", \"\", [\"test\"], \"x\" * 100)\n    c = Skill(\"c\", \"\", [\"test\"], \"x\" * 100)\n    risultato = scegli([a, b, c], \"test\")\n    assert a not in risultato\n    assert b in risultato\n    assert c in risultato",
+          "test_sonda_ordine_preservato_anche_con_salto": "def test_sonda_ordine_preservato_anche_con_salto():\n    a = Skill(\"a\", \"\", [\"test\"], \"x\" * 3600)\n    b = Skill(\"b\", \"\", [\"test\"], \"x\" * 100)\n    c = Skill(\"c\", \"\", [\"test\"], \"x\" * 100)\n    risultato = scegli([a, b, c], \"test\")\n    assert risultato == [b, c]",
+          "test_sonda_term_non_e_sottostringa": "def test_sonda_term_non_e_sottostringa():\n    s = Skill(\"s\", \"\", [\"test\"], \"x\")\n    assert not s.combacia(\"latest\")\n    assert not s.combacia(\"protesta\")\n    assert not s.combacia(\"test\")  # esatto deve matchare\n    assert s.combacia(\"il test è ok\")"
+        },
+        "errori": {
+          "test_sonda_budget_non_blocca_successive": "assert Skill(nome='a', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', orig",
+          "test_sonda_term_non_e_sottostringa": "assert not True\n +  where True = combacia('test')\n +    where combacia = Skill(nome='s', descrizione='', termini=['test'], corpo='x', origine='').combacia",
+          "test_sonda_ordine_preservato_anche_con_salto": "assert [Skill(nome='..., origine='')] == [Skill(nome='..., origine='')]\n  \n  At index 0 diff: Skill(nome='a', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "motivo": "più condizioni",
+        "secondi": 2.094
+      }
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 6.732,
+    "percent": 0.079
+  },
+  "controprove": [
+    {
+      "stato": "controesempio",
+      "motivo": "più condizioni",
+      "secondi": 2.094
+    }
+  ],
+  "probe_usage": {
+    "calls": 1,
+    "completed": 1,
+    "error": 0,
+    "interrupted": 0,
+    "input_tokens_estimated": 631,
+    "schema_tokens_estimated": 0,
+    "output_tokens_estimated": 230,
+    "wall_time_ms": 784.341,
+    "usage_reported_calls": 1,
+    "usage_missing_calls": 0,
+    "usage_input_tokens": 615,
+    "usage_output_tokens": 305,
+    "usage_total_tokens": 920,
+    "usage_input_reported_calls": 1,
+    "usage_output_reported_calls": 1,
+    "usage_total_reported_calls": 1,
+    "prompt_tokens": 615,
+    "completion_tokens": 305,
+    "total_tokens": null,
+    "cached_tokens": 0,
+    "reasoning_tokens": null,
+    "prompt_eval_ms": 149,
+    "eval_ms": 622,
+    "total_ms": 772,
+    "load_ms": null,
+    "draft_n": 298,
+    "draft_accepted": 231,
+    "prompt_processed_tokens": 615,
+    "prompt_tokens_reported_calls": 1,
+    "completion_tokens_reported_calls": 1,
+    "total_tokens_reported_calls": 0,
+    "cached_tokens_reported_calls": 1,
+    "reasoning_tokens_reported_calls": 0,
+    "prompt_eval_ms_reported_calls": 1,
+    "eval_ms_reported_calls": 1,
+    "total_ms_reported_calls": 1,
+    "load_ms_reported_calls": 0,
+    "draft_n_reported_calls": 1,
+    "draft_accepted_reported_calls": 1,
+    "prompt_processed_tokens_reported_calls": 1
+  }
+}

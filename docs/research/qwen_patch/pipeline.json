@@ -1,0 +1,18 @@
+{
+  "cd /work && python -m pytest -q test_bug.py 2>&1 | tail -20": {
+    "exit": 0,
+    "last_lines": [
+      "=========================== short test summary info ============================",
+      "FAILED test_bug.py::test_subset - AssertionError: assert not True",
+      "1 failed, 1 passed in 0.16s"
+    ]
+  },
+  "cd /work && python -m pytest -q test_bug.py": {
+    "exit": 1,
+    "last_lines": [
+      "=========================== short test summary info ============================",
+      "FAILED test_bug.py::test_subset - AssertionError: assert not True",
+      "1 failed, 1 passed in 0.12s"
+    ]
+  }
+}

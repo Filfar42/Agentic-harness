@@ -1,0 +1,14 @@
+--- a/pkg/version.py
++++ b/pkg/version.py
+@@ -1032,6 +1032,11 @@
+     ``("abc", 1, "twelve")``.
+     """
+     if local is not None:
++        # The local segment must be ASCII-only; re.IGNORECASE makes the
++        # [a-z] character class match non-ASCII letters (e.g. U+0130), so
++        # reject anything outside ASCII explicitly here.
++        if not local.isascii():
++            raise InvalidVersion(f"Invalid version: local segment {local!r}")
+         return tuple(
+             part.lower() if not part.isdigit() else int(part)
+             for part in _local_version_separators.split(local)

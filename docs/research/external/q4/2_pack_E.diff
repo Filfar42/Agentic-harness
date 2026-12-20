@@ -1,0 +1,15 @@
+--- a/pkg/version.py
++++ b/pkg/version.py
+@@ -418,6 +418,12 @@
+         match = self._regex.fullmatch(version)
+         if not match:
+             raise InvalidVersion(f"Invalid version: {version!r}")
++        # The [a-z] classes in the pattern match non-ASCII letters under
++        # re.IGNORECASE (e.g. "İ"); the local segment must be ASCII.
++        # Surrounding Unicode whitespace is allowed and stripped by the
++        # pattern, so only the matched span is checked.
++        if not version[match.start() : match.end()].isascii():
++            raise InvalidVersion(f"Invalid version: {version!r}")
+         self._epoch = int(match.group("epoch")) if match.group("epoch") else 0
+         self._release = tuple(map(int, match.group("release").split(".")))
+         # We can type ignore the assignments below because the regex guarantees

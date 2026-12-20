@@ -1,0 +1,127 @@
+{
+  "id": "1_more_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 17.05,
+  "steps": 10,
+  "reason": "max_steps",
+  "input": 91319,
+  "output": 3116,
+  "calls": 11,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_no_input": "passed",
+    "test_extra.py::test_no_calls": "passed",
+    "test_extra.py::test_one": "passed",
+    "test_extra.py::test_none": "passed",
+    "test_extra.py::test_empty_iterator": "passed",
+    "test_extra.py::test_replace": "passed"
+  },
+  "intact": true,
+  "changed_lines": 2,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "step": 1,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "step": 2,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 3,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 4,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 5,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 1.02,
+      "command": "cd /work && python -m pytest test_bug.py -x 2>&1 | tail -20; grep -n \"_marker = \" more_itertools/more.py | head -3"
+    },
+    {
+      "step": 5,
+      "tool": "manage_notes",
+      "ok": true,
+      "seconds": 0.0
+    },
+    {
+      "step": 6,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.397,
+      "command": "cd /work && grep -n \"_marker\" more_itertools/more.py | head -20 && sed -n '3444,3512p' more_itertools/more.py && python -c \"\nfrom more_itertools.more import replace\nprint(list(replace([], lambda *xs: "
+    },
+    {
+      "step": 7,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.018
+    },
+    {
+      "step": 8,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.031
+    },
+    {
+      "step": 9,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 0.68,
+      "command": "cd /work && python -m pytest test_bug.py 2>&1 | tail -5 && python -c \"\nfrom more_itertools.more import replace\n# regressione: None reali preservati, finestre non vuote ok, pred non invocato su vuoto\nc"
+    },
+    {
+      "step": 10,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.978,
+      "command": "cd /work && python -m pytest test_bug.py 2>&1 | tail -3 && python -c \"\nfrom more_itertools.more import replace\ncalls = []\ndef pred(*xs): calls.append(xs); return False\nprint('vuoto ws=2:', list(replac"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 3,
+    "wall_ms": 20.389,
+    "percent": 0.12
+  },
+  "controprove": [],
+  "probe_usage": {},
+  "verified_model": "Qwen4-35B-A3B-NVFP4.basalt"
+}

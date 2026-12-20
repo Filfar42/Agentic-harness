@@ -1,0 +1,90 @@
+{
+  "id": "2_pack_G",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 23.28,
+  "steps": 7,
+  "reason": "completed",
+  "input": 101336,
+  "output": 3731,
+  "calls": 7,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_bad_version": "passed",
+    "test_extra.py::test_kelvin": "passed",
+    "test_extra.py::test_dotless": "passed",
+    "test_extra.py::test_longs": "passed",
+    "test_extra.py::test_spaces": "passed",
+    "test_extra.py::test_normalized": "passed"
+  },
+  "intact": true,
+  "changed_lines": 5,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.014
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "step": 2,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 1.043,
+      "command": "cd /work && python -c \"import re; print(bool(re.fullmatch(r'[a-z0-9]+', 'abİ', re.IGNORECASE)))\" && python -m pytest test_bug.py -q 2>&1 | tail -5"
+    },
+    {
+      "step": 3,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.038
+    },
+    {
+      "step": 4,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.83,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -3 && python -c \"\nfrom pkg.version import Version, InvalidVersion\nprint(str(Version('  1.0+Abc.1  ')))\nfor bad in ['3.4+abİ','3.4+ünïcode']:\n   "
+    },
+    {
+      "step": 6,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.792,
+      "command": "cd /work && python -c \"import re; print(bool(re.fullmatch(r'[a-z0-9]+', 'abİ', re.IGNORECASE)))\" && python -m pytest test_bug.py -q 2>&1 | tail -5"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 22.628,
+    "percent": 0.097
+  },
+  "controprove": [],
+  "probe_usage": {},
+  "verified_model": "Qwen4-35B-A3B-MXFP8.basalt"
+}

@@ -1,0 +1,17 @@
+--- a/core/textutils.py
++++ b/core/textutils.py
+@@ -358,6 +358,14 @@
+             for part in content:
+                 if isinstance(part, dict):
+                     total += estimate_tokens(str(part.get("text", "")))
++        # Allegati: ogni immagine vale ~1000 token indipendentemente dal testo.
++        images = msg.get("images")
++        if isinstance(images, list):
++            total += 1000 * len(images)
++        # Risultati degli strumenti: l'id del tool call e' testo da stimare.
++        tool_call_id = msg.get("tool_call_id")
++        if tool_call_id:
++            total += estimate_tokens(str(tool_call_id))
+         for call in msg.get("tool_calls") or []:
+             fn = call.get("function", {}) if isinstance(call, dict) else {}
+             total += estimate_tokens(str(fn.get("name", "")))

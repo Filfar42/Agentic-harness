@@ -165,12 +165,14 @@ def test_valid_inline_telemetry_migrates_without_becoming_a_chat():
 def test_one_oversized_turn_retains_totals_but_drops_call_details():
     turns = session.bounded_turn_telemetry([{
         "version": 1, "totals": {"calls": 3}, "calls_truncated": 1,
+        "file_reads": {"calls": 2, "wall_ms": 70, "percent": 1.5},
         "calls": [{"detail": "a" * session.MAX_TELEMETRY_BYTES}, {"detail": "b"}],
     }])
     assert len(turns) == 1
     assert turns[0]["totals"] == {"calls": 3}
     assert turns[0]["calls"] == []
     assert turns[0]["calls_truncated"] == 3
+    assert turns[0]["file_reads"]["wall_ms"] == 70
 
 
 def test_non_json_telemetry_is_discarded_without_affecting_history():

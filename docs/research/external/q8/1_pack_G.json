@@ -1,0 +1,131 @@
+{
+  "id": "1_pack_G",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 25.79,
+  "steps": 10,
+  "reason": "completed",
+  "input": 139374,
+  "output": 3864,
+  "calls": 10,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_bad_version": "passed",
+    "test_extra.py::test_kelvin": "passed",
+    "test_extra.py::test_dotless": "passed",
+    "test_extra.py::test_longs": "passed",
+    "test_extra.py::test_spaces": "passed",
+    "test_extra.py::test_normalized": "passed"
+  },
+  "intact": true,
+  "changed_lines": 9,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "step": 2,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 3,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 4,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.008
+    },
+    {
+      "step": 5,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 1.156,
+      "command": "cd /work && python -m pytest test_bug.py -x -q 2>&1 | tail -20 && python -c \"\nimport re\nprint(bool(re.fullmatch(r'[a-z0-9]+(?:[._-][a-z0-9]+)*+','abİ',re.IGNORECASE)))\nprint(bool(re.fullmatch(r'[a-z0-"
+    },
+    {
+      "step": 6,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.5,
+      "command": "cd /work && python -c \"\nimport re\nprint(bool(re.fullmatch(r'[a-z0-9]+(?:[._-][a-z0-9]+)*+','abİ',re.IGNORECASE)))\nprint(bool(re.fullmatch(r'[a-z0-9]+','abİ',re.IGNORECASE)))\nprint(bool(re.fullmatch(r'"
+    },
+    {
+      "step": 7,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.014
+    },
+    {
+      "step": 8,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.03
+    },
+    {
+      "step": 8,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.022
+    },
+    {
+      "step": 9,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.944,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -5 && python -c \"\nfrom pkg.version import Version, InvalidVersion\nprint(Version('  1.2.3+abc-1  '))\nprint(Version('1.2.3+ABC.DEF').local)\nprint(",
+      "controprova": {
+        "stato": "nessuna proprietà applicabile",
+        "motivo": "più condizioni",
+        "secondi": 0.109
+      }
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 4,
+    "wall_ms": 29.785,
+    "percent": 0.116
+  },
+  "controprove": [
+    {
+      "stato": "nessuna proprietà applicabile",
+      "motivo": "più condizioni",
+      "secondi": 0.109
+    }
+  ],
+  "probe_usage": {},
+  "verified_model": "Qwen4-35B-A3B-MXFP8.basalt"
+}

@@ -1,0 +1,86 @@
+{
+  "dotenv": {
+    "repo": "theskumar/python-dotenv",
+    "parent": "49515afee2d50c33cad9419b3800b3a0dc93fc59",
+    "fix": "f5485a61eefa5e686d6d5bdc7aa9ad6b104b1e92",
+    "module": "envparse.py",
+    "files": {
+      "envparse.py": "src/dotenv/parser.py"
+    },
+    "sha256": {
+      "49515afee2d50c33cad9419b3800b3a0dc93fc59/src/dotenv/parser.py": "6052533a6cd4e0ad5052fe88e5936853059c28ed3fec0f098cd29a7cb376dca4",
+      "f5485a61eefa5e686d6d5bdc7aa9ad6b104b1e92/src/dotenv/parser.py": "0bc1350444eeff987f2c22924400ad0b7727563798118c641cd4c0de55bd30d0"
+    }
+  },
+  "pack": {
+    "repo": "pypa/packaging",
+    "parent": "f8f16338e10d5d509ea2a29e0f0cf56baf4be565",
+    "fix": "210d878577f7f5d95b50904063c889139654813a",
+    "module": "pkg/version.py",
+    "files": {
+      "pkg/version.py": "src/packaging/version.py",
+      "pkg/_structures.py": "src/packaging/_structures.py"
+    },
+    "sha256": {
+      "f8f16338e10d5d509ea2a29e0f0cf56baf4be565/src/packaging/version.py": "4547bcfb31d5f4b9f5488a7753b33ade374c83688f9089bba42883a0aa74a49f",
+      "210d878577f7f5d95b50904063c889139654813a/src/packaging/version.py": "440b8d69dbe8ddab8d26c61ba469233cf09687f5c573a8f88a3bd9ba70ea4542",
+      "f8f16338e10d5d509ea2a29e0f0cf56baf4be565/src/packaging/_structures.py": "b0153fd048ff6dc70a4ed5fa07a18673da699cd95c5f6079642ae5f29cfc5149"
+    }
+  },
+  "bol": {
+    "repo": "mahmoud/boltons",
+    "parent": "3970a80f63807392e512340c25dc2db473bcba70",
+    "fix": "4aa77cddb5d06def130df6f09aefab4018fa487c",
+    "module": "boltons/iterutils.py",
+    "files": {
+      "boltons/iterutils.py": "boltons/iterutils.py"
+    },
+    "sha256": {
+      "3970a80f63807392e512340c25dc2db473bcba70/boltons/iterutils.py": "35f92474d72992a10ee32553a3fb854c6a293c5f95215fbbc22f5482f2f7e4ea",
+      "4aa77cddb5d06def130df6f09aefab4018fa487c/boltons/iterutils.py": "c5cf8da7231fcb72f14f7f5507ff7c0b8778e5c495d69c596c4eb2ef48e8cfda"
+    }
+  },
+  "more": {
+    "repo": "more-itertools/more-itertools",
+    "parent": "4aeb4338ae1407d8da9723e86da99efeb446f719",
+    "fix": "af341af7fd98bd77246930eed7260ee64f83201e",
+    "module": "more_itertools/more.py",
+    "files": {
+      "more_itertools/more.py": "more_itertools/more.py",
+      "more_itertools/recipes.py": "more_itertools/recipes.py"
+    },
+    "sha256": {
+      "4aeb4338ae1407d8da9723e86da99efeb446f719/more_itertools/more.py": "1bdc5f323ea18906436a42268b942d5b4d15ac8b3ff17c1211a59fb192fa068e",
+      "af341af7fd98bd77246930eed7260ee64f83201e/more_itertools/more.py": "b8bdf45a5d467749847b8cbd510eeb9a0c0ccac599dee25c1e950ab71d2c7fcb",
+      "4aeb4338ae1407d8da9723e86da99efeb446f719/more_itertools/recipes.py": "468ab191bbb5fd62e8603d741e6983acdfa9d697d0ff9252b0c56ffdd24ca9bc"
+    }
+  },
+  "human": {
+    "repo": "python-humanize/humanize",
+    "parent": "e1a5c7c9efe9f82edc89a2df8c2b599516a87dcb",
+    "fix": "08cf2c3026cfd7c553e397e1d91ea069eb2a4978",
+    "module": "humanize/number.py",
+    "files": {
+      "humanize/number.py": "src/humanize/number.py",
+      "humanize/i18n.py": "src/humanize/i18n.py"
+    },
+    "sha256": {
+      "e1a5c7c9efe9f82edc89a2df8c2b599516a87dcb/src/humanize/number.py": "4b168dca2d32f0957fe5507dd8f674ebab5eefa146f2999806728f237f88c2c8",
+      "08cf2c3026cfd7c553e397e1d91ea069eb2a4978/src/humanize/number.py": "fd740651f8963aec2d7fa94de8fb5b631cbb90d9706e253696bf6ed072214411",
+      "e1a5c7c9efe9f82edc89a2df8c2b599516a87dcb/src/humanize/i18n.py": "59437bd22945d6f921dbbd54afb37baff1d54d72d9f9763ceb63f80a325ed911"
+    }
+  },
+  "text": {
+    "repo": "python/cpython",
+    "parent": "b367d104edffa2523c0ee040f6ae7494b2dac9e9",
+    "fix": "b1bc743d3668847be3aca2ece1117082bbdd3753",
+    "module": "subject.py",
+    "files": {
+      "subject.py": "Lib/textwrap.py"
+    },
+    "sha256": {
+      "b1bc743d3668847be3aca2ece1117082bbdd3753/Lib/textwrap.py": "30f3d833950d53e168cc021961574b553f56aed84458712b2eb29c6495843d46",
+      "b367d104edffa2523c0ee040f6ae7494b2dac9e9/Lib/textwrap.py": "26836f5c17cdb4ffdeaff1a5146ed61a262aa410bdf3ad204e2bd0792f010d5e"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+--- a/pkg/version.py
++++ b/pkg/version.py
+@@ -418,6 +418,11 @@
+         match = self._regex.fullmatch(version)
+         if not match:
+             raise InvalidVersion(f"Invalid version: {version!r}")
++        # The regex is compiled with re.IGNORECASE, which is Unicode-aware and
++        # would accept non-ASCII letters (e.g. "İ") in the local segment; PEP
++        # 440 only allows ASCII letters and digits there.
++        if match.group("local") is not None and not match.group("local").isascii():
++            raise InvalidVersion(f"Invalid version: {version!r}")
+         self._epoch = int(match.group("epoch")) if match.group("epoch") else 0
+         self._release = tuple(map(int, match.group("release").split(".")))
+         # We can type ignore the assignments below because the regex guarantees

@@ -601,6 +601,7 @@ def storico(turni: Sequence[Any] | None) -> dict[str, Any]:
         if indice == len(validi) - 1:
             ultimo = {
                 "righe": righe,
+                "file_reads": turno.get("file_reads"),
                 "durata_ms": None if durata is None else round(durata),
                 "motivo": str(turno.get("turn_reason") or "")[:32],
                 "quando": str(turno.get("recorded_at") or "")[:32],

@@ -15,7 +15,7 @@ import logging
 from dataclasses import dataclass, field, replace
 from pathlib import PurePath
 from typing import Any
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
 
 from .backend import PREFISSO_NOTA_HARNESS, StreamEvent
 from .cruscotto import Metriche, Tachimetro  # noqa: F401 - Metriche ri-esportata (server)
@@ -91,11 +91,13 @@ from .tools import (
 # si ri-esportano con gli stessi nomi, perche' test e script li importano da
 # ``core.agent``.
 from .ciclo import reti as reti_mod
+from .ciclo.controprove import Controprove
 from .ciclo import ripresa as ripresa_mod
 from .strumenti import attesa as attesa_mod
 from .ciclo import profilo as profilo_mod
 from . import selezione as selezione_mod
 from .ciclo.avanzamento import Chiamata, leggi_esito
+from .ciclo.visibilita import VistaLetture
 from .ciclo.reti import (  # noqa: F401 - ri-esportati
     LOOP_THRESHOLD,
     MAX_ESPLORAZIONI_SENZA_DELEGA,
@@ -666,6 +668,11 @@ def params_for_step(params: Any, plan: Any, step: int, tipo: str | None = None) 
         return params
 
 
+# Scelta esplicita: uno strumento nuovo non va eseguito sulla base di un
+# incarico superato finché non se ne conoscono gli effetti.
+LETTURE_LOCALI = frozenset({"read_file", "read_files", "list_files", "search_files", "simboli"})
+
+
 def last_user_request(ui_messages: Sequence[dict[str, Any]]) -> str:
     for msg in reversed(ui_messages):
         if msg.get("role") == "user" and not msg.get("hidden"):
@@ -753,6 +760,8 @@ def run_turn(
     # Il revisore dei casi limite (``core/revisore.py``): l'interruttore. Gira
     # solo se anche il profilo lo prevede (oggi: "capace").
     revisore: bool = False,
+    inserisci_correzioni: Callable[[], None] | None = None,
+    correzioni_in_attesa: Callable[[], bool] | None = None,
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -786,6 +795,7 @@ def run_turn(
         checkpoint_precedente=checkpoint_precedente, selezione=selezione,
         valutatore_selezione=valutatore_selezione, memoria_progetto=memoria_progetto,
         profilo=profilo_mod.risolvi(profilo), revisore=revisore,
+        inserisci_correzioni=inserisci_correzioni, correzioni_in_attesa=correzioni_in_attesa,
     )
     yield from turno.esegui()
 
@@ -863,7 +873,10 @@ class _Turno:
         backend = track_backend(kw["backend"])
         self.backend = backend
         self.telemetry_offset = backend.collector.offset()
-        self.turn_started = time.monotonic()
+        self.turn_started = time.perf_counter()
+        self.deferred_tools = 0
+        self.read_seconds = 0.0
+        self.read_calls = 0
         # Lo stesso istante sull'orologio di parete: viaggia nelle metriche del
         # cruscotto per chi si riattacca a turno in corso.
         self.turn_started_epoch = time.time()
@@ -885,6 +898,7 @@ class _Turno:
             max_passi_di_servizio=max(2, self.max_steps // 3),
         )
         self.total_usage: dict[str, Any] = {}
+        self.controprove = Controprove()
         self.stopped = self.should_stop or (lambda: False)
         tool_ctx = self.tool_ctx
         ui_messages = self.ui_messages
@@ -962,6 +976,7 @@ class _Turno:
         # turno interrompe anche l'attesa di un comando, e gli esiti finiti
         # aspettano qui il primo punto pulito della cronologia.
         tool_ctx.ferma_attesa = self.stopped
+        tool_ctx.correzioni_in_attesa = self.correzioni_in_attesa
         self.notifiche_comandi: list[tuple[str, str, str]] = []
         self.attese_annunciate: set[str] = set()
 
@@ -1183,7 +1198,23 @@ class _Turno:
         self.marca_pensiero()
         backend = self.backend
         telemetry = backend.collector.snapshot(since=self.telemetry_offset)
-        telemetry["turn_wall_ms"] = round((time.monotonic() - self.turn_started) * 1000, 3)
+        telemetry["turn_wall_ms"] = round((time.perf_counter() - self.turn_started) * 1000, 3)
+        # Tempo di dispatch del padre. read_files conta una volta, incluse cache ed errori.
+        elapsed = telemetry["turn_wall_ms"]
+        read_ms = round(self.read_seconds * 1000, 3)
+        telemetry["tools_deferred_by_steering"] = self.deferred_tools
+        telemetry["controprove"] = self.controprove.events
+        telemetry["file_reads"] = {
+            "calls": self.read_calls, "wall_ms": read_ms,
+            "percent": round(100 * read_ms / elapsed, 3) if elapsed else 0.0,
+        }
+        av = self.st.avanzamento
+        telemetry["monitor_letture"] = {
+            "passi_visibili": av.passi_visibili,
+            "passi_fuori_vista": av.passi_fuori_vista,
+            "recuperi": av.recuperi,
+            "senza_progresso_finali": av.senza_progresso,
+        }
         totals = telemetry["totals"]
         usage = dict(self.total_usage)
         for key in ("prompt_eval_ms", "eval_ms", "draft_n", "draft_accepted",
@@ -1196,7 +1227,8 @@ class _Turno:
             if totals.get(source) is not None:
                 usage[target] = totals[source]
         usage["model_wall_ms"] = totals["wall_time_ms"]
-        usage["total_ms"] = telemetry["turn_wall_ms"]
+        usage["total_ms"] = elapsed
+        usage["file_reads"] = telemetry["file_reads"]
         return TurnFinished(
             reason=reason, steps=passi, usage=usage, telemetry=telemetry,
             qualita=self.verification.riepilogo(),
@@ -1254,6 +1286,9 @@ class _Turno:
             yield StepStarted(step=step, total=self.max_steps)
             yield from self._consegna_comandi()
 
+            # Solo qui, a gruppo chiuso, prima di costruire il contesto.
+            if step > 1 and self.inserisci_correzioni and not self.stopped():
+                self.inserisci_correzioni()
             prep = yield from self._prepara(step)
             if prep is None:
                 return
@@ -1263,10 +1298,18 @@ class _Turno:
                 return
             if transizione == PROSSIMO:
                 continue
+            vista = None
+            if self.monitor_avanzamento and any(
+                c["name"] in ("read_file", "read_files", "run_command") for c in gen.tool_calls
+            ):
+                # La vista preparata include già compattazione, selezione e
+                # taglio d'emergenza. Non contiene i risultati del passo in corso.
+                vista = VistaLetture.dal_prompt(prep.api_messages)
+                vista.limita_cache(self.tool_ctx.base, self.tool_ctx.read_cache)
             transizione = yield from self._esegui_tool(step, gen)
             if transizione == FINE:
                 return
-            transizione = yield from self._dopo_tool(step, gen)
+            transizione = yield from self._dopo_tool(step, gen, vista)
             if transizione == FINE:
                 return
 
@@ -1361,7 +1404,9 @@ class _Turno:
                 st.compattazione_ferma_fino_a = step + PAUSA_COMPATTAZIONE_FALLITA
                 self.conta("compattazione_rinviata")
             if esito is not None:
+                self.tool_ctx.read_cache.clear()
                 self.conta("compattazione")
+                st.avanzamento.cronologia_compattata()
                 # L'indice si rilegge dal disco solo qui: e' l'unico momento in
                 # cui puo' essere cambiato.
                 self.blocco_libreria = self._blocco_libreria()
@@ -1871,12 +1916,32 @@ class _Turno:
             st.avanzamento.passo_a_vuoto(f"sollecito {intervento.rete}")
             return (yield from self._applica(step, intervento, answer, reasoning))
 
+        if self.controprove.fragments and step < self.max_steps and not self.verification.unresolved:
+            report = self._controprova(None)
+            if self.stopped():
+                yield from self.halt(step, reasoning, answer)
+                return FINE
+            if report and report["stato"] == "controesempio":
+                riaperta = _riaperta(answer, "controprova")
+                _registra_il_detto(ui_messages, reasoning, answer, riaperta)
+                ui_messages.append({
+                    "role": "user", "hidden": True, "rete": "controprova",
+                    "content": PREFISSO_NOTA_HARNESS + "Nella copia isolata una sonda generata "
+                    "fallisce. Valuta l'aspettativa sul requisito, correggi solo se pertinente "
+                    "e verifica con pytest. Dati della sonda: " + json.dumps(report, ensure_ascii=False),
+                })
+                yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False,
+                                    riaperta=riaperta)
+                self.conta("controprova")
+                return PROSSIMO
+
         if self._serve_revisione(step):
-            rilievi = yield from self._revisione()
+            rilievi, cambiati = yield from self._revisione()
             if rilievi:
                 riaperta = _riaperta(answer, "revisione")
                 _registra_il_detto(ui_messages, reasoning, answer, riaperta)
                 ui_messages.append({"role": "user", "hidden": True, "rete": "revisione",
+                                    "workspace_changed": cambiati,
                                     "content": REVISIONE_NOTA.format(rilievi=rilievi)
                                     + (RIAPERTA_SUFFISSO if riaperta else "")})
                 yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False,
@@ -1889,6 +1954,9 @@ class _Turno:
             {"role": "assistant", "content": _wrap(reasoning, answer), "ts": time.time()}
         )
         yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
+        # Anche una generazione senza tool può ricevere una correzione.
+        if step < self.max_steps and self.correzioni_in_attesa and self.correzioni_in_attesa():
+            return PROSSIMO
         yield self.fine("completed", step)
         return FINE
 
@@ -1915,13 +1983,21 @@ class _Turno:
                                       args={"command": c.comando, "notifica": c.id})
                 attesa_mod.aspetta(c, None, self.stopped)
         for c in attesa_mod.finiti(tool_ctx):
-            result = esito_comando_finito(tool_ctx, c)
+            result = self._controprova(esito_comando_finito(tool_ctx, c))
             riuscito = _comando_riuscito(result)
             if not (riuscito and '"da_rifare"' in result):
                 self.verification.record("run_command", result)
                 red_now = self.verification.unresolved
                 tool_ctx.red_command = red_now[0] if red_now else None
             self.notifiche_comandi.append((c.id, c.comando, result))
+
+    def _controprova(self, result: str | None) -> str | dict[str, Any] | None:
+        if self.tool_ctx.step >= self.max_steps:
+            return result
+        return self.controprove.completa(
+            result, self.tool_ctx, self.backend, self.params,
+            last_user_request(self.ui_messages), self.stopped,
+        )
 
     def _consegna_comandi(self) -> Iterator[AgentEvent]:
         """All'inizio del passo: gli esiti pronti diventano notifiche."""
@@ -1995,8 +2071,9 @@ class _Turno:
                 elenco = ", ".join(f"{n} (in {f})" for n, f in scoperti[:5])
                 voci.append(COVERAGE_NUDGE.format(symbols=elenco))
                 brevi.append(f"funzioni nuove senza test ({elenco})")
+        cambiati = False
         if self._serve_revisione(step):
-            rilievi = yield from self._revisione()
+            rilievi, cambiati = yield from self._revisione()
             if rilievi:
                 st.segna("revisione")
                 self.conta("revisione")
@@ -2007,6 +2084,7 @@ class _Turno:
         self.conta("controlli_chiusura")
         self.ui_messages.append({
             "role": "user", "hidden": True, "rete": "controlli_chiusura",
+            "workspace_changed": cambiati,
             "content": CONTROLLI_CHIUSURA_NOTA.format(voci="\n\n".join(voci)),
         })
         yield AvvisoHarness(
@@ -2030,7 +2108,7 @@ class _Turno:
             return False
         return bool(self._file_di_codice_scritti())
 
-    def _revisione(self) -> Iterator[AgentEvent]:
+    def _revisione(self) -> Generator[AgentEvent, None, tuple[str, bool]]:
         self.st.revisione_fatta = True
         tool_ctx = self.tool_ctx
         file = self._file_di_codice_scritti()
@@ -2067,7 +2145,10 @@ class _Turno:
                               ensure_ascii=False),
             duration_s=round(time.monotonic() - inizio, 2), ok=True,
         )
-        return rilievi
+        cambiati = bool(esito.get("file_toccati"))
+        if cambiati:
+            tool_ctx.read_cache.clear()
+        return rilievi, cambiati
 
     def _contesto_reti(self, step: int, gen: _Generazione, answer: str,
                        reasoning: str) -> reti_mod.Contesto:
@@ -2219,6 +2300,33 @@ class _Turno:
             for pending in calls:
                 yield reject_call(pending, dict(errore))
 
+        # Dopo una correzione sono ancora utili le letture locali indipendenti.
+        # Dalla prima azione rinviata in poi anche una lettura può dipendere
+        # dall'effetto mancante. Le domande hanno il loro percorso separato.
+        rinvio = False
+
+        def da_rivalutare(nome: str) -> bool:
+            return rinvio or (
+                nome not in LETTURE_LOCALI
+                and self.correzioni_in_attesa is not None and self.correzioni_in_attesa()
+            )
+
+        def rinvia(call: dict[str, Any]) -> Iterator[AgentEvent]:
+            nonlocal rinvio
+            prima = not rinvio
+            rinvio = True
+            self.deferred_tools += 1
+            yield reject_call(call, {
+                "error": "Azione non eseguita per una correzione dell'utente.",
+                "error_code": "steering_pending", "retryable": False,
+                "hint": "Leggi il nuovo vincolo e valuta di nuovo il lavoro ancora necessario.",
+            })
+            if prima:
+                yield AvvisoHarness(
+                    f"Correzione ricevuta. Ho sospeso {call['name']} e le operazioni successive "
+                    "di questo passo per rivalutarle."
+                )
+
         for call_index, call in enumerate(ordered):
             if call["name"] not in self.allowed_tools:
                 yield reject_call(call, {
@@ -2309,6 +2417,10 @@ class _Turno:
                 )
                 continue
 
+            if da_rivalutare(call["name"]):
+                yield from rinvia(call)
+                continue
+
             # Diario degli effetti: l'intento si scrive **prima** dell'effetto.
             # Il server salva su ToolStarted dei tool con effetti, quindi un
             # crash durante l'esecuzione lascia su disco la traccia che la
@@ -2332,9 +2444,26 @@ class _Turno:
                 # sta ancora girando, il verdetto si aspetta, non si indovina.
                 yield from self._raccogli_comandi(attendi=True)
 
-            started = time.monotonic()
+            # ToolStarted può aver atteso il salvataggio del diario. Ultimo
+            # controllo prima di ammettere davvero l'azione al dispatch.
+            if self.stopped():
+                yield from close_remaining(ordered[call_index:], per_stop=True)
+                yield from self.halt(step)
+                return FINE
+            if da_rivalutare(call["name"]):
+                yield from rinvia(call)
+                continue
+
+            started = time.perf_counter()
             result = dispatch(tool_ctx, call["name"], args)
-            duration = time.monotonic() - started
+            if call["name"] == "run_command" and not _in_corso(result):
+                result = self._controprova(result)
+            elif _esito_del_tool(result):
+                self.controprove.modifica(call["name"], args)
+            duration = time.perf_counter() - started
+            if call["name"] in ("read_file", "read_files"):
+                self.read_seconds += duration
+                self.read_calls += 1
 
             ok = _esito_del_tool(result)
             in_corso = call["name"] == "run_command" and _in_corso(result)
@@ -2453,7 +2582,8 @@ class _Turno:
     # ------------------------------------------------------------------
     # DOPO I TOOL
     # ------------------------------------------------------------------
-    def _dopo_tool(self, step: int, gen: _Generazione) -> Iterator[AgentEvent]:
+    def _dopo_tool(self, step: int, gen: _Generazione,
+                   vista: VistaLetture | None = None) -> Iterator[AgentEvent]:
         st = self.st
         tool_ctx = self.tool_ctx
         ui_messages = self.ui_messages
@@ -2504,7 +2634,7 @@ class _Turno:
             st.letture_singole_di_fila += 1
         else:
             st.letture_singole_di_fila = 0
-        st.avanzamento.registra_passo(step, self.chiamate_eseguite)
+        st.avanzamento.registra_passo(step, self.chiamate_eseguite, vista=vista)
 
         # --- note in coda ai risultati (``core/ciclo/reti.note_dopo_tool``) --
         # Dopo i risultati, mai in mezzo: spezzerebbero l'adiacenza fra
@@ -2591,6 +2721,7 @@ class _Turno:
             del self.ui_messages[fine]
             self.conta("selezione_insufficiente")
             return None, api_messages
+        self.tool_ctx.read_cache.clear()
         self.conta("compattazione_selettiva")
         if sel.errore:
             self.conta("valutatore_giu")

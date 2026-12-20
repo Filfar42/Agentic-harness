@@ -149,7 +149,7 @@ EFFETTI: dict[str, Effetto] = {
 # memoria globale) o sola lettura: il diario e l'ombra non servono.
 SENZA_EFFETTI = frozenset({
     "list_files", "read_file", "read_files", "search_files", "simboli", "web_search", "wiki_search",
-    "esplora", "manage_plan", "manage_notes", "manage_memory",
+    "prova_patch", "esplora", "manage_plan", "manage_notes", "manage_memory",
 })
 
 # Le viste che usano il ciclo e il server.
