@@ -16,7 +16,7 @@ Principi di design degli schemi, tutti pagati con dei bug veri:
 
 from __future__ import annotations
 
-from .process import run_bounded, OutputLimitExceeded
+from .process import run_bounded, OutputLimitExceeded, ComandoAnnullato
 
 import fnmatch
 import hashlib
@@ -58,6 +58,7 @@ from .strumenti import diagnostica as diagnostica_mod
 from .strumenti import processi as processi_mod
 from .strumenti import simboli as simboli_mod
 from .strumenti import istantanea as istantanea_mod
+from .strumenti import attesa as attesa_mod
 from .strumenti.script import SCRIPT_TOOL
 from .strumenti.base import (
     WorkspaceError as WorkspaceError,
@@ -274,6 +275,13 @@ class ToolContext:
     # Dopo ogni scrittura riuscita di un .py, ruff sulle sole regole dei
     # difetti certi (``core/strumenti/diagnostica.py``). Lo accende il server.
     diagnostica: bool = False
+    # Comandi in background (``core/strumenti/attesa.py``): oltre questi
+    # secondi ``run_command`` smette di aspettare e l'esito arriva come
+    # notifica. 0 = spento, come prima. ``ferma_attesa`` e' lo stop del turno.
+    soglia_background_s: float = 0.0
+    comandi_in_corso: dict[str, Any] = field(default_factory=dict)
+    contatore_comandi: int = 0
+    ferma_attesa: Callable[[], bool] | None = None
     # La goccia "Ricerca online" era accesa quando il turno e' partito. Senza
     # questo flag un modello che ricorda il tool da un turno precedente
     # potrebbe scavalcare l'interruttore: qui, non nello schema, sta la
@@ -1951,7 +1959,88 @@ def tool_run_command(ctx: ToolContext, command: str, timeout_sec: int | None = N
             return _err(blocco[0], hint=blocco[1])
 
     timeout = int(timeout_sec or ctx.timeout_s)
+    ferma = getattr(ctx, "ferma_attesa", None)
+
+    # Lo stesso comando e' ancora in corso in background: non si lancia un
+    # doppione (due pytest sullo stesso disco), si aspetta quello.
+    gia = attesa_mod.cerca(ctx, command)
+    if gia is not None:
+        if not attesa_mod.aspetta(gia, None, ferma):
+            return _err(f"Interrotto mentre aspettavo `{command.strip()[:80]}`.")
+        attesa_mod.togli(ctx, gia)
+        return esito_comando_finito(ctx, gia)
+
+    if _background_permesso(ctx):
+        c = attesa_mod.avvia(
+            ctx, command, lambda annullato: _esegui_comando(ctx, command, timeout, annullato)
+        )
+        if attesa_mod.aspetta(c, float(ctx.soglia_background_s), ferma) and c.risultato:
+            attesa_mod.togli(ctx, c)
+            esito, durata = c.risultato
+            return _esito_comando(ctx, command, esito, durata)
+        return _ok({
+            "esito": "IN CORSO",
+            "command": command,
+            "id": c.id,
+            "next_step": (
+                f"Il comando gira ancora da {ctx.soglia_background_s:g}s e continua in "
+                "background. Intanto prosegui con lavoro che NON dipende dal suo "
+                "esito; quando finisce ti arriva una <notifica> con l'esito completo. "
+                "Non rilanciarlo. Se non hai altro di utile da fare, rispondi "
+                "senza chiamare tool: l'harness aspetta la fine e ti porta l'esito."
+            ),
+        })
+
     started = time.monotonic()
+    proc = _esegui_comando(ctx, command, timeout)
+    return _esito_comando(ctx, command, proc, time.monotonic() - started)
+
+
+def _background_permesso(ctx: ToolContext) -> bool:
+    """Il background vale solo nel turno principale, acceso, con posto libero."""
+    if not float(getattr(ctx, "soglia_background_s", 0) or 0) > 0:
+        return False
+    if ctx.readonly_request or ctx.filtro_comandi is not None or ctx.perimetro is not None:
+        return False
+    return len(attesa_mod.in_corso(ctx)) < attesa_mod.MAX_IN_CORSO
+
+
+def esito_comando_finito(ctx: ToolContext, c: attesa_mod.ComandoInCorso) -> str:
+    """L'esito di un comando finito in background, con l'avviso dei file cambiati.
+
+    Se il modello ha scritto file del progetto mentre il comando girava,
+    l'esito puo' riferirsi alla versione precedente: lo si dice, e il campo
+    ``da_rifare`` dice al ciclo di non contarlo come verifica verde.
+    """
+    esito, durata = c.risultato if c.risultato else (_err("Esito mancante."), 0.0)
+    testo = _esito_comando(ctx, c.comando, esito, durata)
+    try:
+        dati = json.loads(testo)
+    except ValueError:
+        return testo
+    if not isinstance(dati, dict):
+        return testo
+    dati["id"] = c.id
+    cambiati = sorted(p for p in c.scritti if not is_scratch_path(p))
+    if cambiati:
+        dati["da_rifare"] = cambiati
+        dati["next_step"] = (
+            "Mentre il comando girava hai modificato " + ", ".join(cambiati[:8])
+            + (" e altri" if len(cambiati) > 8 else "")
+            + ": questo esito puo' riferirsi alla versione precedente e non vale "
+            "come verifica. Rilancia il comando se ti serve il verdetto sul codice attuale."
+        )
+    return json.dumps(dati, ensure_ascii=False)
+
+
+def _esegui_comando(ctx: ToolContext, command: str, timeout: int,
+                    annulla: Callable[[], bool] | None = None) -> Any:
+    """Esegue e basta: un ``CompletedProcess``, o la stringa JSON di un errore.
+
+    Gira anche in un thread (``core/strumenti/attesa.py``): qui si legge
+    ``ctx`` ma non lo si cambia. Tutto quello che lo cambia sta in
+    ``_esito_comando``, che gira sempre nel thread del ciclo.
+    """
 
     if ctx.sandbox == "docker":
         try:
@@ -2010,7 +2099,10 @@ def tool_run_command(ctx: ToolContext, command: str, timeout_sec: int | None = N
                 cwd=str(ctx.base),
                 env=env,
                 timeout=timeout,
+                annulla=annulla,
             )
+        except ComandoAnnullato as exc:
+            return _err(str(exc))
         except OutputLimitExceeded as exc:
             return _err(str(exc), hint="Riduci l'output e controlla gli effetti prima di ripetere il comando.")
         except subprocess.TimeoutExpired:
@@ -2020,8 +2112,15 @@ def tool_run_command(ctx: ToolContext, command: str, timeout_sec: int | None = N
             )
         except OSError as exc:
             return _err(f"Esecuzione fallita: {exc}")
+    return proc
 
-    elapsed = time.monotonic() - started
+
+def _esito_comando(ctx: ToolContext, command: str, proc: Any, elapsed: float) -> str:
+    """Dall'esito grezzo al risultato per il modello (tocca ``ctx``)."""
+    if isinstance(proc, str):
+        return proc
+    if isinstance(proc, BaseException):
+        return _err(f"Esecuzione fallita: {proc}")
     failed = proc.returncode != 0
     if failed:
         ctx.comandi_falliti[command] = ctx.comandi_falliti.get(command, 0) + 1
@@ -2128,6 +2227,8 @@ def tool_run_command(ctx: ToolContext, command: str, timeout_sec: int | None = N
             ),
         }
     )
+
+
 
 
 def tool_script(ctx: ToolContext, code: str, timeout_sec: int | None = None) -> str:
@@ -3187,13 +3288,7 @@ def _aggiungi_diagnostica(ctx: ToolContext, name: str, result: str) -> str:
         return result
     if not isinstance(esito, dict) or "error" in esito:
         return result
-    if name == "edit_files":
-        file = [f.get("filepath", "") for f in esito.get("files", []) if isinstance(f, dict)]
-    elif name == SCRIPT_TOOL:
-        file = [f.get("filepath", "") for f in esito.get("file_scritti", []) if isinstance(f, dict)]
-    else:
-        file = [str(esito.get("filepath") or "")]
-    file = [f for f in file if f.endswith(".py") and not is_scratch_path(f)]
+    file = [f for f in _file_scritti_dall_esito(name, result) if f.endswith(".py") and not is_scratch_path(f)]
     righe = diagnostica_mod.controlla(ctx.base, file) if file else []
     if not righe:
         return result
@@ -3336,7 +3431,26 @@ def dispatch(ctx: ToolContext, name: str, args: dict[str, Any]) -> str:
             "guasto nella risposta.",
         )
 
+    if ctx.comandi_in_corso and name in _CON_DIAGNOSTICA:
+        attesa_mod.annota_scritture(ctx, _file_scritti_dall_esito(name, result))
     return _deposita_risultato_lungo(ctx, name, _aggiungi_diagnostica(ctx, name, result))
+
+
+def _file_scritti_dall_esito(name: str, result: str) -> list[str]:
+    """I percorsi che una scrittura riuscita dichiara nel suo esito."""
+    try:
+        esito = json.loads(result)
+    except ValueError:
+        return []
+    if not isinstance(esito, dict) or "error" in esito:
+        return []
+    if name == "edit_files":
+        voci = esito.get("files", [])
+    elif name == SCRIPT_TOOL:
+        voci = esito.get("file_scritti", [])
+    else:
+        return [str(esito.get("filepath") or "")]
+    return [str(f.get("filepath") or "") for f in voci if isinstance(f, dict)]
 
 
 # Tool il cui troncamento non perde niente: ``read_file`` si rilegge per

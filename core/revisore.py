@@ -130,6 +130,10 @@ def esegui(
         known_files=set(tool_ctx.known_files),
         touched_files=set(),
         step=0,
+        # Il registro dei comandi in background e' del padre: un figlio che
+        # finisce non deve annullare i suoi comandi, ne' vederli.
+        comandi_in_corso={},
+        soglia_background_s=0.0,
         budgets=budgets,
         tool_consentiti=frozenset(TOOL_REVISORE),
         readonly_request=True,

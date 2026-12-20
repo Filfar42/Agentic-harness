@@ -109,7 +109,7 @@ def esegui(
     from . import delega as delega_mod
     from .agent import StepStarted
     from . import tracce
-    from .strumenti import istantanea
+    from .strumenti import attesa as attesa_mod, istantanea
     from .textutils import strip_think
     from .tools import fuori_perimetro
 
@@ -130,6 +130,10 @@ def esegui(
         touched_files=set(),
         authored_tests=set(tool_ctx.authored_tests),
         step=0,
+        # Il registro dei comandi in background e' del padre: un figlio che
+        # finisce non deve annullare i suoi comandi, ne' vederli.
+        comandi_in_corso={},
+        soglia_background_s=0.0,
         budgets=budgets,
         tool_consentiti=frozenset(TOOL_LAVORATORE),
         perimetro=perimetro,
@@ -188,6 +192,8 @@ def esegui(
         tool_ctx.known_files.discard(f)
         tool_ctx.touched_files.add(f)
     tool_ctx.new_symbols.update(ctx_figlio.new_symbols)
+    # Un comando del padre in background ha girato su questi file.
+    attesa_mod.annota_scritture(tool_ctx, cambiati)
     tool_ctx.authored_tests |= ctx_figlio.authored_tests
 
     verifica = getattr(ctx_figlio, "verification", None)
