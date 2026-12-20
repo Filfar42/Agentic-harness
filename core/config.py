@@ -574,6 +574,18 @@ DEFAULTS: dict[str, Any] = {
     # chiude il turno con un riepilogo invece di arrivare al tetto dei passi.
     "monitor_avanzamento": True,
     "strip_think_from_context": True,
+    # Prefisso stabile per i server che non sanno riavvolgere la cache
+    # (modelli ibridi: Basalt con glimmer-1.5). Misura del 20/12/2026: cache al
+    # 9%, prefill pari a un terzo del turno. Due cause, due interruttori.
+    # ``coda_persistente``: il blocco di coda (piano, note, libreria) resta
+    # nella cronologia del turno invece di essere tolto e rimesso in fondo a
+    # ogni passo -- toglierlo fa divergere il prompt *dentro* quello di prima,
+    # e un server ibrido torna all'unico checkpoint (fine del prompt di sistema).
+    "coda_persistente": False,
+    # ``livello_pensiero_fisso``: niente modulazione del livello di pensiero
+    # passo per passo. Il template di glimmer scrive il livello nel prompt di
+    # sistema: ogni cambio di livello costa il ricalcolo di tutto il prompt.
+    "livello_pensiero_fisso": False,
     "compact_old_tool_results": True,
     # Quando il contesto si riempie, il tratto vecchio viene riassunto da una
     # chiamata dedicata e tolto dalla vista del modello -- nella chat resta.

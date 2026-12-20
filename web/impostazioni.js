@@ -551,6 +551,23 @@ const IMP_SEZIONI = [
               + 'successivi. Spento, costa molto contesto.',
             cerca: 'strip_think_from_context think pensiero contesto',
           },
+          {
+            k: 'coda_persistente', tipo: 'interruttore',
+            etichetta: 'Piano e note restano nella cronologia del turno',
+            descr: 'Il blocco con piano, note e libreria non viene tolto e rimesso in fondo a ogni '
+              + 'passo: resta dove il modello l\'ha letto e se cambia se ne aggiunge uno nuovo. '
+              + 'Serve ai server che non sanno riavvolgere la cache (modelli ibridi come glimmer '
+              + 'su Basalt): senza, ricalcolano quasi tutto il prompt a ogni passo.',
+            cerca: 'coda persistente cache prefill kv basalt glimmer ibrido piano note',
+          },
+          {
+            k: 'livello_pensiero_fisso', tipo: 'interruttore',
+            etichetta: 'Livello di pensiero fisso per tutto il turno',
+            descr: 'Ogni passo usa il livello configurato, senza abbassarlo passo per passo. Su '
+              + 'glimmer il livello sta nel prompt di sistema: ogni cambio costa il ricalcolo '
+              + 'di tutto il prompt.',
+            cerca: 'livello pensiero fisso reasoning effort cache prefill glimmer',
+          },
         ],
       },
     ],

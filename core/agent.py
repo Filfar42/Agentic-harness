@@ -762,6 +762,10 @@ def run_turn(
     revisore: bool = False,
     inserisci_correzioni: Callable[[], None] | None = None,
     correzioni_in_attesa: Callable[[], bool] | None = None,
+    # Prefisso stabile per i server che non riavvolgono la cache: vedi le voci
+    # omonime in ``core/config.py``.
+    coda_persistente: bool = False,
+    livello_pensiero_fisso: bool = False,
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -796,6 +800,7 @@ def run_turn(
         valutatore_selezione=valutatore_selezione, memoria_progetto=memoria_progetto,
         profilo=profilo_mod.risolvi(profilo), revisore=revisore,
         inserisci_correzioni=inserisci_correzioni, correzioni_in_attesa=correzioni_in_attesa,
+        coda_persistente=coda_persistente, livello_pensiero_fisso=livello_pensiero_fisso,
     )
     yield from turno.esegui()
 
@@ -862,6 +867,11 @@ class _Turno:
 
     def __init__(self, **kw: Any) -> None:
         self.__dict__.update(kw)
+        self.coda_persistente = bool(kw.get("coda_persistente"))
+        self.livello_pensiero_fisso = bool(kw.get("livello_pensiero_fisso"))
+        # Code gia' spedite in questo turno: (posizione in ui_messages, testo).
+        self.code_fissate: list[tuple[int, str]] = []
+        self._coda_passo: tuple[int, str] = (0, "")
         # Il profilo spegne alcune reti: qui si combinano con gli interruttori
         # delle impostazioni, cosi' il resto del ciclo legge un flag solo.
         self.profilo = profilo_mod.risolvi(kw.get("profilo"))
@@ -1143,7 +1153,8 @@ class _Turno:
     def _costruisci(self, step: int, blocco_piano: str,
                     messaggi: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
         tool_ctx = self.tool_ctx
-        return build_api_messages(
+        coda_out: list[str] = []
+        risultato = build_api_messages(
             self.ui_messages if messaggi is None else messaggi,
             system_prompt=self.system_prompt,
             env_header=self.env_header,
@@ -1166,7 +1177,26 @@ class _Turno:
                 render_promemoria_batch(self.st.letture_singole_di_fila)
                 if self.st.letture_singole_di_fila >= PASSI_PER_IL_PROMEMORIA_BATCH else ""
             ),
+            code_fissate=self.code_fissate if self.coda_persistente else (),
+            coda_out=coda_out,
         )
+        if messaggi is None:
+            self._coda_passo = (len(self.ui_messages), coda_out[0] if coda_out else "")
+        return risultato
+
+    def _fissa_coda(self) -> None:
+        """La coda di questo passo parte: con ``coda_persistente`` resta li'.
+
+        Si chiama quando il prompt del passo e' quello definitivo. Una coda
+        uguale all'ultima fissata non si ripete: il modello la legge gia' piu'
+        su, e ripeterla costerebbe token a ogni passo senza dire niente:
+        in quel caso ``build_api_messages`` non l'ha aggiunta e qui non arriva.
+        """
+        if not self.coda_persistente:
+            return
+        posizione, testo = self._coda_passo
+        if testo:
+            self.code_fissate.append((posizione, testo))
 
     # ------------------------------------------------------------------
     # Telemetria, chiusura, conteggi
@@ -1453,6 +1483,10 @@ class _Turno:
         params_passo = params_for_step(
             params, tool_ctx.plan, st.phase_step, regia_passo.tipo_effettivo
         )
+        if self.livello_pensiero_fisso:
+            # Il livello configurato per tutto il turno: su glimmer ogni cambio
+            # riscrive il prompt di sistema e costa il ricalcolo intero.
+            params_passo = params
         # Il tetto si taglia **dopo** la compattazione e il drop dei turni
         # vecchi: prima di quelli il prompt non e' ancora quello che partira'.
         tetto_passo, spazio_finestra = tetto_per_la_finestra(
@@ -1547,6 +1581,7 @@ class _Turno:
         pensiero_al_taglio = 0
         pensiero_nativo = False
         messaggi_stream = prep.api_messages
+        self._fissa_coda()
         params_stream = prep.params_passo
         tetto_passo = prep.tetto_passo
         # Il cruscotto del passo: velocita', fase, prefill, draft. Vede gli
