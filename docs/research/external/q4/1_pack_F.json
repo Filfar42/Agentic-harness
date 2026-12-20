@@ -1,0 +1,192 @@
+{
+  "id": "1_pack_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 19.32,
+  "steps": 10,
+  "reason": "completed",
+  "input": 109999,
+  "output": 4117,
+  "calls": 11,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_bad_version": "passed",
+    "test_extra.py::test_kelvin": "passed",
+    "test_extra.py::test_dotless": "passed",
+    "test_extra.py::test_longs": "passed",
+    "test_extra.py::test_spaces": "passed",
+    "test_extra.py::test_normalized": "passed"
+  },
+  "intact": true,
+  "changed_lines": 9,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "step": 1,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.636,
+      "command": "wc -l pkg/version.py && grep -n \"LOCAL\\|local\\|InvalidVersion\" pkg/version.py | head -50"
+    },
+    {
+      "step": 2,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 2,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.362,
+      "command": "python3 -c \"\nimport re\nprint(bool(re.fullmatch(r'[a-z0-9]+(?:[._-][a-z0-9]+)*', 'ab\\u0130', re.IGNORECASE)))\nprint(bool(re.fullmatch(r'[a-z0-9]+(?:[._-][a-z0-9]+)*', 'ab\\u212a', re.IGNORECASE)))\n\""
+    },
+    {
+      "step": 3,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 3,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 4,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.027
+    },
+    {
+      "step": 5,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.011
+    },
+    {
+      "step": 6,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 0.77,
+      "command": "python3 -m pytest test_bug.py -q 2>&1 | tail -5; python3 -c \"\nfrom pkg.version import Version, InvalidVersion\n# locali ASCII validi ancora accettati\nprint(str(Version('1.0+abc.1')), str(Version('1.0+A"
+    },
+    {
+      "step": 7,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.014
+    },
+    {
+      "step": 7,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.012
+    },
+    {
+      "step": 8,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 0.649,
+      "command": "python3 -m pytest test_bug.py -q 2>&1 | tail -3; python3 -c \"\nfrom pkg.version import Version, InvalidVersion\nprint(str(Version('1.0+abc.1')), str(Version('1.0+ABC-2_x')))\nfor s in ['3.4+ab\\u0130', '1"
+    },
+    {
+      "step": 9,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.033,
+      "command": "python3 -m pytest test_bug.py -q 2>&1 | tail -2; python3 -c \"\nfrom pkg.version import Version, InvalidVersion\ntry:\n    Version('1.0').__replace__(local='caf\\u00e9'); print('sbagliato')\nexcept InvalidV",
+      "controprova": {
+        "stato": "nessuna sonda valida",
+        "motivo": "pytest fallito dopo modifica",
+        "secondi": 0.593
+      }
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 4,
+    "wall_ms": 15.148,
+    "percent": 0.078
+  },
+  "controprove": [
+    {
+      "stato": "nessuna sonda valida",
+      "motivo": "pytest fallito dopo modifica",
+      "secondi": 0.593
+    }
+  ],
+  "probe_usage": {
+    "calls": 1,
+    "completed": 1,
+    "error": 0,
+    "interrupted": 0,
+    "input_tokens_estimated": 614,
+    "schema_tokens_estimated": 0,
+    "output_tokens_estimated": 94,
+    "wall_time_ms": 506.526,
+    "usage_reported_calls": 1,
+    "usage_missing_calls": 0,
+    "usage_input_tokens": 597,
+    "usage_output_tokens": 112,
+    "usage_total_tokens": 709,
+    "usage_input_reported_calls": 1,
+    "usage_output_reported_calls": 1,
+    "usage_total_reported_calls": 1,
+    "prompt_tokens": 597,
+    "completion_tokens": 112,
+    "total_tokens": null,
+    "cached_tokens": 0,
+    "reasoning_tokens": null,
+    "prompt_eval_ms": 166,
+    "eval_ms": 240,
+    "total_ms": 405,
+    "load_ms": null,
+    "draft_n": 111,
+    "draft_accepted": 86,
+    "prompt_processed_tokens": 597,
+    "prompt_tokens_reported_calls": 1,
+    "completion_tokens_reported_calls": 1,
+    "total_tokens_reported_calls": 0,
+    "cached_tokens_reported_calls": 1,
+    "reasoning_tokens_reported_calls": 0,
+    "prompt_eval_ms_reported_calls": 1,
+    "eval_ms_reported_calls": 1,
+    "total_ms_reported_calls": 1,
+    "load_ms_reported_calls": 0,
+    "draft_n_reported_calls": 1,
+    "draft_accepted_reported_calls": 1,
+    "prompt_processed_tokens_reported_calls": 1
+  },
+  "verified_model": "Qwen4-35B-A3B-NVFP4.basalt"
+}

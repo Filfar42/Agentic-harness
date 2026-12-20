@@ -911,7 +911,7 @@ function setRunning(sessionId, running) {
   $('#icon-send').style.display = busyHere ? 'none' : '';
   $('#icon-stop').style.display = busyHere ? '' : 'none';
   $('#composer-hint').textContent = busyHere
-    ? 'L\'agente sta lavorando · premi il quadrato per fermarlo'
+    ? 'Le operazioni già avviate possono terminare · premi il quadrato per fermare'
     : 'Invio per inviare · Maiusc+Invio per andare a capo';
 
   // Le × degli allegati spariscono finche' l'agente lavora: il file e' montato
@@ -919,9 +919,9 @@ function setRunning(sessionId, running) {
   // trasformerebbe un gesto di pulizia in un errore da indagare.
   document.body.classList.toggle('turn-live', busyHere);
 
-  $('#composer textarea').disabled = busyHere;
+  $('#composer textarea').disabled = false;
   $('#composer textarea').placeholder = busyHere
-    ? 'L\'agente sta lavorando in questa chat…'
+    ? 'Scrivi una correzione o una richiesta successiva…'
     : "Chiedi all'agente di lavorare sul workspace…";
   const btnContinue = $('#btn-quick-continue');
   if (btnContinue) btnContinue.disabled = busyHere;
@@ -933,6 +933,7 @@ async function stopTurn() {
   $('#send').disabled = true;          // evita il doppio clic sullo stesso stop
   try {
     await api(`/api/stop/${encodeURIComponent(sessionId)}`, { method: 'POST' });
+    if (sessionId === state.sessionId) window.codaTurno?.event(sessionId, { type: 'stopping' });
     toast('Interruzione richiesta: l\'agente si ferma al primo punto sicuro.');
   } catch (error) {
     toast(error.message);
@@ -1265,10 +1266,20 @@ function notaOmbra(event) {
 }
 
 function handleEvent(event, turn, status, setStatus) {
+  if (typeof window !== 'undefined') window.codaTurno?.event(state.sessionId, event);
   // L'ora del server viaggia su ogni frame (server/main.py, ``sse``): le
   // durate dei blocchi di lavoro si misurano con quella.
   if (Number.isFinite(event.t)) turn.ora?.(event.t);
   switch (event.type) {
+    case 'queued_user':
+      if (event.kind === 'follow_up') {
+        turn.showFiles();
+        turn._files.clear();
+        turn._filesNode = null;
+        resetUsage();
+      }
+      turn.append(el('div', 'bubble-user', esc(event.text)));
+      break;
     case 'start':
       setStatus(event.resume ? 'Riprendo…' : 'Il modello sta pensando…');
       if (typeof window !== 'undefined') window.Cruscotto?.inizioTurno();
@@ -1364,6 +1375,7 @@ function handleEvent(event, turn, status, setStatus) {
         if (typeof window !== 'undefined') window.HarnessCompanion?.setState('error');
       }
       break;
+    case 'turn_result':
     case 'done': {
       // `reason` dice come si e' fermato il ciclo, non se il lavoro e'
       // riuscito: "completed" vale anche per un turno che ha esaurito i
@@ -1375,7 +1387,7 @@ function handleEvent(event, turn, status, setStatus) {
       // A stop, question or step limit must never look like a successful delivery.
       // Nemmeno una consegna con verifiche rosse: non e' un errore del turno,
       // quindi non e' 'error', ma non e' un successo da festeggiare.
-      if (typeof window !== 'undefined' && !turn.companionSettled) {
+      if (event.type === 'done' && typeof window !== 'undefined' && !turn.companionSettled) {
         turn.companionSettled = true;
         window.HarnessCompanion?.setState(turn.companionFailed || event.reason === 'error' ? 'error'
           : rosse.length ? 'idle'
@@ -2324,6 +2336,7 @@ function bindGlobalEvents() {
 async function showSession(payload, { entrando = false } = {}) {
   const conversationChanged = state.sessionId !== payload.session_id;
   state.sessionId = payload.session_id;
+  if (typeof window !== 'undefined') window.codaTurno?.open(payload);
   // Il workspace segue la conversazione: aprendo una chat di ieri il server
   // ci rimette sulla cartella su cui era stata fatta, e qui se ne prende
   // atto -- percorso in testa, scheda della sandbox, cartelle recenti.
@@ -2856,6 +2869,9 @@ function applicaColonne() {
 // ---------------------------------------------------------------------------
 
 async function boot() {
+  window.codaTurno = creaCoda($('#composer textarea'), (path, body) =>
+    api(path, { method: 'POST', body: JSON.stringify(body) }), toast);
+
   const data = await api('/api/bootstrap');
   state.settings = data.settings;
   state.memories = data.memories;
@@ -3048,7 +3064,7 @@ function wireUi() {
 
   const box = $('#composer textarea');
   box.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); }
+    if (!state.busy && event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); }
   });
   box.addEventListener('input', () => {
     box.style.height = 'auto';

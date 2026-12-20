@@ -1,0 +1,105 @@
+--- a/core/ciclo/avanzamento.py
++++ b/core/ciclo/avanzamento.py
+@@ -207,6 +207,12 @@
+     avvisato: bool = False
+     # Effetti gia' visti.
+     letti: set[str] = field(default_factory=set)
++    # Per ogni file, le righe gia' mostrate dal turno: numero di riga ->
++    # impronta del testo. Serve a distinguere una porzione nuova (posizione
++    # nuova) da una porzione nuova col testo di sempre (rilettura).
++    righe_viste: dict[str, dict[int, str]] = field(default_factory=dict)
++    # Quante volte per file e' tornata una lettura senza nulla di nuovo.
++    riletture: dict[str, int] = field(default_factory=dict)
+     impronte: dict[str, set[str]] = field(default_factory=dict)
+     ultima_impronta: dict[str, str] = field(default_factory=dict)
+     ritorni: dict[str, int] = field(default_factory=dict)
+@@ -301,10 +307,47 @@
+                      for f in esito.get("files") or [] if isinstance(f, dict)]
+             return any(nuovi)
+ 
+-        progresso = self._effetto_nuovo(nome, args, esito)
++        progresso = self._effetto_nuovo(nome, args, esito, forme)
+         if not progresso and vista >= 2 and nome not in CONTABILITA:
+             forme.append(Diagnosi("ripetizione", nome, vista))
+         return progresso
++
++    def _lettura(self, args: dict[str, Any], esito: dict[str, Any],
++                 forme: list[Diagnosi] | None) -> bool:
++        """Una lettura conta come progresso solo se mostra qualcosa che il turno
++        non ha ancora visto: righe mai lette di quel file, o righe gia' lette
++        con un testo nuovo. Cambiano gli intervalli di ``read_file`` da soli non
++        basta: la porzione nuova puo' riportare righe gia' viste. Se tutte le
++        righe della porzione sono gia' note con lo stesso testo, e' una
++        rilettura: niente progresso, e la forma viene registrata."""
++        percorso = str(esito.get("filepath") or args.get("filepath") or "")
++        # "invariato" e' la cache delle riletture: lo stesso contenuto di
++        # prima, cioe' niente di nuovo per definizione.
++        if not percorso or esito.get("status") == "invariato":
++            return False
++        testo = str(esito.get("content") or "")
++        righe = self.righe_viste.setdefault(percorso, {})
++        inizio = int(args.get("start_line") or 1)
++        fine = args.get("end_line")
++        if isinstance(fine, int) and fine >= inizio:
++            numeri = range(inizio, fine + 1)
++        else:
++            numeri = range(inizio, inizio + len(testo.splitlines()) - 1)
++        righe_testo = testo.splitlines()
++        firme: dict[int, str] = {}
++        for numero in numeri:
++            indice = numero - inizio
++            if indice < len(righe_testo):
++                firme[numero] = _impronta(righe_testo[indice])
++        nuove = [n for n, firma in firme.items() if righe.get(n) != firma]
++        if nuove:
++            for numero in nuove:
++                righe[numero] = firme[numero]
++            return True
++        if forme is not None:
++            self.riletture[percorso] = self.riletture.get(percorso, 0) + 1
++            forme.append(Diagnosi("rilettura", percorso, self.riletture[percorso]))
++        return False
+ 
+     def _scrittura(self, percorso: str, impronta: str, forme: list[Diagnosi]) -> bool:
+         """Un file scritto: progresso se il contenuto e' nuovo nel turno."""
+@@ -321,27 +364,18 @@
+             self._cambia_disco()
+         return nuovo
+ 
+-    def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any]) -> bool:
++    def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any],
++                       forme: list[Diagnosi] | None = None) -> bool:
+         if nome == "read_files":
+             richieste = args.get("files") if isinstance(args.get("files"), list) else []
+             letti = [
+-                self._effetto_nuovo("read_file", r if isinstance(r, dict) else {}, e)
++                self._effetto_nuovo("read_file", r if isinstance(r, dict) else {}, e, forme)
+                 for r, e in zip(richieste, esito.get("files") or [], strict=False)
+                 if isinstance(e, dict) and "error" not in e
+             ]
+             return any(letti)
+         if nome == "read_file":
+-            percorso = str(esito.get("filepath") or args.get("filepath") or "")
+-            # "invariato" e' la cache delle riletture: lo stesso contenuto di
+-            # prima, cioe' niente di nuovo per definizione.
+-            if not percorso or esito.get("status") == "invariato":
+-                return False
+-            porzione = f"{args.get('start_line', '')}-{args.get('end_line', '')}"
+-            chiave = f"{percorso}:{porzione}:{_impronta(esito.get('content'))}"
+-            if chiave in self.letti:
+-                return False
+-            self.letti.add(chiave)
+-            return True
++            return self._lettura(args, esito, forme)
+         if nome == "search_files":
+             trovati = esito.get("match_count")
+             elenco = esito.get("files") or esito.get("matches") or []
+@@ -429,7 +463,7 @@
+         un file che torna indietro, poi un errore che si ripete, poi una
+         chiamata rifatta. Una serie senza forma riconoscibile non ha diagnosi.
+         """
+-        for forma in ("oscillazione", "stallo", "ripetizione"):
++        for forma in ("oscillazione", "stallo", "rilettura", "ripetizione"):
+             candidati = [d for d in self.forme if d.forma == forma]
+             if candidati:
+                 return max(candidati, key=lambda d: d.quante)

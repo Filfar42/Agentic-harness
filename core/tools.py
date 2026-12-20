@@ -53,6 +53,7 @@ from .tool_validation import validate_arguments
 # Pezzi che stanno in ``core/strumenti/`` (punto 10 della review del
 # 07/12/2026). Si ri-esportano con gli stessi nomi: server, test e script li
 # importano da ``core.tools``.
+from .strumenti import esperimento
 from .strumenti import script as script_mod
 from .strumenti import diagnostica as diagnostica_mod
 from .strumenti import processi as processi_mod
@@ -135,6 +136,8 @@ from .strumenti.schemi import (
     SCULTA_TOOLS_LEAN as SCULTA_TOOLS_LEAN,
     SCRIPT_TOOLS as SCRIPT_TOOLS,
     SCRIPT_TOOLS_LEAN as SCRIPT_TOOLS_LEAN,
+    PROVA_TOOLS as PROVA_TOOLS,
+    PROVA_TOOLS_LEAN as PROVA_TOOLS_LEAN,
     RICCHI_TOOLS as RICCHI_TOOLS,
     RICCHI_TOOLS_LEAN as RICCHI_TOOLS_LEAN,
     LAVORATORE_TOOLS as LAVORATORE_TOOLS,
@@ -282,6 +285,7 @@ class ToolContext:
     comandi_in_corso: dict[str, Any] = field(default_factory=dict)
     contatore_comandi: int = 0
     ferma_attesa: Callable[[], bool] | None = None
+    correzioni_in_attesa: Callable[[], bool] | None = None
     # La goccia "Ricerca online" era accesa quando il turno e' partito. Senza
     # questo flag un modello che ricorda il tool da un turno precedente
     # potrebbe scavalcare l'interruttore: qui, non nello schema, sta la
@@ -339,6 +343,8 @@ class ToolContext:
     # supporta apposta per i modelli che non fanno function calling nativo, e
     # su qwen2.5-coder:7b e' l'unico che si osservi.
     tool_consentiti: frozenset[str] | None = None
+    controprove_automatiche: bool = False
+    proprieta_automatiche: bool = True
 
     def puo_usare(self, name: str) -> bool:
         """Questo turno ha il permesso di eseguire ``name``?"""
@@ -1189,7 +1195,6 @@ def tool_read_file(
                 ),
             }
         )
-    ctx.read_cache[rel_key] = (digest, ctx.step)
 
     # ``splitlines`` e non ``count("\n") + 1``: quest'ultimo conta una riga in
     # piu' per ogni file che finisce con un a capo -- cioe' per quasi tutti. E'
@@ -1208,6 +1213,8 @@ def tool_read_file(
     truncated_text = smart_truncate(
         text, ctx.budgets.read_file_max_chars, label=f"contenuto di {filepath}"
     )
+    if not sliced and truncated_text == text:
+        ctx.read_cache[rel_key] = (digest, ctx.step)
     rel = ctx.touch(path)
     ctx.known_files.add(rel)
     return _ok(
@@ -1666,7 +1673,12 @@ def tool_read_files(ctx: ToolContext, files: list[dict[str, Any]]) -> str:
                 esiti.append({"filepath": filepath, "error": risultato[:200]})
     finally:
         ctx.budgets = originale
-    return _ok({"files": esiti})
+    risultato = _ok({"files": esiti})
+    # Il budget della busta API comprende anche i metadati. Se rischia di
+    # tagliare il batch non promettere la disponibilita' del testo integrale.
+    if len(risultato) >= originale.read_file_max_chars:
+        ctx.read_cache.clear()
+    return risultato
 
 
 # Righe mostrate attorno a una modifica, per parte, e tetto complessivo.
@@ -2105,6 +2117,17 @@ def _esegui_comando(ctx: ToolContext, command: str, timeout: int,
             )
         proc = result
     else:
+        tail = None
+        if sandbox_mod.pipeline_pytest(command):
+            # cmd.exe non offre pipefail. Per un semplice tail si limita
+            # l'output in Python dopo l'esecuzione, preservando il codice.
+            original, _, filter_text = command.partition("|")
+            match = re.fullmatch(r"\s*tail(?:\s+(?:-n\s*|-)(\d{1,8}))?\s*", filter_text)
+            if not match:
+                return _err("La shell host può nascondere l'esito di pytest. "
+                            "Esegui pytest direttamente senza pipe.")
+            command = original.rstrip()
+            tail = int(match[1] or "10")
         # Stessa scelta della sandbox: la radice del workspace sul path di
         # import, cosi' uno script eseguito da una sottocartella (una prova in
         # `.analisi/`) vede i moduli del progetto.
@@ -2122,6 +2145,8 @@ def _esegui_comando(ctx: ToolContext, command: str, timeout: int,
                 timeout=timeout,
                 annulla=annulla,
             )
+            if tail is not None:
+                proc.stdout = "".join(proc.stdout.splitlines(keepends=True)[-tail:]) if tail else ""
         except ComandoAnnullato as exc:
             return _err(str(exc))
         except OutputLimitExceeded as exc:
@@ -3339,6 +3364,7 @@ TOOL_IMPLS: dict[str, Callable[..., str]] = {
     "edit_files": tool_edit_files,
     "read_files": tool_read_files,
     "processo": tool_processo,
+    "prova_patch": esperimento.prova_patch,
     "simboli": tool_simboli,
     "lavoratore": tool_lavoratore,
 }
@@ -3365,6 +3391,7 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     "edit_files": {"edits"},
     "read_files": {"files"},
     "processo": {"action", "name", "command", "lines", "attesa_sec"},
+    "prova_patch": {"test", "edits"},
     "simboli": {"action", "nome", "percorso"},
     "lavoratore": {"compito", "file", "fatto_quando"},
 }

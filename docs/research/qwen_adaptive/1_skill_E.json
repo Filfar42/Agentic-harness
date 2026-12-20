@@ -1,0 +1,81 @@
+{
+  "id": "1_skill_E",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 5.6,
+  "steps": 4,
+  "reason": "completed",
+  "input": 31950,
+  "output": 955,
+  "calls": 4,
+  "missing": 0,
+  "passed": 7,
+  "checks": {
+    "test_bug.py::test_term": "passed",
+    "test_bug.py::test_budget": "passed",
+    "test_extra.py::test_left": "passed",
+    "test_extra.py::test_unicode": "passed",
+    "test_extra.py::test_symbols": "passed",
+    "test_extra.py::test_capacity": "passed",
+    "test_extra.py::test_exact_budget": "passed"
+  },
+  "intact": true,
+  "changed_lines": 4,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.013
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "step": 2,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "step": 2,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.012
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.066,
+      "command": "cd /work && python -m pytest test_bug.py -q"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 21.494,
+    "percent": 0.384
+  },
+  "controprove": []
+}

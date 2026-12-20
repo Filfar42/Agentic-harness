@@ -1,0 +1,37 @@
+--- a/pkg/version.py
++++ b/pkg/version.py
+@@ -247,6 +247,7 @@
+     or sys.version_info < (3, 11)
+     else _VERSION_PATTERN
+ )
++
+ """
+ A string containing the regular expression used to match a valid version.
+ 
+@@ -265,7 +266,14 @@
+ 
+ 
+ # Validation pattern for local version in replace()
+-_LOCAL_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", re.IGNORECASE)
++_LOCAL_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", re.IGNORECASE | re.ASCII)
++
++# Matching pattern for full version strings: re.ASCII prevents re.IGNORECASE
++# from matching non-ASCII letters that fold to ASCII ones in the local segment
++# (e.g. U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE).
++_VERSION_PATTERN_ASCII = re.compile(
++    VERSION_PATTERN + r"\Z", re.IGNORECASE | re.ASCII
++)
+ 
+ # Fast path: If a version has only digits and dots then we
+ # can skip the regex and parse it as a release segment
+@@ -379,7 +387,9 @@
+     :meta hide-value:
+     """
+ 
+-    _regex = re.compile(r"\s*" + VERSION_PATTERN + r"\s*", re.VERBOSE | re.IGNORECASE)
++    _regex = re.compile(
++        r"\s*" + VERSION_PATTERN + r"\s*", re.VERBOSE | re.IGNORECASE | re.ASCII
++    )
+ 
+     _epoch: int
+     _release: tuple[int, ...]

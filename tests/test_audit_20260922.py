@@ -417,7 +417,7 @@ def test_il_server_accoda_la_nota_una_volta_e_tiene_l_albero(tmp_path, monkeypat
     "guarda " + "z" * 50_000,
     "questo token: " + "aGVsbG8gd29ybGQ" * 4_000,
     "percorso " + "a/" * 20_000,
-])
+], ids=["parola", "token", "percorso"])  # PYTEST_CURRENT_TEST su Windows ha un limite di 32767 caratteri
 def test_una_parola_lunghissima_non_blocca_il_turno(testo):
     """Prima: costo cubico nella lunghezza di una sequenza senza spazi, 31 s a
     4.000 caratteri. Una riga di base64 incollata fermava tutto il server."""

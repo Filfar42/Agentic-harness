@@ -1016,15 +1016,17 @@ def test_turn_lifecycle_and_question_hit_the_global_bus(client):
 
         lettore = threading.Thread(target=bevi, daemon=True)
         lettore.start()
-        time.sleep(0.4)
+        assert wait_until(lambda: any(e.get("type") == "question" for e in visti))
 
-        client.post("/api/answer", json={"session_id": session_id, "answer": "A"})
+        risposta = client.post("/api/answer", json={"session_id": session_id, "answer": "A"})
+        assert risposta.status_code == 200
+        assert wait_until(lambda: any(e.get("reason") == "answer" for e in visti))
         # La risposta chiude il turno: l'ultimo evento deve essere turn=False.
         scadenza = time.time() + 15
         while time.time() < scadenza:
-            if any(
+            if sum(
                 e.get("type") == "turn" and e.get("running") is False for e in visti
-            ):
+            ) >= 2:
                 break
             time.sleep(0.2)
         finito.set()
@@ -1285,11 +1287,14 @@ def test_riaprire_una_chat_riporta_l_harness_sulla_sua_cartella(client, tmp_path
     assert stato.settings["workspace_dir"] == str(secondo.resolve())
 
 
-def test_una_cartella_sparita_non_impedisce_di_aprire_la_chat(client, tmp_path):
+def test_una_cartella_sparita_non_impedisce_di_aprire_la_chat(client, tmp_path, monkeypatch):
     """Meglio restare dove si e' che rifiutare di aprire una conversazione:
     la cronologia si legge lo stesso, e il progetto puo' essere solo stato
     spostato."""
     stato = client.server.STATE
+    # Il thread Docker può creare Dockerfile.sandbox proprio durante rmdir.
+    # Qui interessa solo la riapertura di una chat con workspace scomparso.
+    monkeypatch.setattr(client.server, "maybe_prepare_workspace", lambda: None)
     sparita = tmp_path / "cartella-che-sparisce"
     sparita.mkdir()
     resta = tmp_path / "cartella-che-resta"

@@ -1,0 +1,121 @@
+{
+  "id": "1_more_E",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 13.9,
+  "steps": 10,
+  "reason": "max_steps",
+  "input": 97322,
+  "output": 2131,
+  "calls": 11,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_no_input": "passed",
+    "test_extra.py::test_no_calls": "passed",
+    "test_extra.py::test_one": "passed",
+    "test_extra.py::test_none": "passed",
+    "test_extra.py::test_empty_iterator": "passed",
+    "test_extra.py::test_replace": "passed"
+  },
+  "intact": true,
+  "changed_lines": 2,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "step": 1,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 2,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 1.098,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -20"
+    },
+    {
+      "step": 4,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.008
+    },
+    {
+      "step": 5,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 6,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 7,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.028
+    },
+    {
+      "step": 8,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.62,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -20"
+    },
+    {
+      "step": 9,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 0.607,
+      "command": "cd /work && python -m pytest --doctest-modules more_itertools/more.py -q -k replace 2>&1 | tail -5 && python -c \"\nfrom more_itertools import replace\nprint(list(replace([], lambda *x: False, ['X'], win"
+    },
+    {
+      "step": 10,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 0.497,
+      "command": "cd /work && python -c \"\nfrom more_itertools.more import replace\ncalls=[]\ndef pred(*x): calls.append(x); return x==(0,1,2)\nprint(list(replace([], pred, ['X'], window_size=2)), 'pred calls:', calls)\npri"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 3,
+    "wall_ms": 19.3,
+    "percent": 0.139
+  },
+  "controprove": [],
+  "probe_usage": {},
+  "verified_model": "Qwen4-35B-A3B-NVFP4.basalt"
+}

@@ -1,0 +1,50 @@
+{
+  "dotenv": {
+    "url": "https://raw.githubusercontent.com/theskumar/python-dotenv/49515afee2d50c33cad9419b3800b3a0dc93fc59/tests/test_parser.py",
+    "bytes": 17336,
+    "sha256": "ee2e5dc75fd685ce5eda258f48628d64276c8fcc10137c0fa84fd77dbc6254e3",
+    "over_limit": true,
+    "public_bytes": 225,
+    "properties": []
+  },
+  "pack": {
+    "url": "https://raw.githubusercontent.com/pypa/packaging/f8f16338e10d5d509ea2a29e0f0cf56baf4be565/tests/test_version.py",
+    "bytes": 41443,
+    "sha256": "4e178a5fb3c5f96827e8c7f4128f1e23bac75ebebbb99f526fe0cc6ac8af7d51",
+    "over_limit": true,
+    "public_bytes": 158,
+    "properties": []
+  },
+  "bol": {
+    "url": "https://raw.githubusercontent.com/mahmoud/boltons/3970a80f63807392e512340c25dc2db473bcba70/tests/test_iterutils.py",
+    "bytes": 19991,
+    "sha256": "427421b92b3780b5e6802344ab83b5dacb17eb55f5aac19ece2c5b1e28df67e1",
+    "over_limit": true,
+    "public_bytes": 126,
+    "properties": []
+  },
+  "more": {
+    "url": "https://raw.githubusercontent.com/more-itertools/more-itertools/4aeb4338ae1407d8da9723e86da99efeb446f719/tests/test_more.py",
+    "bytes": 256339,
+    "sha256": "339fa9dcb42d65c5e861b915eb93b0684da5dfd2a53d80827cc0f6041c079f54",
+    "over_limit": true,
+    "public_bytes": 137,
+    "properties": []
+  },
+  "human": {
+    "url": "https://raw.githubusercontent.com/python-humanize/humanize/e1a5c7c9efe9f82edc89a2df8c2b599516a87dcb/tests/test_number.py",
+    "bytes": 9575,
+    "sha256": "703c355569c36c77d6ced94c26c2b5793a186e37c1d19aa0ce38f225d6cd3476",
+    "over_limit": true,
+    "public_bytes": 100,
+    "properties": []
+  },
+  "text": {
+    "url": "https://raw.githubusercontent.com/python/cpython/b367d104edffa2523c0ee040f6ae7494b2dac9e9/Lib/test/test_textwrap.py",
+    "bytes": 42891,
+    "sha256": "72e5da91dbb14d19811eb3daf529abe62e7ccbab3bc3bb313fbe3cd08f4e9a0f",
+    "over_limit": true,
+    "public_bytes": 115,
+    "properties": []
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "1_memoria_F": {
+    "test_bug.py::test_sonda_unique_prefix_case_insensitive": "failed"
+  },
+  "1_skill_F": {
+    "test_bug.py::test_sonda_budget_piccola_prima_grande_piccola": "failed",
+    "test_bug.py::test_sonda_term_stesso_contenuto_posizioni": "failed"
+  },
+  "2_skill_F": {
+    "test_bug.py::test_sonda_budget_non_blocca_successive": "failed",
+    "test_bug.py::test_sonda_ordine_preservato_tra_le_scelte": "failed"
+  }
+}

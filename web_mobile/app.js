@@ -24,6 +24,7 @@ let running = false;
 let lavoro = nuovoLavoro(false);
 // Il passo in corso, dall'evento ``step``: serve a riconoscere la bolla di un
 // passo gia' resa quando l'arretrato di un riaggancio la ripete.
+let idPassi = "";
 let passoCorrente = 0;
 // Il testo della risposta in corso, accumulato: gli eventi ``content``
 // portano solo il pezzo nuovo, e un pezzo da solo non si puo' ripulire dal
@@ -515,7 +516,7 @@ async function openChat(id) {
   // cui si veniva). Il polling qui sotto usa la GET, che non tocca niente.
   try { await jsonPost(`/api/sessions/${id}/open`, {}); } catch (_) {}
   await refreshChat(true);
-  attachStream();
+  if (running) attachStream();
   startPolling();
 }
 
@@ -526,7 +527,10 @@ async function refreshChat(attachQuestionCard) {
     // polling, e /open ferma le anteprime della conversazione precedente --
     // il telefono avrebbe smontato il container del desktop dodici volte al
     // minuto. Rileggere non e' aprire.
+    const requestedId = currentId;
     const payload = await api(`/api/sessions/${currentId}`);
+    if (requestedId !== currentId) return;
+    codaTurno.open(payload);
     // Se messaggi e domanda in sospeso sono identici a quanto gia' disegnato,
     // non si tocca niente: e' il caso del polling ogni 5 secondi, e ridisegnare
     // cancellerebbe quello che l'utente sta scrivendo nella risposta.
@@ -822,7 +826,7 @@ function updateComposer() {
 async function sendMessage() {
   const input = $("prompt-input");
   const prompt = input.value.trim();
-  if (!prompt || !currentId) return;
+  if (!prompt || !currentId || running) return;
   input.value = "";
   input.style.height = "auto";
   try {
@@ -870,6 +874,7 @@ async function submitAnswer(answer) {
 async function stopTurn() {
   try {
     await jsonPost(`/api/stop/${currentId}`, {});
+    codaTurno.event(currentId, { type: "stopping" });
     // La POST e' andata: da qui in poi il turno **e' fermo**, e l'interfaccia
     // deve dirlo subito. Prima si aspettava il frame `done` dallo stream, che
     // e' esattamente cio' che puo' non arrivare -- filo caduto, telefono
@@ -940,8 +945,16 @@ function liveBubble() {
 function handleEvent(data) {
   // L'ora del server viaggia su ogni frame: le durate si misurano con quella.
   if (Number.isFinite(data.t)) lavoro.ora(data.t);
+  codaTurno.event(currentId, data);
   switch (data.type) {
+    case "queued_user":
+      lavoro.chiudi();
+      lavoro = nuovoLavoro(true);
+      addBubble("user", data.text).dataset.turnoVivo = "1";
+      testoInCorso = "";
+      break;
     case "start":
+      idPassi = data.turn_id || "";
       running = true;
       inizioTurno = Date.now();
       testoInCorso = "";
@@ -1008,13 +1021,14 @@ function handleEvent(data) {
       testoInCorso = "";
       // Un 'assistant' per un passo gia' reso arriva solo dall'arretrato di un
       // riaggancio: e' lo stesso testo, e va ignorato.
-      if (document.querySelector(`.msg.agent[data-passo="${passoCorrente}"]`)) break;
+      if (document.querySelector(`.msg.agent[data-passo="${idPassi}-${passoCorrente}"]`)) break;
       const clean = stripThink(data.content ?? "");
       const viva = document.querySelector(".msg.agent.live");
       if (!clean && !viva) break;
       lavoro.chiudi();
       const bubble = liveBubble();
-      bubble.dataset.passo = String(passoCorrente);
+      bubble.dataset.turnoVivo = "1";
+      bubble.dataset.passo = `${idPassi}-${passoCorrente}`;
       bubble.classList.remove("live");
       if (clean) scriviFormattato(bubble, clean);
       if (!clean && !bubble.textContent) bubble.remove();
@@ -1180,6 +1194,7 @@ document.addEventListener("click", (ev) => {
   if (foglio && !foglio.classList.contains("hidden") && !foglio.contains(ev.target)) chiudiFoglioPiano();
 });
 
+const codaTurno = creaCoda($("prompt-input"), jsonPost, toast);
 $("btn-send").addEventListener("click", sendMessage);
 $("btn-answer").addEventListener("click", sendAnswer);
 $("btn-stop").addEventListener("click", stopTurn);
@@ -1189,6 +1204,7 @@ for (const [input, button] of [
   ["answer-input", "btn-answer"],
 ]) {
   $(input).addEventListener("keydown", (ev) => {
+    if (input === "prompt-input" && running) return;
     if (ev.key === "Enter" && !ev.shiftKey) {
       ev.preventDefault();
       $(button).click();

@@ -15,6 +15,7 @@ from typing import Any
 
 from .. import selezione as selezione_mod
 from ..config import Budgets
+from ..evidenze import mostra_registro
 from ..context import compact_result
 from ..jsonsafe import JsonBoundaryError, loads_object
 from ..textutils import estimate_tokens, strip_think
@@ -252,6 +253,9 @@ def copie_superate(
                 continue
             fp = str(args["filepath"]).replace("\\", "/").lstrip("./")
             intera = not (args.get("start_line") or args.get("end_line"))
+            if nome == "read_file" and '"invariato"' in str(esito.get("content")):
+                # Il rinvio alla copia precedente non la sostituisce.
+                continue
             eventi.append((pos, fp, nome, intera))
             if nome == "read_file" and pos in zona:
                 letture.append((pos, fp, intera))
@@ -382,7 +386,10 @@ def build_api_messages(
             # blocchi di sistema in testa, e un riassunto che finisce nel
             # prefisso lo fa divergere ad ogni compattazione -- proprio la
             # spesa che la compattazione doveva evitare.
-            api.append({"role": "user", "content": msg.get("content", "")})
+            testo = msg.get("content", "")
+            if msg.get("evidenze"):
+                testo += mostra_registro(msg["evidenze"], ui_messages[idx + 1:])
+            api.append({"role": "user", "content": testo})
 
         elif role == "assistant":
             content = msg.get("content") or ""

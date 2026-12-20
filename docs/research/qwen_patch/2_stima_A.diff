@@ -1,0 +1,18 @@
+--- a/core/textutils.py
++++ b/core/textutils.py
+@@ -351,6 +351,15 @@
+     total = 0
+     for msg in messages:
+         total += 4  # overhead per messaggio (role, delimitatori del template)
++        images = msg.get("images")
++        if isinstance(images, list):
++            # Le immagini non passano dal tokenizer testuale: si conta una
++            # stima fissa di 1000 token ciascuna, altrimenti la finestra
++            # sottostima pesantemente le conversazioni con allegati.
++            total += 1000 * len(images)
++        tool_call_id = msg.get("tool_call_id")
++        if tool_call_id:
++            total += estimate_tokens(str(tool_call_id))
+         content = msg.get("content")
+         if isinstance(content, str):
+             total += estimate_tokens(content)

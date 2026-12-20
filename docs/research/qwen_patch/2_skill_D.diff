@@ -1,0 +1,38 @@
+--- a/core/skills.py
++++ b/core/skills.py
+@@ -71,16 +71,17 @@
+     def combacia(self, richiesta: str) -> bool:
+         """La richiesta nomina uno dei termini di questa skill?
+ 
+-        Confronto a inizio parola e non per sottostringa: cercando "test" si
+-        prenderebbe "contesto", e una skill caricata a sproposito costa il
+-        doppio -- i suoi token piu' l'attenzione che ruba a quelli veri.
++        Confronto a parola intera e non per sottostringa: cercando "test" si
++        prenderebbe "contesto" (o "testo"), e una skill caricata a sproposito
++        costa il doppio -- i suoi token piu' l'attenzione che ruba a quelli
++        veri. Confine di parola su entrambi i lati, punteggiatura inclusa.
+         """
+         testo = richiesta.lower()
+         for termine in self.termini:
+             termine = termine.strip().lower()
+             if not termine:
+                 continue
+-            if re.search(rf"(?<!\w){re.escape(termine)}", testo):
++            if re.search(rf"(?<!\w){re.escape(termine)}(?!\w)", testo):
+                 return True
+         return False
+ 
+@@ -149,8 +150,12 @@
+     for skill in skills:
+         if not skill.combacia(richiesta):
+             continue
+-        if len(scelte) >= MAX_SKILL_ATTIVE or speso + len(skill.corpo) > MAX_TOTALE_CHARS:
++        if len(scelte) >= MAX_SKILL_ATTIVE:
+             break
++        if speso + len(skill.corpo) > MAX_TOTALE_CHARS:
++            # Troppo grande per il budget: si salta questa e si continua con
++            # le successive, che potrebbero entrarci comunque.
++            continue
+         scelte.append(skill)
+         speso += len(skill.corpo)
+     return scelte

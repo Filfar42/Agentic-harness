@@ -358,6 +358,20 @@ const IMP_SEZIONI = [
             cerca: 'background attesa comandi test notifica paralleli asincrono',
           },
           {
+            k: 'prova_patch', tipo: 'interruttore', etichetta: 'Confronto di patch in Docker',
+            descr: 'Solo con la sandbox Docker. Un tool in più, prova_patch: il modello propone fino a '
+              + 'tre modifiche e un test, l\'harness le prova da sole e combinate su copie isolate. '
+              + 'Spento di serie: nelle prove Qwen non lo sceglieva da solo.',
+            cerca: 'prova_patch patch confronto ipotesi docker combinazione',
+          },
+          {
+            k: 'controprove_automatiche', tipo: 'interruttore', etichetta: 'Controprove automatiche',
+            descr: 'Solo con la sandbox Docker. Dopo una modifica Python il modello genera una sonda '
+              + 'pytest che gira su una copia isolata; se fallisce, il turno si riapre. Spente di '
+              + 'serie: nelle prove non hanno migliorato i risultati.',
+            cerca: 'controprove sonde proprieta controesempio pytest docker',
+          },
+          {
             k: 'lavoratori', tipo: 'interruttore', etichetta: 'Lavoratori con perimetro',
             descr: 'Solo nel profilo capace. Il modello può affidare un pezzo chiuso del lavoro a un '
               + 'aiutante che scrive solo nei file indicati e gli torna un referto con i file '

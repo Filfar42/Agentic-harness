@@ -1,0 +1,22 @@
+--- a/pkg/version.py
++++ b/pkg/version.py
+@@ -265,7 +265,7 @@
+ 
+ 
+ # Validation pattern for local version in replace()
+-_LOCAL_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", re.IGNORECASE)
++_LOCAL_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", re.IGNORECASE | re.ASCII)
+ 
+ # Fast path: If a version has only digits and dots then we
+ # can skip the regex and parse it as a release segment
+@@ -379,7 +379,9 @@
+     :meta hide-value:
+     """
+ 
+-    _regex = re.compile(r"\s*" + VERSION_PATTERN + r"\s*", re.VERBOSE | re.IGNORECASE)
++    _regex = re.compile(
++        r"\s*" + VERSION_PATTERN + r"\s*", re.VERBOSE | re.IGNORECASE | re.ASCII
++    )
+ 
+     _epoch: int
+     _release: tuple[int, ...]

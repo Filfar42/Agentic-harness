@@ -1,0 +1,24 @@
+--- a/core/skills.py
++++ b/core/skills.py
+@@ -80,7 +80,7 @@
+             termine = termine.strip().lower()
+             if not termine:
+                 continue
+-            if re.search(rf"(?<!\w){re.escape(termine)}", testo):
++            if re.search(rf"(?<!\w){re.escape(termine)}(?!\w)", testo):
+                 return True
+         return False
+ 
+@@ -149,8 +149,11 @@
+     for skill in skills:
+         if not skill.combacia(richiesta):
+             continue
+-        if len(scelte) >= MAX_SKILL_ATTIVE or speso + len(skill.corpo) > MAX_TOTALE_CHARS:
++        if len(scelte) >= MAX_SKILL_ATTIVE:
+             break
++        if speso + len(skill.corpo) > MAX_TOTALE_CHARS:
++            # Non entra: salta questa ma le successive possono stare nel budget residuo.
++            continue
+         scelte.append(skill)
+         speso += len(skill.corpo)
+     return scelte

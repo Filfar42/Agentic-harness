@@ -1,0 +1,144 @@
+{
+  "id": "2_skill_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 11.72,
+  "steps": 4,
+  "reason": "completed",
+  "input": 32770,
+  "output": 2683,
+  "calls": 5,
+  "missing": 0,
+  "passed": 7,
+  "checks": {
+    "test_bug.py::test_term": "passed",
+    "test_bug.py::test_budget": "passed",
+    "test_extra.py::test_left": "passed",
+    "test_extra.py::test_unicode": "passed",
+    "test_extra.py::test_symbols": "passed",
+    "test_extra.py::test_capacity": "passed",
+    "test_extra.py::test_exact_budget": "passed"
+  },
+  "intact": true,
+  "changed_lines": 7,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.008
+    },
+    {
+      "step": 2,
+      "tool": "edit_files",
+      "ok": true,
+      "seconds": 0.013
+    },
+    {
+      "step": 3,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.011
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 3.151,
+      "command": "cd /work && python -m pytest test_bug.py -v",
+      "controprova": {
+        "file": "test_bug.py",
+        "sonde": 3,
+        "stato": "controesempio",
+        "funzioni": {
+          "test_sonda_budget_piccola_seguono_dopo_grande": "def test_sonda_budget_piccola_seguono_dopo_grande():\n    a, b, c = skill(\"a\", 100), skill(\"b\", 3500), skill(\"c\", 100)\n    assert scegli([a, b, c], \"test\") == [a, c]",
+          "test_sonda_ordine_preservato_tra_salto": "def test_sonda_ordine_preservato_tra_salto():\n    a, b, c, d = skill(\"a\", 100), skill(\"b\", 3500), skill(\"c\", 100), skill(\"d\", 100)\n    risultato = scegli([a, b, c, d], \"test\")\n    assert risultato == [a, c, d]\n    assert risultato == sorted(risultato, key=lambda s: [a, b, c, d].index(s))"
+        },
+        "errori": {
+          "test_sonda_ordine_preservato_tra_salto": "assert [Skill(nome='..., origine='')] == [Skill(nome='..., origine='')]\n  \n  At index 1 diff: Skill(nome='b', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "test_sonda_budget_piccola_seguono_dopo_grande": "assert [Skill(nome='..., origine='')] == [Skill(nome='..., origine='')]\n  \n  At index 1 diff: Skill(nome='b', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "motivo": "più condizioni",
+        "secondi": 2.125
+      }
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 13.048,
+    "percent": 0.111
+  },
+  "controprove": [
+    {
+      "stato": "controesempio",
+      "motivo": "più condizioni",
+      "secondi": 2.125
+    }
+  ],
+  "probe_usage": {
+    "calls": 1,
+    "completed": 1,
+    "error": 0,
+    "interrupted": 0,
+    "input_tokens_estimated": 593,
+    "schema_tokens_estimated": 0,
+    "output_tokens_estimated": 179,
+    "wall_time_ms": 713.404,
+    "usage_reported_calls": 1,
+    "usage_missing_calls": 0,
+    "usage_input_tokens": 585,
+    "usage_output_tokens": 253,
+    "usage_total_tokens": 838,
+    "usage_input_reported_calls": 1,
+    "usage_output_reported_calls": 1,
+    "usage_total_reported_calls": 1,
+    "prompt_tokens": 585,
+    "completion_tokens": 253,
+    "total_tokens": null,
+    "cached_tokens": 0,
+    "reasoning_tokens": null,
+    "prompt_eval_ms": 145,
+    "eval_ms": 551,
+    "total_ms": 696,
+    "load_ms": null,
+    "draft_n": 226,
+    "draft_accepted": 183,
+    "prompt_processed_tokens": 585,
+    "prompt_tokens_reported_calls": 1,
+    "completion_tokens_reported_calls": 1,
+    "total_tokens_reported_calls": 0,
+    "cached_tokens_reported_calls": 1,
+    "reasoning_tokens_reported_calls": 0,
+    "prompt_eval_ms_reported_calls": 1,
+    "eval_ms_reported_calls": 1,
+    "total_ms_reported_calls": 1,
+    "load_ms_reported_calls": 0,
+    "draft_n_reported_calls": 1,
+    "draft_accepted_reported_calls": 1,
+    "prompt_processed_tokens_reported_calls": 1
+  }
+}

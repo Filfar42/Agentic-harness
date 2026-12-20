@@ -1,0 +1,175 @@
+{
+  "id": "2_riletture_G",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 52.73,
+  "steps": 10,
+  "reason": "max_steps",
+  "input": 162483,
+  "output": 14356,
+  "calls": 11,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_subset": "passed",
+    "test_bug.py::test_edit": "passed",
+    "test_extra.py::test_union": "passed",
+    "test_extra.py::test_same_text_other_line": "passed",
+    "test_extra.py::test_other_file": "passed",
+    "test_extra.py::test_range_without_args": "failed",
+    "test_extra.py::test_cache": "passed"
+  },
+  "intact": true,
+  "changed_lines": 37,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 2,
+      "tool": "manage_plan",
+      "ok": true,
+      "seconds": 0.001
+    },
+    {
+      "step": 2,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 1.196,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -20"
+    },
+    {
+      "step": 3,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.014
+    },
+    {
+      "step": 4,
+      "tool": "manage_plan",
+      "ok": true,
+      "seconds": 0.0
+    },
+    {
+      "step": 5,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.015
+    },
+    {
+      "step": 5,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.012
+    },
+    {
+      "step": 6,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.012
+    },
+    {
+      "step": 6,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.012
+    },
+    {
+      "step": 7,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 0.782,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -10"
+    },
+    {
+      "step": 8,
+      "tool": "edit_files",
+      "ok": false,
+      "seconds": 0.033
+    },
+    {
+      "step": 9,
+      "tool": "manage_plan",
+      "ok": true,
+      "seconds": 0.0
+    },
+    {
+      "step": 9,
+      "tool": "edit_files",
+      "ok": true,
+      "seconds": 0.012
+    },
+    {
+      "step": 9,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 2.08,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -10",
+      "controprova": {
+        "file": "test_bug.py",
+        "sonde": 2,
+        "stato": "controesempio",
+        "funzioni": {
+          "test_sonda_rappresentazioni_subset": "def test_sonda_rappresentazioni_subset():\n\n    def _sonda_read(a, n, start, text, file='a.py'):\n        end = start + len(text.splitlines()) - 1\n        return a.registra_passo(n, [Chiamata('read_file', {'filepath': file}, True, {'filepath': file, 'range': f'{start}-{end}', 'content': text})])\n    a = Avanzamento()\n    assert read(a, 1, 1, 'x\\ny')\n    assert not _sonda_read(a, 2, 2, 'y')\n    assert a.diagnosi.forma == 'rilettura'"
+        },
+        "errori": {
+          "test_sonda_rappresentazioni_subset": "assert not True\n +  where True = <function test_sonda_rappresentazioni_subset.<locals>._sonda_read>(Avanzamento(senza_progresso=0, passi=2, ultimo_progresso=2, riorientato=False, avvisato=False, letti=set(), righe_vist...f"
+        },
+        "motivo": "pytest fallito dopo modifica",
+        "secondi": 1.297
+      }
+    },
+    {
+      "step": 10,
+      "tool": "manage_plan",
+      "ok": true,
+      "seconds": 0.0
+    },
+    {
+      "step": 10,
+      "tool": "manage_plan",
+      "ok": true,
+      "seconds": 0.0
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 12.213,
+    "percent": 0.023
+  },
+  "controprove": [
+    {
+      "stato": "controesempio",
+      "motivo": "pytest fallito dopo modifica",
+      "secondi": 1.297
+    }
+  ],
+  "probe_usage": {}
+}

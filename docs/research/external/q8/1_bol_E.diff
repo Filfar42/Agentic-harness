@@ -1,0 +1,20 @@
+--- a/boltons/iterutils.py
++++ b/boltons/iterutils.py
+@@ -158,7 +158,7 @@
+     if maxsplit is not None:
+         maxsplit = int(maxsplit)
+         if maxsplit == 0:
+-            yield [src]
++            yield list(src)
+             return
+ 
+     if callable(sep):
+@@ -453,7 +453,7 @@
+     with the last item of the last pair being equal to *end*. 
+ 
+     >>> list(pairwise_iter(range(3), end=None))
+-    [(0, 1), (1, 2), (2, None)]    
++    [(0, 1), (1, 2), (2, None)]
+ 
+     This way, *end* values can be useful as sentinels to signal the end
+     of the iterable. For infinite iterators, setting *end* has no effect.

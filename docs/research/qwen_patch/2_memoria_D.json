@@ -1,0 +1,75 @@
+{
+  "id": "2_memoria_D",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 6.12,
+  "steps": 4,
+  "reason": "completed",
+  "input": 30564,
+  "output": 1270,
+  "calls": 4,
+  "missing": 0,
+  "passed": 8,
+  "checks": {
+    "test_bug.py::test_ambiguous": "passed",
+    "test_bug.py::test_middle": "passed",
+    "test_bug.py::test_prefix": "passed",
+    "test_extra.py::test_id": "passed",
+    "test_extra.py::test_exact_first": "passed",
+    "test_extra.py::test_empty": "passed",
+    "test_extra.py::test_ambiguous_other": "passed",
+    "test_extra.py::test_partial_id": "passed"
+  },
+  "intact": true,
+  "changed_lines": 34,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 2,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.022
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.121,
+      "command": "cd /work && python -m pytest test_bug.py -q"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 11.263,
+    "percent": 0.184
+  }
+}

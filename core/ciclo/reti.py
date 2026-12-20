@@ -381,6 +381,7 @@ MOTIVI_RIAPERTURA = {
     "troncato": "la risposta e' stata tagliata",
     "pensiero": "il ragionamento e' stato interrotto",
     "revisione": "il revisore ha trovato casi limite che falliscono",
+    "controprova": "una controprova isolata ha trovato un possibile caso limite",
     "attesa_comandi": "ci sono comandi ancora in corso in background",
 }
 
@@ -462,11 +463,41 @@ def note_dopo_tool(c: ContestoDopo) -> list[Nota]:
     # vuoto in corso (file che torna indietro, errore che si ripete, chiamata
     # rifatta). Prima erano tre reti, ognuna col suo contatore sul turno intero.
     diagnosi = st.avanzamento.diagnosi if st.avanzamento.da_avvisare else None
+    r = st.avanzamento.riletture_passo
+    if c.monitor and st.avanzamento.recupero_in_corso and ancora:
+        note.append(Nota("recupero_lettura", (
+            f"Hai recuperato {r.righe} righe da {r.assenti} letture che non erano "
+            "più interamente visibili. Usa ora il risultato per il punto aperto, "
+            "prima che esca dal contesto. Evita un altro giro di letture."
+        )))
     if diagnosi is not None and ancora:
         st.avanzamento.avvisato = True
         st.segna(diagnosi.forma)
-        note.append(Nota(diagnosi.forma, _TESTI_DIAGNOSI[diagnosi.forma].format(
-            oggetto=diagnosi.oggetto, quante=diagnosi.quante)))
+        avviso = _TESTI_DIAGNOSI[diagnosi.forma].format(
+            oggetto=diagnosi.oggetto, quante=diagnosi.quante)
+        if c.monitor and r.presenti:
+            prefisso = (f"Hai gia' chiamato `{diagnosi.oggetto}`. "
+                        if diagnosi.forma == "ripetizione" else "")
+            avviso = (
+                f"{prefisso}Stai rileggendo righe di `{r.file_presente}` già disponibili "
+                "nel contesto. Usa il testo che hai per produrre un risultato verificabile. "
+                "Se manca un dettaglio, cerca solo quel simbolo."
+            )
+        elif c.monitor and r.assenti:
+            avviso = (
+                f"Stai rileggendo righe di `{r.file_assente}` uscite dal contesto. "
+                "Hai già esaminato questo codice nel turno. Scegli un solo caso aperto "
+                "e usa adesso le righe appena recuperate per verificarlo. Evita di "
+                "ricaricare interi file o di passare a cat e sed."
+            )
+        elif diagnosi.forma == "rilettura" and st.avanzamento.stampe_shell:
+            avviso = (
+                f"Hai gia' richiesto la lettura di {diagnosi.oggetto}. Cambiare strumento "
+                "o riordinare cat e sed non conserva il testo. Scegli un solo caso "
+                "ancora aperto e usa quanto hai visto per verificarlo ora, senza "
+                "ricominciare la ricognizione. Se manca codice cerca il solo simbolo necessario."
+            )
+        note.append(Nota(diagnosi.forma, avviso))
     if (
         c.require_plan and c.enable_nudge and st.multi_step and not st.scattata("piano")
         and not c.tool_ctx.plan and ancora
@@ -484,8 +515,20 @@ def note_dopo_tool(c: ContestoDopo) -> list[Nota]:
         st.avanzamento.riorientato = True
         st.uscita_concessa = True
         ultime = "; ".join(st.avanzamento.ultime[-4:]) or "nessuna"
-        note.append(Nota("riorienta", RIORIENTA_NUDGE.format(
-            passi=st.avanzamento.senza_progresso, ultime=ultime)))
+        testo = RIORIENTA_NUDGE.format(passi=st.avanzamento.senza_progresso, ultime=ultime)
+        if st.avanzamento.sole_letture >= st.avanzamento.senza_progresso:
+            piano = getattr(c.tool_ctx, "plan", None)
+            corrente = getattr(piano, "current", None) or next(iter(_aperti(piano)), None)
+            obiettivo = getattr(corrente, "text", "") or "il primo requisito ancora aperto"
+            testo = (
+                f"Negli ultimi {st.avanzamento.senza_progresso} passi non e' cambiato niente "
+                f"di verificabile. Ultime chiamate: {ultime}. Stai ripetendo letture. Concentrati su: {obiettivo}. "
+                "Usa gli esiti gia' disponibili. Nel prossimo passo produci una prova nuova "
+                "(ad esempio un caso minimo che riproduca il problema) oppure applica "
+                "la modifica gia' individuata, se autorizzata. Se manca un dettaglio, "
+                "cerca solo quello. Se hai concluso, rispondi con le prove disponibili."
+            )
+        note.append(Nota("riorienta", testo))
     return note
 
 

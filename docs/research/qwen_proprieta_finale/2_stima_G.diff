@@ -1,0 +1,20 @@
+--- a/core/textutils.py
++++ b/core/textutils.py
+@@ -351,6 +351,17 @@
+     total = 0
+     for msg in messages:
+         total += 4  # overhead per messaggio (role, delimitatori del template)
++        name = msg.get("name")
++        if name:
++            total += estimate_tokens(str(name))
++        tool_call_id = msg.get("tool_call_id")
++        if tool_call_id:
++            total += estimate_tokens(str(tool_call_id))
++        images = msg.get("images")
++        if isinstance(images, list):
++            # Ogni allegato costa ~1000 token a prescindere dal contenuto:
++            # ignorarli sottostimava la finestra sulle conversazioni multimodali.
++            total += 1000 * len(images)
+         content = msg.get("content")
+         if isinstance(content, str):
+             total += estimate_tokens(content)

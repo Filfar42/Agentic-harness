@@ -1,0 +1,78 @@
+--- a/core/ciclo/avanzamento.py
++++ b/core/ciclo/avanzamento.py
+@@ -207,6 +207,12 @@
+     avvisato: bool = False
+     # Effetti gia' visti.
+     letti: set[str] = field(default_factory=set)
++    # Per ogni file, le righe gia' lette come (numero, impronta del contenuto):
++    # rileggere la stessa posizione con lo stesso contenuto non e' progresso,
++    # anche se gli intervalli di ``read_file`` cambiano.
++    viste_righe: dict[str, set[tuple[int, str]]] = field(default_factory=dict)
++    # Quante volte ogni file e' stato rilettura, per la diagnosi.
++    riletture: dict[str, int] = field(default_factory=dict)
+     impronte: dict[str, set[str]] = field(default_factory=dict)
+     ultima_impronta: dict[str, str] = field(default_factory=dict)
+     ritorni: dict[str, int] = field(default_factory=dict)
+@@ -301,7 +307,7 @@
+                      for f in esito.get("files") or [] if isinstance(f, dict)]
+             return any(nuovi)
+ 
+-        progresso = self._effetto_nuovo(nome, args, esito)
++        progresso = self._effetto_nuovo(nome, args, esito, forme)
+         if not progresso and vista >= 2 and nome not in CONTABILITA:
+             forme.append(Diagnosi("ripetizione", nome, vista))
+         return progresso
+@@ -321,11 +327,12 @@
+             self._cambia_disco()
+         return nuovo
+ 
+-    def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any]) -> bool:
++    def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any],
++                       forme: list[Diagnosi] | None = None) -> bool:
+         if nome == "read_files":
+             richieste = args.get("files") if isinstance(args.get("files"), list) else []
+             letti = [
+-                self._effetto_nuovo("read_file", r if isinstance(r, dict) else {}, e)
++                self._effetto_nuovo("read_file", r if isinstance(r, dict) else {}, e, forme)
+                 for r, e in zip(richieste, esito.get("files") or [], strict=False)
+                 if isinstance(e, dict) and "error" not in e
+             ]
+@@ -336,11 +343,24 @@
+             # prima, cioe' niente di nuovo per definizione.
+             if not percorso or esito.get("status") == "invariato":
+                 return False
+-            porzione = f"{args.get('start_line', '')}-{args.get('end_line', '')}"
+-            chiave = f"{percorso}:{porzione}:{_impronta(esito.get('content'))}"
+-            if chiave in self.letti:
+-                return False
+-            self.letti.add(chiave)
++            contenuto = esito.get("content")
++            righe = contenuto.splitlines() if isinstance(contenuto, str) else []
++            try:
++                inizio = int(args.get("start_line") or 1)
++            except (TypeError, ValueError):
++                inizio = 1
++            # Progresso solo se il file mostra una posizione o un contenuto
++            # nuovo: le righe si confrontano per (numero, impronta), cosi'
++            # cambiare gli intervalli di lettura non basta a far conto.
++            viste = self.viste_righe.setdefault(percorso, set())
++            nuove = {(inizio + i, _impronta(linea)) for i, linea in enumerate(righe)} - viste
++            if not nuove:
++                volte = self.riletture.get(percorso, 0) + 1
++                self.riletture[percorso] = volte
++                if forme is not None:
++                    forme.append(Diagnosi("rilettura", percorso, volte))
++                return False
++            viste.update(nuove)
+             return True
+         if nome == "search_files":
+             trovati = esito.get("match_count")
+@@ -429,7 +449,7 @@
+         un file che torna indietro, poi un errore che si ripete, poi una
+         chiamata rifatta. Una serie senza forma riconoscibile non ha diagnosi.
+         """
+-        for forma in ("oscillazione", "stallo", "ripetizione"):
++        for forma in ("oscillazione", "stallo", "ripetizione", "rilettura"):
+             candidati = [d for d in self.forme if d.forma == forma]
+             if candidati:
+                 return max(candidati, key=lambda d: d.quante)

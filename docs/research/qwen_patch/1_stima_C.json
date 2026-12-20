@@ -1,0 +1,87 @@
+{
+  "id": "1_stima_C",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 7.04,
+  "steps": 6,
+  "reason": "completed",
+  "input": 42031,
+  "output": 663,
+  "calls": 6,
+  "missing": 0,
+  "passed": 7,
+  "checks": {
+    "test_bug.py::test_images": "passed",
+    "test_bug.py::test_id": "passed",
+    "test_extra.py::test_name": "passed",
+    "test_extra.py::test_combination": "passed",
+    "test_extra.py::test_type": "passed",
+    "test_extra.py::test_calls": "passed",
+    "test_extra.py::test_segments": "passed"
+  },
+  "intact": true,
+  "changed_lines": 5,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "step": 1,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "step": 2,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "step": 3,
+      "tool": "prova_patch",
+      "ok": true,
+      "seconds": 2.294,
+      "report": "{\"test\": \"test_bug.py\", \"snapshot\": \"a582e98dee4593c9f5171ceb3f2b26f0005021c419dbc39b6009686bfcc700ef\", \"test_raccolti\": 2, \"falliti_originale\": 2, \"prove\": [{\"indici\": [1], \"riparati\": 2, \"regressioni\": 0, \"esempi\": [\"test_bug.py::test_id\", \"test_bug.py::test_images\"]}], \"esempi_falliti\": [\"test_bug.py::test_id\", \"test_bug.py::test_images\"], \"minima_confermata\": [1], \"applicata\": false, \"next_step\": \"Indici da 1. Applica solo le modifiche indicate con edit_files e verifica nel workspace con run_command.\"}"
+    },
+    {
+      "step": 4,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.013
+    },
+    {
+      "step": 5,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.141,
+      "command": "cd /work && python -m pytest test_bug.py -q"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 6.079,
+    "percent": 0.086
+  }
+}

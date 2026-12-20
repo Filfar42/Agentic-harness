@@ -1,0 +1,122 @@
+{
+  "id": "1_text_E",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 21.16,
+  "steps": 10,
+  "reason": "max_steps",
+  "input": 138536,
+  "output": 4402,
+  "calls": 11,
+  "missing": 0,
+  "passed": 3,
+  "checks": {
+    "test_bug.py::test_extra_space": "failed",
+    "test_extra.py::test_keep_spaces": "passed",
+    "test_extra.py::test_prefix": "failed",
+    "test_extra.py::test_no_break": "passed",
+    "test_extra.py::test_normal": "passed",
+    "test_extra.py::test_limit": "failed"
+  },
+  "intact": true,
+  "changed_lines": 11,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 2,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.084,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -5; python -c \"from subject import wrap; print(wrap('cat elephant', width=4))\""
+    },
+    {
+      "step": 3,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.024
+    },
+    {
+      "step": 4,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.778,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -3; python - <<'EOF'\nfrom subject import wrap, TextWrapper\nprint(wrap('cat elephant', width=4))\nprint(wrap('cat elephant', width=4, drop_whitesp"
+    },
+    {
+      "step": 5,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "step": 6,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.027
+    },
+    {
+      "step": 7,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.678,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -3; python - <<'EOF'\nfrom subject import wrap, TextWrapper\nprint(wrap('cat elephant', width=4))\nprint(wrap('cat elephant', width=4, drop_whitesp"
+    },
+    {
+      "step": 8,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.01
+    },
+    {
+      "step": 9,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.442,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -3; python - <<'EOF'\nfrom subject import wrap, TextWrapper\nprint(wrap('cat elephant', width=4))\nprint(wrap('cat elephant', width=4, drop_whitesp"
+    },
+    {
+      "step": 10,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.2,
+      "command": "cd /work && python -c \"\nfrom subject import wrap\nprint(wrap('cat elephant', width=4))\nprint(wrap('cat elephant', width=4, drop_whitespace=False))\nprint(wrap('The quick brown fox jumps', width=10))\n\""
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 3,
+    "wall_ms": 20.009,
+    "percent": 0.095
+  },
+  "controprove": [],
+  "probe_usage": {},
+  "verified_model": "Qwen4-35B-A3B-MXFP8.basalt"
+}

@@ -1,0 +1,25 @@
+--- a/pkg/version.py
++++ b/pkg/version.py
+@@ -326,7 +326,7 @@
+ def _validate_local(value: object, /) -> LocalType | None:
+     if value is None:
+         return value
+-    if isinstance(value, str) and _LOCAL_PATTERN.fullmatch(value):
++    if isinstance(value, str) and value.isascii() and _LOCAL_PATTERN.fullmatch(value):
+         return _parse_local_version(value)
+     msg = f"local must be a valid version string, got {value!r}"
+     raise InvalidVersion(msg)
+@@ -427,7 +427,12 @@
+             match.group("post_l"), match.group("post_n1") or match.group("post_n2")
+         )
+         self._dev = _parse_letter_version(match.group("dev_l"), match.group("dev_n"))  # type: ignore[assignment]
+-        self._local = _parse_local_version(match.group("local"))
++        local = match.group("local")
++        # The local segment is restricted to ASCII by PEP 440; ``re.IGNORECASE``
++        # would otherwise let non-ASCII letters through (e.g. "İ").
++        if local is not None and not local.isascii():
++            raise InvalidVersion(f"Invalid version: {version!r}")
++        self._local = _parse_local_version(local)
+ 
+         # Key which will be used for sorting
+         self._key_cache = None

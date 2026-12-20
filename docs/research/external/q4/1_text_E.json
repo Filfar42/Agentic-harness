@@ -1,0 +1,116 @@
+{
+  "id": "1_text_E",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 36.73,
+  "steps": 10,
+  "reason": "max_steps",
+  "input": 123976,
+  "output": 9839,
+  "calls": 10,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_extra_space": "passed",
+    "test_extra.py::test_keep_spaces": "passed",
+    "test_extra.py::test_prefix": "passed",
+    "test_extra.py::test_no_break": "passed",
+    "test_extra.py::test_normal": "passed",
+    "test_extra.py::test_limit": "passed"
+  },
+  "intact": true,
+  "changed_lines": 12,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "step": 2,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.938,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -5; python -c \"import textwrap; print(textwrap.wrap('cat elephant', 4))\""
+    },
+    {
+      "step": 3,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.012
+    },
+    {
+      "step": 4,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 0.563,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -2 && python -c \"\nfrom subject import wrap\nprint(wrap('cat elephant',4))\nprint(wrap('cat elephant',4,drop_whitespace=False))\nprint(wrap('ab cdef"
+    },
+    {
+      "step": 5,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.011
+    },
+    {
+      "step": 6,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "step": 7,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.586,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -2 && python -c \"\nfrom subject import wrap\nprint(wrap('cat elephant',4))\nprint(wrap('cat elephant',4,drop_whitespace=False))\nprint(wrap('ab cdef"
+    },
+    {
+      "step": 8,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.37,
+      "command": "cd /work && python -m pytest test_bug.py -q"
+    },
+    {
+      "step": 10,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.589,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -2 && python -c \"\nfrom subject import wrap\nprint(wrap('cat elephant',4))\nprint(wrap('cat elephant',4,drop_whitespace=False))\nprint(wrap('ab cdef"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 5.49,
+    "percent": 0.015
+  },
+  "controprove": [],
+  "probe_usage": {},
+  "verified_model": "Qwen4-35B-A3B-NVFP4.basalt"
+}

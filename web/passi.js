@@ -142,6 +142,10 @@
       titolo: (a) => a.pattern,
       frase: (a) => `cerca "${tronca(a.pattern, 22)}"`,
     },
+    prova_patch: {
+      icona: 'esegui', verbo: 'Confronta patch', oggetto: (a) => tronca(a.test, 90),
+      frase: (a) => `confronta patch su ${tronca(a.test, 30)}`,
+    },
     run_command: {
       icona: 'esegui', verbo: 'Esegue', oggetto: (a) => tronca(a.command, 120), titolo: (a) => a.command,
       frase: (a) => `esegue ${tronca(a.command, 30)}`,
@@ -287,6 +291,12 @@
 
     const tempo = durata(secondi);
     const errore = r && r.error ? String(r.error) : '';
+    if (nome === 'prova_patch' && r && !errore) {
+      const scelta = r.minima_confermata;
+      dati.meta = Array.isArray(scelta) ? `confermata ${scelta.join(' + ')} · non applicata`
+        : 'nessuna combinazione confermata';
+      return dati;
+    }
     if (nome === 'run_command' && r && !errore) {
       const codice = r.returncode;
       const esito = String(r.esito || (codice === 0 ? 'ok' : ''));
@@ -440,6 +450,16 @@
           nota: r.truncated ? 'elenco tagliato dal tool' : '',
         };
       }
+    }
+    if (nome === 'prova_patch' && Array.isArray(r?.prove) && !r.error) {
+      return {
+        tipo: 'elenco', testa: String(r.test || a.test || 'pytest'),
+        righe: r.prove.map(p => ({
+          t: `${p.indici.join(' + ')} · ${p.riparati} ${p.riparati === 1 ? 'riparato' : 'riparati'}` +
+            ` · ${p.regressioni} ${p.regressioni === 1 ? 'regressione' : 'regressioni'}`,
+        })),
+        nota: 'Prove su copie isolate. Workspace invariato.',
+      };
     }
     if (nome === 'run_command' && r) {
       const uscita = [r.stdout, r.stderr ? `--- stderr ---\n${r.stderr}` : '', r.output && !r.stdout && !r.stderr ? r.output : '']

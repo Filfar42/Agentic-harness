@@ -1,0 +1,24 @@
+--- a/subject.py
++++ b/subject.py
+@@ -296,16 +296,16 @@
+                 else:
+                     break
+ 
++            # If the last chunk on this line is all whitespace, drop it.
++            if self.drop_whitespace and cur_line and cur_line[-1].strip() == '':
++                cur_len -= len(cur_line[-1])
++                del cur_line[-1]
++
+             # The current line is full, and the next chunk is too big to
+             # fit on *any* line (not just this one).
+             if chunks and len(chunks[-1]) > width:
+                 self._handle_long_word(chunks, cur_line, cur_len, width)
+                 cur_len = sum(map(len, cur_line))
+-
+-            # If the last chunk on this line is all whitespace, drop it.
+-            if self.drop_whitespace and cur_line and cur_line[-1].strip() == '':
+-                cur_len -= len(cur_line[-1])
+-                del cur_line[-1]
+ 
+             if cur_line:
+                 if (self.max_lines is None or

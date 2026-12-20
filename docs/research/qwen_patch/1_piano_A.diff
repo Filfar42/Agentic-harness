@@ -1,0 +1,23 @@
+--- a/core/plan.py
++++ b/core/plan.py
+@@ -255,6 +255,20 @@
+                 "orientarsi non a elencare ogni comando."
+             )
+ 
++        # Il punto in corso non puo' sparire: se la nuova lista non lo
++        # contiene, la riscrittura viene rifiutata qui, prima di toccare
++        # ``self.steps``, e il piano resta intatto. Riordinare e' lecito
++        # (l'attivo sopravvive al riordino perche' l'oggetto viene riusato),
++        # cancellarlo mentre ci si lavora no.
++        corrente = self.current
++        if corrente is not None and corrente not in nuovi_aperti:
++            raise PlanError(
++                f"Il punto {corrente.id} ('{corrente.text}') e' ancora in corso: "
++                "la nuova lista lo omette. Tienilo tra i punti (l'ordine e' "
++                "libero) oppure chiudilo prima con action='complete' "
++                "(o 'skip')."
++            )
++
+         # Il taglio della storia cade sui piu' vecchi, non sui piu' recenti: se
+         # qualcosa deve uscire, esce quello che serve meno a capire dove siamo.
+         self.steps = chiusi[-MAX_CLOSED_KEPT:] + nuovi_aperti

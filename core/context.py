@@ -5,6 +5,7 @@ import json
 from typing import Any
 
 from .config import Budgets
+from .evidenze import estratto_file
 
 
 REFERENCE_KEYS = frozenset({"deposito", "stdout_deposito", "stderr_deposito", "artifact_path"})
@@ -88,7 +89,20 @@ def compact_result(raw: str, *, full: bool, budgets: Budgets) -> str:
             metadata_left = max(0, metadata_left - len(json.dumps(bounded, ensure_ascii=False)))
         kept[key] = bounded
         changed |= bounded != value
-    is_read = "content" in payload and "filepath" in payload
+    lettura_batch = isinstance(payload.get("files"), list) and any(
+        isinstance(f, dict) and "content" in f and "filepath" in f for f in payload["files"]
+    )
+    if lettura_batch and not full:
+        # Anche tra due checkpoint una lettura multipla deve restare localizzabile.
+        estratti = []
+        for f in payload["files"][:12]:
+            if isinstance(f, dict):
+                voce = {k: f[k] for k in ("filepath", "range", "truncated", "status", "error") if k in f}
+                voce["estratti"] = estratto_file(f)[:1]
+                estratti.append(voce)
+        kept["files"] = _bounded(estratti, 1200)
+        changed = True
+    is_read = lettura_batch or ("content" in payload and "filepath" in payload)
     limit = budgets.read_file_max_chars if is_read else budgets.tool_result_max_chars
     remaining = max(0, limit) if full else 1500
     # Errori e stderr precedono gli output di successo nell'assegnazione.

@@ -1,0 +1,82 @@
+{
+  "1_memoria_E": {
+    "reason": "pi\u00f9 condizioni",
+    "added": 21
+  },
+  "1_memoria_F": {
+    "reason": "pi\u00f9 condizioni",
+    "added": 19
+  },
+  "1_piano_E": {
+    "reason": "",
+    "added": 8
+  },
+  "1_piano_F": {
+    "reason": "",
+    "added": 8
+  },
+  "1_riletture_E": {
+    "reason": "pi\u00f9 condizioni",
+    "added": 45
+  },
+  "1_riletture_F": {
+    "reason": "pi\u00f9 condizioni",
+    "added": 28
+  },
+  "1_skill_E": {
+    "reason": "",
+    "added": 2
+  },
+  "1_skill_F": {
+    "reason": "pi\u00f9 condizioni",
+    "added": 4
+  },
+  "1_stima_E": {
+    "reason": "",
+    "added": 5
+  },
+  "1_stima_F": {
+    "reason": "",
+    "added": 7
+  },
+  "2_memoria_E": {
+    "reason": "pi\u00f9 condizioni",
+    "added": 22
+  },
+  "2_memoria_F": {
+    "reason": "pi\u00f9 condizioni",
+    "added": 22
+  },
+  "2_piano_E": {
+    "reason": "",
+    "added": 8
+  },
+  "2_piano_F": {
+    "reason": "",
+    "added": 7
+  },
+  "2_riletture_E": {
+    "reason": "pi\u00f9 condizioni",
+    "added": 47
+  },
+  "2_riletture_F": {
+    "reason": "pi\u00f9 condizioni",
+    "added": 31
+  },
+  "2_skill_E": {
+    "reason": "pi\u00f9 condizioni",
+    "added": 4
+  },
+  "2_skill_F": {
+    "reason": "",
+    "added": 5
+  },
+  "2_stima_E": {
+    "reason": "",
+    "added": 6
+  },
+  "2_stima_F": {
+    "reason": "pi\u00f9 condizioni",
+    "added": 5
+  }
+}

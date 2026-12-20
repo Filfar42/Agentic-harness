@@ -1,0 +1,122 @@
+--- a/core/ciclo/avanzamento.py
++++ b/core/ciclo/avanzamento.py
+@@ -47,8 +47,11 @@
+ Un **effetto nuovo**, non una chiamata nuova:
+ 
+ * una scrittura che porta un file a un contenuto mai visto nel turno;
+-* una lettura che restituisce un contenuto mai visto per quel file e quella
+-  porzione (quindi rileggere dopo una modifica conta, rileggere uguale no);
++* una lettura che mostra qualcosa che il turno non ha mai visto per quel
++  file: una riga in una posizione nuova, o una riga gia' vista col testo
++  cambiato. Rileggere un intervallo gia' letto uguale non conta, anche se gli
++  argomenti della chiamata sono diversi (rilettura); rileggere dopo una
++  modifica conta;
+ * una ricerca o un elenco con un risultato mai visto e non vuoto;
+ * un ``run_command`` riuscito, che non sia solo un elenco o una stampa, con
+   un'identita' mai riuscita prima (``pytest -q`` e ``pytest -v -x`` sono la
+@@ -206,7 +209,10 @@
+     riorientato: bool = False
+     avvisato: bool = False
+     # Effetti gia' visti.
+-    letti: set[str] = field(default_factory=set)
++    # Per ogni file: il testo delle righe gia' mostrate, per numero di riga,
++    # qualunque sia l'intervallo chiesto.
++    righe_viste: dict[str, dict[int, str]] = field(default_factory=dict)
++    riletture: dict[str, int] = field(default_factory=dict)
+     impronte: dict[str, set[str]] = field(default_factory=dict)
+     ultima_impronta: dict[str, str] = field(default_factory=dict)
+     ritorni: dict[str, int] = field(default_factory=dict)
+@@ -301,7 +307,7 @@
+                      for f in esito.get("files") or [] if isinstance(f, dict)]
+             return any(nuovi)
+ 
+-        progresso = self._effetto_nuovo(nome, args, esito)
++        progresso = self._effetto_nuovo(nome, args, esito, forme)
+         if not progresso and vista >= 2 and nome not in CONTABILITA:
+             forme.append(Diagnosi("ripetizione", nome, vista))
+         return progresso
+@@ -321,27 +327,26 @@
+             self._cambia_disco()
+         return nuovo
+ 
+-    def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any]) -> bool:
++    def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any],
++                       forme: list[Diagnosi] | None = None) -> bool:
+         if nome == "read_files":
+             richieste = args.get("files") if isinstance(args.get("files"), list) else []
+             letti = [
+-                self._effetto_nuovo("read_file", r if isinstance(r, dict) else {}, e)
++                self._effetto_nuovo("read_file", r if isinstance(r, dict) else {}, e, forme)
+                 for r, e in zip(richieste, esito.get("files") or [], strict=False)
+                 if isinstance(e, dict) and "error" not in e
+             ]
+             return any(letti)
+         if nome == "read_file":
+             percorso = str(esito.get("filepath") or args.get("filepath") or "")
++            if not percorso:
++                return False
+             # "invariato" e' la cache delle riletture: lo stesso contenuto di
+             # prima, cioe' niente di nuovo per definizione.
+-            if not percorso or esito.get("status") == "invariato":
++            if esito.get("status") == "invariato":
++                self._rilettura(percorso, forme)
+                 return False
+-            porzione = f"{args.get('start_line', '')}-{args.get('end_line', '')}"
+-            chiave = f"{percorso}:{porzione}:{_impronta(esito.get('content'))}"
+-            if chiave in self.letti:
+-                return False
+-            self.letti.add(chiave)
+-            return True
++            return self._lettura(percorso, args, esito, forme)
+         if nome == "search_files":
+             trovati = esito.get("match_count")
+             elenco = esito.get("files") or esito.get("matches") or []
+@@ -420,6 +425,39 @@
+             return self.firme.get(_firma(nome, args), 0) <= 1
+         return False
+ 
++    def _lettura(self, percorso: str, args: dict[str, Any], esito: dict[str, Any],
++                 forme: list[Diagnosi] | None) -> bool:
++        """Una lettura: progresso solo se il file mostra una posizione o un
++        contenuto che il turno non ha ancora visto per questo file. Gli
++        argomenti della chiamata non contano: cambiare l'intervallo per
++        rileggere le stesse righe non e' progresso."""
++        testo = esito.get("content")
++        righe = testo.splitlines() if isinstance(testo, str) else []
++        try:
++            prima = int(args.get("start_line") or 1)
++        except (TypeError, ValueError):
++            prima = 1
++        viste = self.righe_viste.setdefault(percorso, {})
++        # Posizione nuova: una riga che il turno non ha mai visto per questo
++        # file. Contenuto nuovo: una riga gia' vista col testo diverso, cio'
++        # che il file ha cambiato sotto i piedi di chi legge.
++        nuovo = any(prima + i not in viste or viste[prima + i] != testo_riga
++                    for i, testo_riga in enumerate(righe))
++        if not nuovo:
++            self._rilettura(percorso, forme)
++            return False
++        for i, testo_riga in enumerate(righe):
++            viste[prima + i] = testo_riga
++        return True
++
++    def _rilettura(self, percorso: str, forme: list[Diagnosi] | None) -> None:
++        """Una lettura senza nulla di nuovo nel file: si dice che e' una
++        rilettura, perche' e' la forma del passo a vuoto."""
++        if forme is None:
++            return
++        self.riletture[percorso] = self.riletture.get(percorso, 0) + 1
++        forme.append(Diagnosi("rilettura", percorso, self.riletture[percorso]))
++
+     # --- lettura ------------------------------------------------------------
+     @property
+     def diagnosi(self) -> Diagnosi | None:
+@@ -429,7 +467,7 @@
+         un file che torna indietro, poi un errore che si ripete, poi una
+         chiamata rifatta. Una serie senza forma riconoscibile non ha diagnosi.
+         """
+-        for forma in ("oscillazione", "stallo", "ripetizione"):
++        for forma in ("oscillazione", "stallo", "rilettura", "ripetizione"):
+             candidati = [d for d in self.forme if d.forma == forma]
+             if candidati:
+                 return max(candidati, key=lambda d: d.quante)

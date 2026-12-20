@@ -1,0 +1,44 @@
+--- a/envparse.py
++++ b/envparse.py
+@@ -17,11 +17,11 @@
+ 
+ _newline = make_regex(r"(\r\n|\n|\r)")
+ _multiline_whitespace = make_regex(r"\s*", extra_flags=re.MULTILINE)
+-_whitespace = make_regex(r"[^\S\r\n]*")
++_whitespace = make_regex(r"([^\S\r\n]*)")
+ _export = make_regex(r"(?:export[^\S\r\n]+)?")
+ _single_quoted_key = make_regex(r"'([^']+)'")
+ _unquoted_key = make_regex(r"([^=\#\s]+)")
+-_equal_sign = make_regex(r"(=[^\S\r\n]*)")
++_equal_sign = make_regex(r"(=)")
+ # A backslash always escapes the character after it, so that an escaped
+ # backslash (`\\`) is not mistaken for the start of an escaped quote.
+ _single_quoted_value = make_regex(r"'((?:\\.|[^'\\])*)'", extra_flags=re.DOTALL)
+@@ -122,12 +122,17 @@
+     return key
+ 
+ 
+-def parse_unquoted_value(reader: Reader) -> str:
++def parse_unquoted_value(reader: Reader, ws: str = "") -> str:
+     (part,) = reader.read_regex(_unquoted_value)
++    # Un '#' a inizio valore e' un commento solo se preceduto da spazi
++    # dopo l'uguale; altrimenti va conservato letteralmente.
++    if part.startswith("#") and ws:
++        return ""
+     return re.sub(r"\s+#.*", "", part).rstrip()
+ 
+ 
+ def parse_value(reader: Reader) -> str:
++    (ws,) = reader.read_regex(_whitespace)
+     char = reader.peek(1)
+     if char == "'":
+         (value,) = reader.read_regex(_single_quoted_value)
+@@ -138,7 +143,7 @@
+     elif char in ("", "\n", "\r"):
+         return ""
+     else:
+-        return parse_unquoted_value(reader)
++        return parse_unquoted_value(reader, ws)
+ 
+ 
+ def parse_binding(reader: Reader) -> Binding:

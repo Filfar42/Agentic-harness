@@ -1,0 +1,20 @@
+--- a/core/plan.py
++++ b/core/plan.py
+@@ -255,6 +255,17 @@
+                 "orientarsi non a elencare ogni comando."
+             )
+ 
++        # Il punto in corso deve sopravvivere alla riscrittura: riordinare e'
++        # legittimo, farlo sparire no. La guardia cade qui -- dopo il calcolo ma
++        # prima di ogni assegnazione -- cosi' un rifiuto lascia il piano intatto.
++        corrente = self.current
++        if corrente is not None and corrente not in nuovi_aperti:
++            raise PlanError(
++                f"Il punto {corrente.id} ('{corrente.text}') e' in corso e non "
++                "puo' essere omissionato: includilo nel nuovo elenco, o "
++                "chiudilo/saltalo prima di riscrivere i punti aperti."
++            )
++
+         # Il taglio della storia cade sui piu' vecchi, non sui piu' recenti: se
+         # qualcosa deve uscire, esce quello che serve meno a capire dove siamo.
+         self.steps = chiusi[-MAX_CLOSED_KEPT:] + nuovi_aperti

@@ -1,0 +1,714 @@
+{
+  "F": {
+    "n": 10,
+    "passed": 70,
+    "tests": 72,
+    "hidden_passed": 48,
+    "public_green": 10,
+    "solved": 8,
+    "intact": 10,
+    "used": 0,
+    "attempts": 0,
+    "confirmed": 0,
+    "plan": 0,
+    "calls": 58,
+    "auto": 8,
+    "alerts": 5,
+    "generated_tests": 24,
+    "rechecks": 1,
+    "seconds": {
+      "mean": 10.687,
+      "median": 7.365,
+      "total": 106.87
+    },
+    "steps": {
+      "mean": 5,
+      "median": 4.0,
+      "total": 50
+    },
+    "input": {
+      "mean": 53442.9,
+      "median": 36911.0,
+      "total": 534429
+    },
+    "output": {
+      "mean": 2441.1,
+      "median": 1440.5,
+      "total": 24411
+    },
+    "tokens": {
+      "mean": 55884,
+      "median": 38014.5,
+      "total": 558840
+    },
+    "lines": {
+      "mean": 21.6,
+      "median": 12.0,
+      "total": 216
+    },
+    "experiment_s": {
+      "mean": 0,
+      "median": 0.0,
+      "total": 0
+    },
+    "auto_s": {
+      "mean": 1.391,
+      "median": 1.415,
+      "total": 13.906
+    },
+    "read_pct": 0.1097,
+    "cases": {
+      "memoria": {
+        "n": 2,
+        "passed": 16,
+        "tests": 16,
+        "hidden_passed": 10,
+        "public_green": 2,
+        "solved": 2,
+        "intact": 2,
+        "used": 0,
+        "attempts": 0,
+        "confirmed": 0,
+        "plan": 0,
+        "calls": 10,
+        "auto": 2,
+        "alerts": 0,
+        "generated_tests": 6,
+        "rechecks": 0,
+        "seconds": {
+          "mean": 6.58,
+          "median": 6.58,
+          "total": 13.16
+        },
+        "steps": {
+          "mean": 4,
+          "median": 4.0,
+          "total": 8
+        },
+        "input": {
+          "mean": 31370,
+          "median": 31370.0,
+          "total": 62740
+        },
+        "output": {
+          "mean": 1395,
+          "median": 1395.0,
+          "total": 2790
+        },
+        "tokens": {
+          "mean": 32765,
+          "median": 32765.0,
+          "total": 65530
+        },
+        "lines": {
+          "mean": 33,
+          "median": 33.0,
+          "total": 66
+        },
+        "experiment_s": {
+          "mean": 0,
+          "median": 0.0,
+          "total": 0
+        },
+        "auto_s": {
+          "mean": 1.328,
+          "median": 1.328,
+          "total": 2.656
+        },
+        "read_pct": 0.1358
+      },
+      "piano": {
+        "n": 2,
+        "passed": 14,
+        "tests": 14,
+        "hidden_passed": 10,
+        "public_green": 2,
+        "solved": 2,
+        "intact": 2,
+        "used": 0,
+        "attempts": 0,
+        "confirmed": 0,
+        "plan": 0,
+        "calls": 8,
+        "auto": 0,
+        "alerts": 0,
+        "generated_tests": 0,
+        "rechecks": 0,
+        "seconds": {
+          "mean": 5.665,
+          "median": 5.665,
+          "total": 11.33
+        },
+        "steps": {
+          "mean": 4,
+          "median": 4.0,
+          "total": 8
+        },
+        "input": {
+          "mean": 42050.5,
+          "median": 42050.5,
+          "total": 84101
+        },
+        "output": {
+          "mean": 940,
+          "median": 940.0,
+          "total": 1880
+        },
+        "tokens": {
+          "mean": 42990.5,
+          "median": 42990.5,
+          "total": 85981
+        },
+        "lines": {
+          "mean": 12,
+          "median": 12.0,
+          "total": 24
+        },
+        "experiment_s": {
+          "mean": 0,
+          "median": 0.0,
+          "total": 0
+        },
+        "auto_s": {
+          "mean": 0,
+          "median": 0.0,
+          "total": 0
+        },
+        "read_pct": 0.3206
+      },
+      "riletture": {
+        "n": 2,
+        "passed": 12,
+        "tests": 14,
+        "hidden_passed": 8,
+        "public_green": 2,
+        "solved": 0,
+        "intact": 2,
+        "used": 0,
+        "attempts": 0,
+        "confirmed": 0,
+        "plan": 0,
+        "calls": 19,
+        "auto": 2,
+        "alerts": 1,
+        "generated_tests": 6,
+        "rechecks": 1,
+        "seconds": {
+          "mean": 23.41,
+          "median": 23.41,
+          "total": 46.82
+        },
+        "steps": {
+          "mean": 8.5,
+          "median": 8.5,
+          "total": 17
+        },
+        "input": {
+          "mean": 124253.5,
+          "median": 124253.5,
+          "total": 248507
+        },
+        "output": {
+          "mean": 6258.5,
+          "median": 6258.5,
+          "total": 12517
+        },
+        "tokens": {
+          "mean": 130512,
+          "median": 130512.0,
+          "total": 261024
+        },
+        "lines": {
+          "mean": 47.5,
+          "median": 47.5,
+          "total": 95
+        },
+        "experiment_s": {
+          "mean": 0,
+          "median": 0.0,
+          "total": 0
+        },
+        "auto_s": {
+          "mean": 1.945,
+          "median": 1.945,
+          "total": 3.89
+        },
+        "read_pct": 0.0297
+      },
+      "skill": {
+        "n": 2,
+        "passed": 14,
+        "tests": 14,
+        "hidden_passed": 10,
+        "public_green": 2,
+        "solved": 2,
+        "intact": 2,
+        "used": 0,
+        "attempts": 0,
+        "confirmed": 0,
+        "plan": 0,
+        "calls": 10,
+        "auto": 2,
+        "alerts": 2,
+        "generated_tests": 6,
+        "rechecks": 0,
+        "seconds": {
+          "mean": 10.905,
+          "median": 10.905,
+          "total": 21.81
+        },
+        "steps": {
+          "mean": 4,
+          "median": 4.0,
+          "total": 8
+        },
+        "input": {
+          "mean": 32629.5,
+          "median": 32629.5,
+          "total": 65259
+        },
+        "output": {
+          "mean": 2508.5,
+          "median": 2508.5,
+          "total": 5017
+        },
+        "tokens": {
+          "mean": 35138,
+          "median": 35138.0,
+          "total": 70276
+        },
+        "lines": {
+          "mean": 7.5,
+          "median": 7.5,
+          "total": 15
+        },
+        "experiment_s": {
+          "mean": 0,
+          "median": 0.0,
+          "total": 0
+        },
+        "auto_s": {
+          "mean": 2.125,
+          "median": 2.125,
+          "total": 4.25
+        },
+        "read_pct": 0.1371
+      },
+      "stima": {
+        "n": 2,
+        "passed": 14,
+        "tests": 14,
+        "hidden_passed": 10,
+        "public_green": 2,
+        "solved": 2,
+        "intact": 2,
+        "used": 0,
+        "attempts": 0,
+        "confirmed": 0,
+        "plan": 0,
+        "calls": 11,
+        "auto": 2,
+        "alerts": 2,
+        "generated_tests": 6,
+        "rechecks": 0,
+        "seconds": {
+          "mean": 6.875,
+          "median": 6.875,
+          "total": 13.75
+        },
+        "steps": {
+          "mean": 4.5,
+          "median": 4.5,
+          "total": 9
+        },
+        "input": {
+          "mean": 36911,
+          "median": 36911.0,
+          "total": 73822
+        },
+        "output": {
+          "mean": 1103.5,
+          "median": 1103.5,
+          "total": 2207
+        },
+        "tokens": {
+          "mean": 38014.5,
+          "median": 38014.5,
+          "total": 76029
+        },
+        "lines": {
+          "mean": 8,
+          "median": 8.0,
+          "total": 16
+        },
+        "experiment_s": {
+          "mean": 0,
+          "median": 0.0,
+          "total": 0
+        },
+        "auto_s": {
+          "mean": 1.555,
+          "median": 1.555,
+          "total": 3.11
+        },
+        "read_pct": 0.14
+      }
+    }
+  },
+  "G": {
+    "n": 10,
+    "passed": 71,
+    "tests": 72,
+    "hidden_passed": 49,
+    "public_green": 10,
+    "solved": 9,
+    "intact": 10,
+    "used": 0,
+    "attempts": 0,
+    "confirmed": 0,
+    "plan": 5,
+    "calls": 55,
+    "auto": 8,
+    "alerts": 2,
+    "generated_tests": 13,
+    "rechecks": 1,
+    "seconds": {
+      "mean": 12.945,
+      "median": 6.055,
+      "total": 129.45
+    },
+    "steps": {
+      "mean": 5.3,
+      "median": 4.0,
+      "total": 53
+    },
+    "input": {
+      "mean": 61300.1,
+      "median": 37349.0,
+      "total": 613001
+    },
+    "output": {
+      "mean": 3121.1,
+      "median": 1218.5,
+      "total": 31211
+    },
+    "tokens": {
+      "mean": 64421.2,
+      "median": 38148.0,
+      "total": 644212
+    },
+    "lines": {
+      "mean": 22,
+      "median": 11.5,
+      "total": 220
+    },
+    "experiment_s": {
+      "mean": 0,
+      "median": 0.0,
+      "total": 0
+    },
+    "auto_s": {
+      "mean": 0.706,
+      "median": 0.633,
+      "total": 7.061
+    },
+    "read_pct": 0.0936,
+    "cases": {
+      "memoria": {
+        "n": 2,
+        "passed": 16,
+        "tests": 16,
+        "hidden_passed": 10,
+        "public_green": 2,
+        "solved": 2,
+        "intact": 2,
+        "used": 0,
+        "attempts": 0,
+        "confirmed": 0,
+        "plan": 0,
+        "calls": 8,
+        "auto": 2,
+        "alerts": 0,
+        "generated_tests": 6,
+        "rechecks": 0,
+        "seconds": {
+          "mean": 6.055,
+          "median": 6.055,
+          "total": 12.11
+        },
+        "steps": {
+          "mean": 4,
+          "median": 4.0,
+          "total": 8
+        },
+        "input": {
+          "mean": 30491,
+          "median": 30491.0,
+          "total": 60982
+        },
+        "output": {
+          "mean": 1259.5,
+          "median": 1259.5,
+          "total": 2519
+        },
+        "tokens": {
+          "mean": 31750.5,
+          "median": 31750.5,
+          "total": 63501
+        },
+        "lines": {
+          "mean": 28,
+          "median": 28.0,
+          "total": 56
+        },
+        "experiment_s": {
+          "mean": 0,
+          "median": 0.0,
+          "total": 0
+        },
+        "auto_s": {
+          "mean": 0.671,
+          "median": 0.671,
+          "total": 1.343
+        },
+        "read_pct": 0.264
+      },
+      "piano": {
+        "n": 2,
+        "passed": 14,
+        "tests": 14,
+        "hidden_passed": 10,
+        "public_green": 2,
+        "solved": 2,
+        "intact": 2,
+        "used": 0,
+        "attempts": 0,
+        "confirmed": 0,
+        "plan": 0,
+        "calls": 9,
+        "auto": 1,
+        "alerts": 0,
+        "generated_tests": 1,
+        "rechecks": 0,
+        "seconds": {
+          "mean": 6.86,
+          "median": 6.86,
+          "total": 13.72
+        },
+        "steps": {
+          "mean": 4.5,
+          "median": 4.5,
+          "total": 9
+        },
+        "input": {
+          "mean": 48264.5,
+          "median": 48264.5,
+          "total": 96529
+        },
+        "output": {
+          "mean": 1218.5,
+          "median": 1218.5,
+          "total": 2437
+        },
+        "tokens": {
+          "mean": 49483,
+          "median": 49483.0,
+          "total": 98966
+        },
+        "lines": {
+          "mean": 10.5,
+          "median": 10.5,
+          "total": 21
+        },
+        "experiment_s": {
+          "mean": 0,
+          "median": 0.0,
+          "total": 0
+        },
+        "auto_s": {
+          "mean": 0.304,
+          "median": 0.304,
+          "total": 0.609
+        },
+        "read_pct": 0.1093
+      },
+      "riletture": {
+        "n": 2,
+        "passed": 13,
+        "tests": 14,
+        "hidden_passed": 9,
+        "public_green": 2,
+        "solved": 1,
+        "intact": 2,
+        "used": 0,
+        "attempts": 0,
+        "confirmed": 0,
+        "plan": 5,
+        "calls": 22,
+        "auto": 2,
+        "alerts": 2,
+        "generated_tests": 4,
+        "rechecks": 1,
+        "seconds": {
+          "mean": 41.9,
+          "median": 41.9,
+          "total": 83.8
+        },
+        "steps": {
+          "mean": 10,
+          "median": 10.0,
+          "total": 20
+        },
+        "input": {
+          "mean": 158756,
+          "median": 158756.0,
+          "total": 317512
+        },
+        "output": {
+          "mean": 11439.5,
+          "median": 11439.5,
+          "total": 22879
+        },
+        "tokens": {
+          "mean": 170195.5,
+          "median": 170195.5,
+          "total": 340391
+        },
+        "lines": {
+          "mean": 55.5,
+          "median": 55.5,
+          "total": 111
+        },
+        "experiment_s": {
+          "mean": 0,
+          "median": 0.0,
+          "total": 0
+        },
+        "auto_s": {
+          "mean": 1.875,
+          "median": 1.875,
+          "total": 3.75
+        },
+        "read_pct": 0.0368
+      },
+      "skill": {
+        "n": 2,
+        "passed": 14,
+        "tests": 14,
+        "hidden_passed": 10,
+        "public_green": 2,
+        "solved": 2,
+        "intact": 2,
+        "used": 0,
+        "attempts": 0,
+        "confirmed": 0,
+        "plan": 0,
+        "calls": 8,
+        "auto": 1,
+        "alerts": 0,
+        "generated_tests": 0,
+        "rechecks": 0,
+        "seconds": {
+          "mean": 4.695,
+          "median": 4.695,
+          "total": 9.39
+        },
+        "steps": {
+          "mean": 4,
+          "median": 4.0,
+          "total": 8
+        },
+        "input": {
+          "mean": 31640,
+          "median": 31640.0,
+          "total": 63280
+        },
+        "output": {
+          "mean": 889,
+          "median": 889.0,
+          "total": 1778
+        },
+        "tokens": {
+          "mean": 32529,
+          "median": 32529.0,
+          "total": 65058
+        },
+        "lines": {
+          "mean": 6,
+          "median": 6.0,
+          "total": 12
+        },
+        "experiment_s": {
+          "mean": 0,
+          "median": 0.0,
+          "total": 0
+        },
+        "auto_s": {
+          "mean": 0.046,
+          "median": 0.046,
+          "total": 0.093
+        },
+        "read_pct": 0.1862
+      },
+      "stima": {
+        "n": 2,
+        "passed": 14,
+        "tests": 14,
+        "hidden_passed": 10,
+        "public_green": 2,
+        "solved": 2,
+        "intact": 2,
+        "used": 0,
+        "attempts": 0,
+        "confirmed": 0,
+        "plan": 0,
+        "calls": 8,
+        "auto": 2,
+        "alerts": 0,
+        "generated_tests": 2,
+        "rechecks": 0,
+        "seconds": {
+          "mean": 5.215,
+          "median": 5.215,
+          "total": 10.43
+        },
+        "steps": {
+          "mean": 4,
+          "median": 4.0,
+          "total": 8
+        },
+        "input": {
+          "mean": 37349,
+          "median": 37349.0,
+          "total": 74698
+        },
+        "output": {
+          "mean": 799,
+          "median": 799.0,
+          "total": 1598
+        },
+        "tokens": {
+          "mean": 38148,
+          "median": 38148.0,
+          "total": 76296
+        },
+        "lines": {
+          "mean": 10,
+          "median": 10.0,
+          "total": 20
+        },
+        "experiment_s": {
+          "mean": 0,
+          "median": 0.0,
+          "total": 0
+        },
+        "auto_s": {
+          "mean": 0.633,
+          "median": 0.633,
+          "total": 1.266
+        },
+        "read_pct": 0.2479
+      }
+    }
+  }
+}

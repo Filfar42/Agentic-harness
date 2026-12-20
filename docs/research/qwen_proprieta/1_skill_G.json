@@ -1,0 +1,87 @@
+{
+  "id": "1_skill_G",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 4.87,
+  "steps": 4,
+  "reason": "completed",
+  "input": 31472,
+  "output": 876,
+  "calls": 4,
+  "missing": 0,
+  "passed": 7,
+  "checks": {
+    "test_bug.py::test_term": "passed",
+    "test_bug.py::test_budget": "passed",
+    "test_extra.py::test_left": "passed",
+    "test_extra.py::test_unicode": "passed",
+    "test_extra.py::test_symbols": "passed",
+    "test_extra.py::test_capacity": "passed",
+    "test_extra.py::test_exact_budget": "passed"
+  },
+  "intact": true,
+  "changed_lines": 8,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.009
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "step": 2,
+      "tool": "edit_files",
+      "ok": true,
+      "seconds": 0.027
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.251,
+      "command": "cd /work && python -m pytest test_bug.py -q",
+      "controprova": {
+        "stato": "nessuna proprietà applicabile",
+        "motivo": "più condizioni",
+        "secondi": 0.109
+      }
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 16.084,
+    "percent": 0.33
+  },
+  "controprove": [
+    {
+      "stato": "nessuna proprietà applicabile",
+      "motivo": "più condizioni",
+      "secondi": 0.109
+    }
+  ],
+  "probe_usage": {}
+}

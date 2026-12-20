@@ -1,0 +1,18 @@
+--- a/core/plan.py
++++ b/core/plan.py
+@@ -248,6 +248,15 @@
+             # sott'occhio nel pannello mentre l'agente ci sta lavorando.
+             nuovi_aperti.append(vecchio if vecchio is not None else PlanStep(id="", text=testo))
+ 
++        corrente = self.current
++        if corrente is not None and not any(s is corrente for s in nuovi_aperti):
++            raise PlanError(
++                f"Il punto {corrente.id} ('{corrente.text}') e' ancora in corso "
++                "ma non compare nel nuovo elenco: non si chiude da solo. "
++                "Rimettilo tra i punti riscritti (l'ordine e' libero) oppure "
++                "chiudilo prima con action='complete' o 'skip'."
++            )
++
+         if len(nuovi_aperti) > MAX_STEPS:
+             raise PlanError(
+                 f"Troppi punti aperti ({len(nuovi_aperti)}): il massimo e' "

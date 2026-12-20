@@ -1,0 +1,22 @@
+--- a/core/plan.py
++++ b/core/plan.py
+@@ -236,6 +236,19 @@
+         gia_chiusi = {s.text for s in chiusi}
+         aperti_per_testo = {s.text: s for s in self.open_steps}
+ 
++        # Il punto in corso non si puo' perdere per omissione: se il nuovo
++        # elenco non lo contiene, la riscrittura viene rifiutata e il piano
++        # resta intatto. Riordinarlo e' permesso (basta nominarlo), cancellarlo
++        # no -- e' il lavoro che l'utente vede attivo nel pannello.
++        corrente = self.current
++        if corrente is not None and corrente.text not in puliti:
++            raise PlanError(
++                f"Il punto {corrente.id} ('{corrente.text}') e' ancora in corso: "
++                "riscrivendo il piano va incluso nell'elenco, anche se riordini "
++                "gli altri. Chiudilo con action='complete' (o 'skip') prima di "
++                "riferirlo senza di lui."
++            )
++
+         nuovi_aperti: list[PlanStep] = []
+         visti: set[str] = set()
+         for testo in puliti:

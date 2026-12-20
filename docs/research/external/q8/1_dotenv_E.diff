@@ -1,0 +1,29 @@
+--- a/envparse.py
++++ b/envparse.py
+@@ -17,11 +17,11 @@
+ 
+ _newline = make_regex(r"(\r\n|\n|\r)")
+ _multiline_whitespace = make_regex(r"\s*", extra_flags=re.MULTILINE)
+-_whitespace = make_regex(r"[^\S\r\n]*")
++_whitespace = make_regex(r"([^\S\r\n]*)")
+ _export = make_regex(r"(?:export[^\S\r\n]+)?")
+ _single_quoted_key = make_regex(r"'([^']+)'")
+ _unquoted_key = make_regex(r"([^=\#\s]+)")
+-_equal_sign = make_regex(r"(=[^\S\r\n]*)")
++_equal_sign = make_regex(r"(=)")
+ # A backslash always escapes the character after it, so that an escaped
+ # backslash (`\\`) is not mistaken for the start of an escaped quote.
+ _single_quoted_value = make_regex(r"'((?:\\.|[^'\\])*)'", extra_flags=re.DOTALL)
+@@ -128,7 +128,12 @@
+ 
+ 
+ def parse_value(reader: Reader) -> str:
++    (whitespace,) = reader.read_regex(_whitespace)
+     char = reader.peek(1)
++    if char == "#" and whitespace:
++        # Whitespace before '#' means the comment starts the value:
++        # an unquoted '#' not preceded by whitespace stays literal.
++        return ""
+     if char == "'":
+         (value,) = reader.read_regex(_single_quoted_value)
+         return decode_escapes(_single_quote_escapes, value)

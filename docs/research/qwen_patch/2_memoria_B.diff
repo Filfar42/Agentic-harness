@@ -1,0 +1,48 @@
+--- a/core/memory.py
++++ b/core/memory.py
+@@ -90,17 +90,40 @@
+ 
+ 
+ def remove_memory(memories: list[dict[str, str]], needle: str) -> bool:
+-    """Rimuove per id esatto, oppure per testo (match case-insensitive)."""
+-    needle_l = needle.strip().lower()
++    """Rimuove per id esatto, per testo esatto (case-insensitive) o per
++    prefisso del testo, purché univoco (senza distinzione di maiuscole).
++
++    Solleva ValueError se il prefisso corrisponde a più memorie, senza
++    mutare la lista. Restituisce False se non c'è corrispondenza: le
++    sottostringhe interne non cancellano nulla.
++    """
++    needle_s = needle.strip()
++    # 1) id esatto
+     for idx, mem in enumerate(memories):
+-        if mem["id"] == needle.strip() or mem["text"].lower() == needle_l:
++        if mem["id"] == needle_s:
+             memories.pop(idx)
+             return True
+-    # fallback: match parziale, utile quando il modello cita la memoria a memoria
++    # 2) testo esatto, case-insensitive
++    needle_l = needle_s.lower()
+     for idx, mem in enumerate(memories):
+-        if needle_l and needle_l in mem["text"].lower():
++        if mem["text"].lower() == needle_l:
+             memories.pop(idx)
+             return True
++    # 3) prefisso univoco, case-insensitive: mai mutare prima del controllo
++    if needle_l:
++        matches = [
++            mem for mem in memories if mem["text"].lower().startswith(needle_l)
++        ]
++        if len(matches) > 1:
++            raise ValueError(
++                f"Prefisso ambiguo: {len(matches)} memorie corrispondono a "
++                f"{needle_s!r}."
++            )
++        if matches:
++            for idx, mem in enumerate(memories):
++                if mem["id"] == matches[0]["id"]:
++                    memories.pop(idx)
++                    return True
+     return False
+ 
+ 

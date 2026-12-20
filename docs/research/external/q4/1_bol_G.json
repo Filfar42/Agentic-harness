@@ -1,0 +1,82 @@
+{
+  "id": "1_bol_G",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 4.47,
+  "steps": 5,
+  "reason": "completed",
+  "input": 35397,
+  "output": 692,
+  "calls": 5,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_zero": "passed",
+    "test_extra.py::test_lazy_input": "passed",
+    "test_extra.py::test_empty": "passed",
+    "test_extra.py::test_tuple": "passed",
+    "test_extra.py::test_one": "passed",
+    "test_extra.py::test_unlimited": "passed"
+  },
+  "intact": true,
+  "changed_lines": 2,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 1,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 2,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 3,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.015
+    },
+    {
+      "step": 4,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.056,
+      "command": "cd /work && python -m pytest test_bug.py -q && python -c \"\nfrom boltons.iterutils import split, split_iter\nprint(split([3, None, 7], maxsplit=0))\nprint(list(split_iter(iter([3, None, 7]), maxsplit=0))"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 8.798,
+    "percent": 0.197
+  },
+  "controprove": [],
+  "probe_usage": {},
+  "verified_model": "Qwen4-35B-A3B-NVFP4.basalt"
+}

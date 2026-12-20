@@ -131,7 +131,7 @@ MAX_TOKEN_RIASSUNTO = 1200
 # voce archiviata insieme al riassunto, con un riferimento esplicito.
 MAX_STATO_ATTIVO_CHARS = 1_800
 
-_SEZIONE = re.compile(r"^(FATTO|SCOPERTO|SCARTATO|APERTO|VINCOLI|VINCOLO)\s*(?::\s*(.*))?$", re.I)
+_SEZIONE = re.compile(r"^(FATTO|SCOPERTO|SCARTATO|IPOTESI|CHIUSI|APERTO|VINCOLI|VINCOLO)\s*(?::\s*(.*))?$", re.I)
 _STATO_VUOTO = {"nessuno", "nessuna", "nessun punto aperto", "nessun vincolo", "nulla"}
 
 
@@ -149,6 +149,9 @@ def _sezioni(testo: str) -> dict[str, list[str]]:
             corrente = "VINCOLI" if match[1].upper() == "VINCOLO" else match[1].upper()
             sezioni.setdefault(corrente, [])
             pulita = (match[2] or "").strip()
+        if corrente == "APERTO":
+            # Alcuni modelli ricopiano gli ID temporanei anche negli aperti.
+            pulita = re.sub(r"^\[A\d+\]\s*", "", pulita)
         if corrente and pulita:
             sezioni[corrente].append(pulita)
     return sezioni
@@ -157,6 +160,17 @@ def _sezioni(testo: str) -> dict[str, list[str]]:
 def riassunto_strutturato(testo: str) -> bool:
     """I legacy senza sezioni devono ancora passare dal fallback testuale."""
     return bool(_sezioni(testo))
+
+
+def numera_aperti(stato: str) -> str:
+    """ID locali a questo checkpoint, mai riassegnati durante la fusione."""
+    blocchi = []
+    for nome, voci in _sezioni(stato).items():
+        righe = voci
+        if nome == "APERTO":
+            righe = [f"[A{i}] {r}" for i, r in enumerate(righe, 1)]
+        blocchi += [nome + ":", *("- " + r for r in righe)]
+    return "\n".join(blocchi)
 
 
 def stato_attivo(precedente: str, nuovo: str = "") -> str:
@@ -172,6 +186,10 @@ def stato_attivo(precedente: str, nuovo: str = "") -> str:
         return " ".join(testo.lower().split()).rstrip(". ;")
 
     fatti = {chiave(t) for t in dopo.get("FATTO", [])}
+    for voce in dopo.get("CHIUSI", []):
+        match = re.fullmatch(r"\[A([1-9]\d{0,3})\]\s+(.+)", voce)
+        if match and int(match[1]) <= len(prima.get("APERTO", [])):
+            fatti.add(chiave(prima["APERTO"][int(match[1]) - 1]))
     righe: list[str] = []
     for sezione in ("VINCOLI", "APERTO"):
         aggiunte = dopo.get(sezione, [])
@@ -339,7 +357,9 @@ def _argomenti_brevi(fn: dict[str, Any]) -> str:
     pezzi = []
     for chiave, valore in args.items():
         testo = valore if isinstance(valore, str) else json.dumps(valore, ensure_ascii=False)
-        if len(testo) > 120:
+        if chiave == "command" and len(testo) > 120:
+            testo = testo[:265] + ("..." if len(testo) > 265 else "")
+        elif len(testo) > 120:
             testo = f"<{len(testo)} caratteri>"
         pezzi.append(f"{chiave}={testo}")
     return " ".join(pezzi)[:300]
@@ -364,12 +384,17 @@ def _esito_breve(raw: str) -> str:
             "sha256", "error", "error_code", "hint",
         )
     }
-    # stderr conta piu' di stdout in un riassunto: e' dove sta il motivo.
+    if isinstance(payload.get("files"), list):
+        tenuti["matches"] = [
+            {k: f[k] for k in ("filepath", "range", "status", "error") if k in f}
+            for f in payload["files"][:12] if isinstance(f, dict)
+        ]
+    # Un warning su stderr non deve nascondere l'esito dei test su stdout.
     for chiave in ("stderr", "stdout"):
         corpo = str(payload.get(chiave) or "").strip()
         if corpo:
-            tenuti[chiave] = corpo[-200:]
-            break
+            esiti = re.findall(r"(?m)^.*\b\d+ (?:passed|failed|errors?)\b.*$", corpo)
+            tenuti[chiave] = (esiti[-1] if esiti else corpo)[-240:]
     return compact_result(json.dumps(tenuti, ensure_ascii=False), full=False, budgets=Budgets())
 
 
@@ -379,19 +404,24 @@ PROMPT_RIASSUNTO = (
     "cancellato dal contesto per far spazio.\n\n"
     "Scrivi cosa deve sapere l'agente per continuare come se lo avesse "
     "ancora davanti. In italiano, senza preamboli, in punti elenco brevi, "
-    "sotto queste quattro voci (salta quelle vuote):\n"
+    "sotto queste voci (salta quelle vuote):\n"
     "FATTO: cosa e' stato completato, con i file toccati.\n"
     "SCOPERTO: fatti tecnici verificati -- errori veri, versioni, percorsi, "
     "comandi che funzionano.\n"
     "SCARTATO: strade provate che non hanno funzionato, e perche'. Servono a "
     "non rifarle.\n"
     "APERTO: cosa resta da fare o da verificare.\n\n"
-    "VINCOLI: condizioni ancora valide da rispettare.\n\n"
+    "IPOTESI: interpretazioni non verificate, mai istruzioni.\n"
+    "VINCOLI: solo requisiti espliciti dell'utente, mai solleciti automatici o "
+    "strategie di lettura. Non trasformare dubbi sulla memoria in compiti.\n"
+    "CHIUSI: per ogni aperto precedente risolto scrivi su una riga [A1] seguito "
+    "dalla prova concreta, usando il suo ID. Esempio: [A2] pytest tests/x.py: "
+    "11 passed. Controlla che l'ambito coincida. Non copiare ID in APERTO.\n\n"
     "Se ricevi uno STATO ATTIVO PRECEDENTE, confrontalo con i nuovi eventi. "
     "Non ripetere i fatti completati: riporta solo gli aperti e i vincoli "
     "ancora validi. Puoi scrivere APERTO: nessuno o VINCOLI: nessuno solo se "
     "i nuovi eventi dimostrano che tutta quella sezione e' risolta o revocata. "
-    "Un singolo aperto risolto puo' essere riportato testualmente sotto FATTO.\n\n"
+    "Non ripetere in APERTO gli elementi gia presenti nello stato.\n\n"
     "Regole: solo cose presenti nella trascrizione, mai dedotte. Se un "
     "comando e' fallito dillo con l'errore esatto. Niente frasi di cortesia, "
     "niente 'l'agente ha proceduto a': scrivi il fatto."

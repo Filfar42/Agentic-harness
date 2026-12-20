@@ -141,7 +141,8 @@ def bounded_turn_telemetry(value: Any) -> list[dict[str, Any]]:
                 entry = {
                     key: entry[key] for key in (
                         "version", "totals", "since_offset", "end_offset", "turn_reason",
-                        "steps", "recorded_at", "turn_wall_ms", "cruscotto",
+                        "steps", "recorded_at", "turn_wall_ms", "cruscotto", "file_reads",
+                        "tools_deferred_by_steering", "monitor_letture",
                     ) if key in entry
                 }
                 entry.update(calls=[], calls_truncated=(len(calls) if isinstance(calls, list) else 0)

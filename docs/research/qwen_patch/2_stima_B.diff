@@ -1,0 +1,19 @@
+--- a/core/textutils.py
++++ b/core/textutils.py
+@@ -363,4 +363,16 @@
+             total += estimate_tokens(str(fn.get("name", "")))
+             total += estimate_tokens(str(fn.get("arguments", "")))
+             total += 8
++        # Allegati: ogni immagine vale ~1000 token a prescindere dal testo.
++        images = msg.get("images")
++        if isinstance(images, list):
++            total += 1000 * len(images)
++        # Risultati/riferimenti degli strumenti: il nome del tool e l'id
++        # della chiamata sono testo che il modello vede davvero.
++        name = msg.get("name")
++        if isinstance(name, str):
++            total += estimate_tokens(name)
++        tool_call_id = msg.get("tool_call_id")
++        if isinstance(tool_call_id, str):
++            total += estimate_tokens(tool_call_id)
+     return total

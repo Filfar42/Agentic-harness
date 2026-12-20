@@ -1,0 +1,94 @@
+{
+  "piano_False": {
+    "test_bug.py::test_omission": "failed",
+    "test_bug.py::test_reorder": "passed",
+    "test_extra.py::test_replace": "failed",
+    "test_extra.py::test_not_first": "failed",
+    "test_extra.py::test_no_active": "passed",
+    "test_extra.py::test_clean": "passed",
+    "test_extra.py::test_closed": "passed"
+  },
+  "piano_True": {
+    "test_bug.py::test_omission": "passed",
+    "test_bug.py::test_reorder": "passed",
+    "test_extra.py::test_replace": "passed",
+    "test_extra.py::test_not_first": "passed",
+    "test_extra.py::test_no_active": "passed",
+    "test_extra.py::test_clean": "passed",
+    "test_extra.py::test_closed": "passed"
+  },
+  "memoria_False": {
+    "test_bug.py::test_ambiguous": "failed",
+    "test_bug.py::test_middle": "failed",
+    "test_bug.py::test_prefix": "passed",
+    "test_extra.py::test_id": "passed",
+    "test_extra.py::test_exact_first": "passed",
+    "test_extra.py::test_empty": "passed",
+    "test_extra.py::test_ambiguous_other": "failed",
+    "test_extra.py::test_partial_id": "passed"
+  },
+  "memoria_True": {
+    "test_bug.py::test_ambiguous": "passed",
+    "test_bug.py::test_middle": "passed",
+    "test_bug.py::test_prefix": "passed",
+    "test_extra.py::test_id": "passed",
+    "test_extra.py::test_exact_first": "passed",
+    "test_extra.py::test_empty": "passed",
+    "test_extra.py::test_ambiguous_other": "passed",
+    "test_extra.py::test_partial_id": "passed"
+  },
+  "riletture_False": {
+    "test_bug.py::test_subset": "failed",
+    "test_bug.py::test_edit": "passed",
+    "test_extra.py::test_union": "failed",
+    "test_extra.py::test_same_text_other_line": "passed",
+    "test_extra.py::test_other_file": "passed",
+    "test_extra.py::test_range_without_args": "failed",
+    "test_extra.py::test_cache": "passed"
+  },
+  "riletture_True": {
+    "test_bug.py::test_subset": "passed",
+    "test_bug.py::test_edit": "passed",
+    "test_extra.py::test_union": "passed",
+    "test_extra.py::test_same_text_other_line": "passed",
+    "test_extra.py::test_other_file": "passed",
+    "test_extra.py::test_range_without_args": "passed",
+    "test_extra.py::test_cache": "passed"
+  },
+  "skill_False": {
+    "test_bug.py::test_term": "failed",
+    "test_bug.py::test_budget": "failed",
+    "test_extra.py::test_left": "passed",
+    "test_extra.py::test_unicode": "failed",
+    "test_extra.py::test_symbols": "failed",
+    "test_extra.py::test_capacity": "passed",
+    "test_extra.py::test_exact_budget": "failed"
+  },
+  "skill_True": {
+    "test_bug.py::test_term": "passed",
+    "test_bug.py::test_budget": "passed",
+    "test_extra.py::test_left": "passed",
+    "test_extra.py::test_unicode": "passed",
+    "test_extra.py::test_symbols": "passed",
+    "test_extra.py::test_capacity": "passed",
+    "test_extra.py::test_exact_budget": "passed"
+  },
+  "stima_False": {
+    "test_bug.py::test_images": "failed",
+    "test_bug.py::test_id": "failed",
+    "test_extra.py::test_name": "failed",
+    "test_extra.py::test_combination": "failed",
+    "test_extra.py::test_type": "passed",
+    "test_extra.py::test_calls": "passed",
+    "test_extra.py::test_segments": "passed"
+  },
+  "stima_True": {
+    "test_bug.py::test_images": "passed",
+    "test_bug.py::test_id": "passed",
+    "test_extra.py::test_name": "passed",
+    "test_extra.py::test_combination": "passed",
+    "test_extra.py::test_type": "passed",
+    "test_extra.py::test_calls": "passed",
+    "test_extra.py::test_segments": "passed"
+  }
+}

@@ -1,0 +1,31 @@
+--- a/pkg/version.py
++++ b/pkg/version.py
+@@ -265,7 +265,13 @@
+ 
+ 
+ # Validation pattern for local version in replace()
+-_LOCAL_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", re.IGNORECASE)
++# ASCII-only on purpose: re.IGNORECASE alone would let non-ASCII letters such as
++# U+0130 (LATIN CAPITAL LETTER I WITH DOT ABOVE) match [a-z].
++_LOCAL_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", re.IGNORECASE | re.ASCII)
++
++# ASCII-only variant of the local segment of VERSION_PATTERN, used to reject
++# non-ASCII letters after the "+" separator.
++_LOCAL_SEGMENT_ASCII = re.compile(r"\+[a-z0-9]+(?:[._-][a-z0-9]+)*", re.IGNORECASE | re.ASCII)
+ 
+ # Fast path: If a version has only digits and dots then we
+ # can skip the regex and parse it as a release segment
+@@ -427,7 +433,12 @@
+             match.group("post_l"), match.group("post_n1") or match.group("post_n2")
+         )
+         self._dev = _parse_letter_version(match.group("dev_l"), match.group("dev_n"))  # type: ignore[assignment]
+-        self._local = _parse_local_version(match.group("local"))
++        local_segment = match.group("local")
++        if local_segment is not None and not _LOCAL_SEGMENT_ASCII.search(
++            version[match.start("local") - 1 : match.end("local")]
++        ):
++            raise InvalidVersion(f"Invalid version: {version!r}")
++        self._local = _parse_local_version(local_segment)
+ 
+         # Key which will be used for sorting
+         self._key_cache = None

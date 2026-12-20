@@ -206,6 +206,17 @@ def _scarta_wrapper(token: list[str]) -> list[str]:
     return token
 
 
+def invoca_pytest(comando: str) -> bool:
+    """Riconosci il runner, non citazioni di pytest dentro script o log."""
+    semplice = _senza_cd(comando).partition("|")[0]
+    token = _tokenizza(semplice.strip().removesuffix("2>&1"))
+    if not token:
+        return False
+    token = _scarta_wrapper(token)
+    return bool(token and _eseguibile(token[0]).lower() in RUNNER_PYTEST
+                and not {"--collect-only", "--co", "--version", "--help"} & set(token))
+
+
 def _e_cosmetica(arg: str) -> bool:
     return arg in OPZIONI_COSMETICHE or arg.startswith(PREFISSI_COSMETICI)
 
@@ -219,6 +230,10 @@ def identita_e_ambito(comando: str) -> tuple[str, str, str]:
     """
     grezzo = " ".join((comando or "").split())
     nudo = _senza_cd(grezzo)
+    if invoca_pytest(nudo):
+        # Con pipefail il numero di righe visualizzato non cambia la selezione.
+        nudo = re.sub(r"\s*\|\s*tail(?:\s+(?:-n\s*|-)?\d+)?$", "", nudo)
+        nudo = nudo.rstrip().removesuffix("2>&1").rstrip()
     token = _tokenizza(nudo)
     if not token:
         return (nudo or grezzo, AMBITO_IGNOTO, "")

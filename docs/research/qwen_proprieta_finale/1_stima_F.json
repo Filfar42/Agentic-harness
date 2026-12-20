@@ -1,0 +1,146 @@
+{
+  "id": "1_stima_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 5.96,
+  "steps": 5,
+  "reason": "completed",
+  "input": 35859,
+  "output": 832,
+  "calls": 6,
+  "missing": 0,
+  "passed": 7,
+  "checks": {
+    "test_bug.py::test_images": "passed",
+    "test_bug.py::test_id": "passed",
+    "test_extra.py::test_name": "passed",
+    "test_extra.py::test_combination": "passed",
+    "test_extra.py::test_type": "passed",
+    "test_extra.py::test_calls": "passed",
+    "test_extra.py::test_segments": "passed"
+  },
+  "intact": true,
+  "changed_lines": 7,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 1,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 2,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.005
+    },
+    {
+      "step": 3,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.027
+    },
+    {
+      "step": 4,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 2.585,
+      "command": "cd /work && python -m pytest test_bug.py -q",
+      "controprova": {
+        "file": "test_bug.py",
+        "sonde": 3,
+        "stato": "controesempio",
+        "funzioni": {
+          "test_sonda_images_empty_list": "def test_sonda_images_empty_list():\n    assert count([{\"images\": []}]) == 0",
+          "test_sonda_images_single": "def test_sonda_images_single():\n    assert count([{\"images\": [\"x\"]}]) == 1000",
+          "test_sonda_no_images_key": "def test_sonda_no_images_key():\n    assert count([{\"content\": \"hello\"}]) == tokens(\"hello\")"
+        },
+        "errori": {
+          "test_sonda_images_single": "assert 1004 == 1000\n +  where 1004 = count([{'images': ['x']}])",
+          "test_sonda_images_empty_list": "assert 4 == 0\n +  where 4 = count([{'images': []}])",
+          "test_sonda_no_images_key": "assert 6 == 2\n +  where 6 = count([{'content': 'hello'}])\n +  and   2 = tokens('hello')"
+        },
+        "motivo": "più condizioni",
+        "secondi": 1.485
+      }
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 9.1,
+    "percent": 0.153
+  },
+  "controprove": [
+    {
+      "stato": "controesempio",
+      "motivo": "più condizioni",
+      "secondi": 1.485
+    }
+  ],
+  "probe_usage": {
+    "calls": 1,
+    "completed": 1,
+    "error": 0,
+    "interrupted": 0,
+    "input_tokens_estimated": 549,
+    "schema_tokens_estimated": 0,
+    "output_tokens_estimated": 73,
+    "wall_time_ms": 323.383,
+    "usage_reported_calls": 1,
+    "usage_missing_calls": 0,
+    "usage_input_tokens": 507,
+    "usage_output_tokens": 80,
+    "usage_total_tokens": 587,
+    "usage_input_reported_calls": 1,
+    "usage_output_reported_calls": 1,
+    "usage_total_reported_calls": 1,
+    "prompt_tokens": 507,
+    "completion_tokens": 80,
+    "total_tokens": null,
+    "cached_tokens": 0,
+    "reasoning_tokens": null,
+    "prompt_eval_ms": 137,
+    "eval_ms": 174,
+    "total_ms": 310,
+    "load_ms": null,
+    "draft_n": 78,
+    "draft_accepted": 61,
+    "prompt_processed_tokens": 507,
+    "prompt_tokens_reported_calls": 1,
+    "completion_tokens_reported_calls": 1,
+    "total_tokens_reported_calls": 0,
+    "cached_tokens_reported_calls": 1,
+    "reasoning_tokens_reported_calls": 0,
+    "prompt_eval_ms_reported_calls": 1,
+    "eval_ms_reported_calls": 1,
+    "total_ms_reported_calls": 1,
+    "load_ms_reported_calls": 0,
+    "draft_n_reported_calls": 1,
+    "draft_accepted_reported_calls": 1,
+    "prompt_processed_tokens_reported_calls": 1
+  }
+}

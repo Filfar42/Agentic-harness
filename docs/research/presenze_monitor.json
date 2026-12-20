@@ -1,0 +1,388 @@
+{
+  "monitor": {
+    "prima": {
+      "fine": "max_steps",
+      "verifiche": "verde",
+      "monitor_letture": null,
+      "passi": 60,
+      "compattazioni": 1,
+      "letture": 70,
+      "riletture": 39,
+      "troncate": 5,
+      "comandi": 32,
+      "errori_comando": 4,
+      "comandi_identici": 1,
+      "letture_shell": 76,
+      "ripetizioni_shell": 35,
+      "script": 0,
+      "aperture_script": 0,
+      "ricerche": 0,
+      "ricerche_identiche": 0,
+      "pytest": 6,
+      "pytest_ripetuti": 1,
+      "scritture": 8,
+      "riorientamenti": 1
+    },
+    "dopo": {
+      "fine": "max_steps",
+      "verifiche": "rossa",
+      "monitor_letture": {
+        "passi_visibili": 0,
+        "passi_fuori_vista": 23,
+        "recuperi": 2,
+        "senza_progresso_finali": 0
+      },
+      "passi": 60,
+      "compattazioni": 1,
+      "letture": 90,
+      "riletture": 62,
+      "troncate": 5,
+      "comandi": 19,
+      "errori_comando": 1,
+      "comandi_identici": 0,
+      "letture_shell": 29,
+      "ripetizioni_shell": 3,
+      "script": 8,
+      "aperture_script": 26,
+      "ricerche": 0,
+      "ricerche_identiche": 0,
+      "pytest": 2,
+      "pytest_ripetuti": 0,
+      "scritture": 1,
+      "riorientamenti": 0
+    }
+  },
+  "riprese": [
+    {
+      "prima": {
+        "fine": "max_steps",
+        "verifiche": "verde",
+        "monitor_letture": {
+          "passi_visibili": 0,
+          "passi_fuori_vista": 0,
+          "recuperi": 0,
+          "senza_progresso_finali": 0
+        },
+        "passi": 12,
+        "compattazioni": 1,
+        "letture": 35,
+        "riletture": 35,
+        "troncate": 0,
+        "comandi": 3,
+        "errori_comando": 0,
+        "comandi_identici": 0,
+        "letture_shell": 4,
+        "ripetizioni_shell": 3,
+        "script": 0,
+        "aperture_script": 0,
+        "ricerche": 1,
+        "ricerche_identiche": 0,
+        "pytest": 3,
+        "pytest_ripetuti": 2,
+        "scritture": 0,
+        "riorientamenti": 0
+      },
+      "dopo": {
+        "fine": "max_steps",
+        "verifiche": "rossa",
+        "monitor_letture": {
+          "passi_visibili": 2,
+          "passi_fuori_vista": 10,
+          "recuperi": 1,
+          "senza_progresso_finali": 8
+        },
+        "passi": 12,
+        "compattazioni": 1,
+        "letture": 36,
+        "riletture": 36,
+        "troncate": 0,
+        "comandi": 1,
+        "errori_comando": 1,
+        "comandi_identici": 0,
+        "letture_shell": 0,
+        "ripetizioni_shell": 0,
+        "script": 1,
+        "aperture_script": 0,
+        "ricerche": 0,
+        "ricerche_identiche": 0,
+        "pytest": 1,
+        "pytest_ripetuti": 1,
+        "scritture": 0,
+        "riorientamenti": 1
+      }
+    },
+    {
+      "prima": {
+        "fine": "completed",
+        "verifiche": "verde",
+        "monitor_letture": {
+          "passi_visibili": 0,
+          "passi_fuori_vista": 0,
+          "recuperi": 0,
+          "senza_progresso_finali": 2
+        },
+        "passi": 8,
+        "compattazioni": 0,
+        "letture": 18,
+        "riletture": 18,
+        "troncate": 0,
+        "comandi": 1,
+        "errori_comando": 0,
+        "comandi_identici": 0,
+        "letture_shell": 3,
+        "ripetizioni_shell": 3,
+        "script": 0,
+        "aperture_script": 0,
+        "ricerche": 1,
+        "ricerche_identiche": 0,
+        "pytest": 1,
+        "pytest_ripetuti": 1,
+        "scritture": 0,
+        "riorientamenti": 0
+      },
+      "dopo": {
+        "fine": "max_steps",
+        "verifiche": "verde",
+        "monitor_letture": {
+          "passi_visibili": 0,
+          "passi_fuori_vista": 3,
+          "recuperi": 0,
+          "senza_progresso_finali": 0
+        },
+        "passi": 8,
+        "compattazioni": 0,
+        "letture": 9,
+        "riletture": 9,
+        "troncate": 0,
+        "comandi": 3,
+        "errori_comando": 0,
+        "comandi_identici": 0,
+        "letture_shell": 3,
+        "ripetizioni_shell": 3,
+        "script": 2,
+        "aperture_script": 2,
+        "ricerche": 0,
+        "ricerche_identiche": 0,
+        "pytest": 1,
+        "pytest_ripetuti": 1,
+        "scritture": 0,
+        "riorientamenti": 0
+      }
+    },
+    {
+      "prima": {
+        "fine": "max_steps",
+        "verifiche": "non_verificato",
+        "monitor_letture": {
+          "passi_visibili": 0,
+          "passi_fuori_vista": 0,
+          "recuperi": 0,
+          "senza_progresso_finali": 1
+        },
+        "passi": 4,
+        "compattazioni": 0,
+        "letture": 9,
+        "riletture": 8,
+        "troncate": 1,
+        "comandi": 2,
+        "errori_comando": 0,
+        "comandi_identici": 0,
+        "letture_shell": 9,
+        "ripetizioni_shell": 2,
+        "script": 0,
+        "aperture_script": 0,
+        "ricerche": 0,
+        "ricerche_identiche": 0,
+        "pytest": 0,
+        "pytest_ripetuti": 0,
+        "scritture": 0,
+        "riorientamenti": 0
+      },
+      "dopo": {
+        "fine": "max_steps",
+        "verifiche": "non_verificato",
+        "monitor_letture": {
+          "passi_visibili": 0,
+          "passi_fuori_vista": 1,
+          "recuperi": 0,
+          "senza_progresso_finali": 0
+        },
+        "passi": 4,
+        "compattazioni": 0,
+        "letture": 7,
+        "riletture": 6,
+        "troncate": 0,
+        "comandi": 1,
+        "errori_comando": 0,
+        "comandi_identici": 0,
+        "letture_shell": 2,
+        "ripetizioni_shell": 2,
+        "script": 0,
+        "aperture_script": 0,
+        "ricerche": 0,
+        "ricerche_identiche": 0,
+        "pytest": 0,
+        "pytest_ripetuti": 0,
+        "scritture": 1,
+        "riorientamenti": 0
+      }
+    }
+  ],
+  "replay": [
+    {
+      "passi": 161,
+      "senza_vista": {
+        "stop": 161,
+        "avvisi": [
+          11,
+          21,
+          31,
+          37,
+          48,
+          85,
+          94,
+          100,
+          107,
+          117,
+          123,
+          130,
+          136,
+          149,
+          154
+        ],
+        "riorienta": [
+          24,
+          40,
+          51,
+          88,
+          126,
+          138,
+          157
+        ],
+        "recuperi": [],
+        "visibili": 0,
+        "fuori_vista": 0,
+        "senza_progresso": 10
+      },
+      "con_vista": {
+        "stop": 161,
+        "avvisi": [
+          9,
+          21,
+          29,
+          35,
+          46,
+          62,
+          85,
+          94,
+          96,
+          100,
+          107,
+          117,
+          123,
+          129,
+          136,
+          147,
+          152
+        ],
+        "riorienta": [
+          24,
+          40,
+          51,
+          88,
+          126,
+          138,
+          157
+        ],
+        "recuperi": [
+          69
+        ],
+        "visibili": 23,
+        "fuori_vista": 74,
+        "senza_progresso": 10
+      }
+    },
+    {
+      "passi": 52,
+      "senza_vista": {
+        "stop": 52,
+        "avvisi": [
+          10,
+          15,
+          19,
+          28,
+          36,
+          45
+        ],
+        "riorienta": [
+          31,
+          39,
+          48
+        ],
+        "recuperi": [],
+        "visibili": 0,
+        "fuori_vista": 0,
+        "senza_progresso": 10
+      },
+      "con_vista": {
+        "stop": null,
+        "avvisi": [
+          10,
+          15,
+          20,
+          28,
+          36,
+          45
+        ],
+        "riorienta": [
+          31,
+          39,
+          49
+        ],
+        "recuperi": [
+          19,
+          47
+        ],
+        "visibili": 1,
+        "fuori_vista": 24,
+        "senza_progresso": 9
+      }
+    },
+    {
+      "passi": 36,
+      "senza_vista": {
+        "stop": 36,
+        "avvisi": [
+          23,
+          29
+        ],
+        "riorienta": [
+          32
+        ],
+        "recuperi": [],
+        "visibili": 0,
+        "fuori_vista": 0,
+        "senza_progresso": 10
+      },
+      "con_vista": {
+        "stop": null,
+        "avvisi": [
+          6,
+          11,
+          13,
+          23,
+          27
+        ],
+        "riorienta": [
+          32
+        ],
+        "recuperi": [
+          35
+        ],
+        "visibili": 6,
+        "fuori_vista": 20,
+        "senza_progresso": 9
+      }
+    }
+  ]
+}

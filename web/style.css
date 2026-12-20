@@ -1203,3 +1203,13 @@ details.drawer > summary .chev { opacity: 1; }
     scroll-behavior: auto !important;
   }
 }
+
+#turn-actions:not([hidden]), #turn-status:not([hidden]) {
+  display: flex; gap: 8px; align-items: center; justify-content: center;
+  flex-wrap: wrap; padding: 5px 8px; font-size: 12px;
+}
+#turn-actions button, #turn-status button {
+  background: var(--accent-soft, transparent); color: var(--accent); font: inherit; font-weight: 600;
+  border: 1px solid currentColor; border-radius: 16px; padding: 7px 10px; cursor: pointer;
+}
+#turn-actions button:disabled { opacity: .55; cursor: wait; }

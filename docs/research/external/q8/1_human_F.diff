@@ -1,0 +1,19 @@
+--- a/humanize/number.py
++++ b/humanize/number.py
+@@ -361,10 +361,12 @@
+     frac = Fraction(number - whole_number).limit_denominator(1000)
+     numerator = frac.numerator
+     denominator = frac.denominator
+-    if whole_number and not numerator and denominator == 1:
+-        # this means that an integer was passed in
+-        # (or variants of that integer like 1.0000)
+-        return f"{whole_number:.0f}"
++    if denominator == 1:
++        # the fractional part is a whole number: either an integer was
++        # passed in (or a variant like 1.0000), or the approximation
++        # rounded to one (e.g. 4.9999999 -> 5, -0.9999999 -> -1, 0 -> 0).
++        # Show only the correct integer, never a degenerate fraction.
++        return f"{whole_number + numerator:.0f}"
+ 
+     if not whole_number:
+         return f"{numerator:.0f}/{denominator:.0f}"

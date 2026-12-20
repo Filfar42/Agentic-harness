@@ -1,0 +1,21 @@
+--- a/core/plan.py
++++ b/core/plan.py
+@@ -248,6 +248,18 @@
+             # sott'occhio nel pannello mentre l'agente ci sta lavorando.
+             nuovi_aperti.append(vecchio if vecchio is not None else PlanStep(id="", text=testo))
+ 
++        # Il punto in corso non si puo' perdere per omissione: se il nuovo
++        # elenco non lo contiene piu', la riscrittura viene rifiutata qui,
++        # prima di toccare ``self.steps``, cosi' il piano resta intatto.
++        corrente = self.current
++        if corrente is not None and corrente not in nuovi_aperti:
++            raise PlanError(
++                f"Il punto in corso {corrente.id} ('{corrente.text}') non e' "
++                "nel nuovo elenco: non si puo' perdere un punto aperto "
++                "per omissione. Ripeti la richiesta includendolo (l'ordine "
++                "dell'elenco non conta: si puo' riordinare)."
++            )
++
+         if len(nuovi_aperti) > MAX_STEPS:
+             raise PlanError(
+                 f"Troppi punti aperti ({len(nuovi_aperti)}): il massimo e' "

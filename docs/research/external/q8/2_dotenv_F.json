@@ -1,0 +1,96 @@
+{
+  "id": "2_dotenv_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 21.46,
+  "steps": 8,
+  "reason": "completed",
+  "input": 70085,
+  "output": 4630,
+  "calls": 8,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_comment": "passed",
+    "test_extra.py::test_tab": "passed",
+    "test_extra.py::test_hash": "passed",
+    "test_extra.py::test_multiline": "passed",
+    "test_extra.py::test_embedded": "passed",
+    "test_extra.py::test_quoted": "passed"
+  },
+  "intact": true,
+  "changed_lines": 12,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "step": 2,
+      "tool": "run_command",
+      "ok": false,
+      "seconds": 1.033,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -5"
+    },
+    {
+      "step": 3,
+      "tool": "edit_files",
+      "ok": false,
+      "seconds": 0.009
+    },
+    {
+      "step": 4,
+      "tool": "edit_files",
+      "ok": true,
+      "seconds": 0.029
+    },
+    {
+      "step": 5,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.828,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -3 && python -c \"\nfrom io import StringIO\nfrom envparse import parse_stream\ndef parse(t): return [(b.key,b.value) for b in parse_stream(StringIO"
+    },
+    {
+      "step": 7,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.351,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -5"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 9.143,
+    "percent": 0.043
+  },
+  "controprove": [],
+  "probe_usage": {},
+  "verified_model": "Qwen4-35B-A3B-MXFP8.basalt"
+}

@@ -1,0 +1,46 @@
+{
+  "turni": {
+    "F": {
+      "n": 10,
+      "valutabili": 6,
+      "sonde": 18,
+      "segnalazioni": 5,
+      "falsi_positivi": 5,
+      "confermate": 0,
+      "casi_con_falsi_positivi": 2,
+      "casi_con_segnalazioni_confermate": 0
+    },
+    "G": {
+      "n": 10,
+      "valutabili": 5,
+      "sonde": 10,
+      "segnalazioni": 0,
+      "falsi_positivi": 0,
+      "confermate": 0,
+      "casi_con_falsi_positivi": 0,
+      "casi_con_segnalazioni_confermate": 0
+    }
+  },
+  "patch": {
+    "F": {
+      "n": 20,
+      "valutabili": 17,
+      "sonde": 51,
+      "segnalazioni": 19,
+      "falsi_positivi": 19,
+      "confermate": 0,
+      "casi_con_falsi_positivi": 9,
+      "casi_con_segnalazioni_confermate": 0
+    },
+    "G": {
+      "n": 20,
+      "valutabili": 16,
+      "sonde": 28,
+      "segnalazioni": 6,
+      "falsi_positivi": 4,
+      "confermate": 2,
+      "casi_con_falsi_positivi": 4,
+      "casi_con_segnalazioni_confermate": 2
+    }
+  }
+}

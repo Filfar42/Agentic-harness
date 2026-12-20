@@ -387,6 +387,7 @@
       tok_s: gen && ms ? gen / ms * 1000 : mediaRighe(),
       generati: gen,
       durata_ms: num(usage.total_ms),
+      letture: usage.file_reads,
       passi: num(evento && evento.steps),
       motivo: String((evento && evento.reason) || ''),
       nudges,
@@ -417,6 +418,7 @@
         if (!S.riassunto) {
           S.riassunto = {
             tok_s: mediaRighe(), generati: sommaRighe('generati'),
+            letture: ultimo.file_reads,
             durata_ms: num(ultimo.durata_ms), passi: S.righe.length,
             motivo: ultimo.motivo || '', nudges: [],
           };
@@ -762,8 +764,14 @@
       if (num(S.riassunto.tok_s)) pezzi.push(`${fmt1(S.riassunto.tok_s)} tok/s medi`);
       const g = S.riassunto.generati || sommaRighe('generati');
       if (g) pezzi.push(`${fmtInt(g)} token`);
+      const letture = S.riassunto.letture;
+      if (letture && Number.isFinite(letture.percent)) {
+        const quota = letture.percent > 0 && letture.percent < 0.1 ? '<0,1' : fmt1(letture.percent);
+        pezzi.push(`Letture ${fmt1(letture.wall_ms)} ms · ${quota}% del turno`);
+      }
       piede.replaceChildren();
       const t = document.createElement('span');
+      if (letture) t.title = `${letture.calls} chiamate read_file/read_files su ${fmt1(S.riassunto.durata_ms)} ms totali`;
       t.textContent = pezzi.join(' · ');
       piede.appendChild(t);
       const nudges = S.riassunto.nudges || [];

@@ -1,0 +1,44 @@
+--- a/humanize/number.py
++++ b/humanize/number.py
+@@ -357,24 +357,23 @@
+         return str(value)
+     from fractions import Fraction
+ 
+-    whole_number = int(number)
+-    frac = Fraction(number - whole_number).limit_denominator(1000)
+-    numerator = frac.numerator
+-    denominator = frac.denominator
+-    if whole_number and not numerator and denominator == 1:
+-        # this means that an integer was passed in
+-        # (or variants of that integer like 1.0000)
+-        return f"{whole_number:.0f}"
+-
+-    if not whole_number:
+-        return f"{numerator:.0f}/{denominator:.0f}"
+-
+-    # int() truncates toward zero, so for a negative number both
+-    # whole_number and numerator carry the minus sign, which prints as
+-    # "-1 -3/10". The sign already rides on the whole part; absorb it
+-    # from the fractional part so the result reads as a normal mixed
+-    # fraction.
+-    return f"{whole_number:.0f} {abs(numerator):.0f}/{denominator:.0f}"
++    # Approximate the whole number, not just its fractional part: a value
++    # like 4.9999999 must round to the whole number 5 instead of printing
++    # a degenerate "4 1/1".
++    frac = Fraction(number).limit_denominator(1000)
++    if frac.denominator == 1:
++        # the value is (or rounds to) an integer, e.g. 1, 1.0000, 4.9999999
++        return f"{frac.numerator:.0f}"
++
++    sign = "-" if frac < 0 else ""
++    abs_frac = abs(frac)
++    whole_number = abs_frac.numerator // abs_frac.denominator
++    remainder = abs_frac - whole_number
++
++    if whole_number:
++        return f"{sign}{whole_number:.0f} {remainder.numerator:.0f}/{remainder.denominator:.0f}"
++
++    return f"{sign}{remainder.numerator:.0f}/{remainder.denominator:.0f}"
+ 
+ 
+ def scientific(value: NumberOrString, precision: int = 2) -> str:

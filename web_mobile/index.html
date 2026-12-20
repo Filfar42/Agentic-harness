@@ -111,6 +111,11 @@
     <button id="btn-answer" class="primary">Rispondi</button>
   </div>
 
+  <div id="turn-actions" hidden>
+      <button type="button" id="turn-steer" title="Le operazioni già avviate possono terminare">Correggi al prossimo passo</button>
+      <button type="button" id="turn-follow">Chiedi dopo</button>
+    </div>
+    <div id="turn-status" role="status" hidden></div>
   <footer class="composer">
     <textarea id="prompt-input" rows="1" placeholder="Messaggio al modello…"></textarea>
     <button id="btn-send" class="send" title="Invia">&#10148;</button>
@@ -121,6 +126,7 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="/comune/passi.js"></script>
+<script src="/comune/coda.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

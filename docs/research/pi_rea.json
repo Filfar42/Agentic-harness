@@ -1,0 +1,123 @@
+{
+  "tool": "rea-agents@7.2.0",
+  "commit": "5262a58d0eaabda452c14f86e2036bab48a68e90",
+  "parent_digest": "5141a1216b293c377e7ec6db9eacad8bb2782609a5417f2576100f4c33702a20",
+  "selection": {
+    "requested_paths": [
+      "agent/src/agent-loop.ts",
+      "coding-agent/src/core/agent-session.ts",
+      "coding-agent/src/core/session-manager.ts"
+    ],
+    "unselected_files": 827
+  },
+  "statistics": {
+    "findings": 325,
+    "invalid_utf8_files": 0,
+    "modules": 0,
+    "nested_asar_containers": 0,
+    "parse_failures": 0,
+    "parsed_javascript_files": 3,
+    "relevant_files": 830,
+    "skipped_javascript_files": 0,
+    "text_bytes_read": 271907,
+    "visited_ast_nodes": 32144
+  },
+  "nodes": [
+    {
+      "file": "agent/src/agent-loop.ts",
+      "line": 185,
+      "label": "read:/getSteeringMessages",
+      "id": "jsrg_node_d986f407a5184e05351c6cb8bb25de5b37001f383ed2a7c4737a915359828c4f"
+    },
+    {
+      "file": "agent/src/agent-loop.ts",
+      "line": 214,
+      "label": "read:/getSteeringMessages",
+      "id": "jsrg_node_65e5961280537f0af73425d3f06286db101526bf69deb1884fdd64a5f16240b5"
+    },
+    {
+      "file": "agent/src/agent-loop.ts",
+      "line": 304,
+      "label": "read:/getSteeringMessages",
+      "id": "jsrg_node_bfe68ebd9cbe4018e3014b21a1280edad1683eb45fef945d1dbc784afea1973f"
+    },
+    {
+      "file": "agent/src/agent-loop.ts",
+      "line": 311,
+      "label": "read:/getFollowUpMessages",
+      "id": "jsrg_node_f2c2ea2a09a771ef720202260c138c01e895a624cecb2aae722f05f6030985ae"
+    },
+    {
+      "file": "agent/src/agent-loop.ts",
+      "line": 527,
+      "label": "read:/executionMode",
+      "id": "jsrg_node_20f50384628c57efd6ec1ece3a8ac3a032f129da0568cf30ed47c4d46f59a4f6"
+    },
+    {
+      "file": "agent/src/agent-loop.ts",
+      "line": 532,
+      "label": "executeToolCallsParallel",
+      "id": "jsrg_node_912e452d340f3a3bf1964aa61e03510d5393d63c7a91c4abcb48497140c1cb2b"
+    },
+    {
+      "file": "agent/src/agent-loop.ts",
+      "line": 592,
+      "label": "executeToolCallsParallel",
+      "id": "jsrg_node_5793e5f567b8624f9d3d322f9edda129273355f75cb711131e659705899d40cd"
+    },
+    {
+      "file": "agent/src/agent-loop.ts",
+      "line": 592,
+      "label": "executeToolCallsParallel",
+      "id": "jsrg_node_8bb9666873eebbf574c85aa7ba0c743a69c209f6aa40469ce26e4f2013ea0eaf"
+    },
+    {
+      "file": "coding-agent/src/core/agent-session.ts",
+      "line": 2483,
+      "label": "steer",
+      "id": "jsrg_node_f35cfc6429a74eab48d63e8bbe4e67e2b43fb72b50a7dc04bede7ca0f1db4bdb"
+    },
+    {
+      "file": "coding-agent/src/core/agent-session.ts",
+      "line": 2499,
+      "label": "followUp",
+      "id": "jsrg_node_ff7b52199a908f09f11ced79b8fd9e705a9a3c453896731824ee05f0acc008a3"
+    },
+    {
+      "file": "coding-agent/src/core/agent-session.ts",
+      "line": 2691,
+      "label": "followUp",
+      "id": "jsrg_node_1320161a6455b2dc24e0f8b635b3f7911ce68145caae3e5f2e13523f7438a6bc"
+    },
+    {
+      "file": "coding-agent/src/core/agent-session.ts",
+      "line": 2696,
+      "label": "followUp",
+      "id": "jsrg_node_f214f3f727713509f63b1fc803e5ca9e7945032d82802eeb3485efac6ff71f19"
+    },
+    {
+      "file": "coding-agent/src/core/agent-session.ts",
+      "line": 2705,
+      "label": "getSteeringMessages",
+      "id": "jsrg_node_d5a126853401f2d02f41ce343d96df083900d6f3a0e3bf88ffded5e0857bc9ff"
+    },
+    {
+      "file": "coding-agent/src/core/agent-session.ts",
+      "line": 2710,
+      "label": "getFollowUpMessages",
+      "id": "jsrg_node_137450569388afaa67063c91ed538e41a80cf97629d048b25073f7d8f8e186bf"
+    },
+    {
+      "file": "coding-agent/src/core/agent-session.ts",
+      "line": 4248,
+      "label": "navigateTree",
+      "id": "jsrg_node_a2a613d747e122308fbbceda710f2cc179d2e47108d0f630d6b2dce3af696bb5"
+    },
+    {
+      "file": "coding-agent/src/core/session-manager.ts",
+      "line": 1682,
+      "label": "createBranchedSession",
+      "id": "jsrg_node_382b08bf81444d98777476a05f27989b66c690642b780d6338721802165bf54a"
+    }
+  ]
+}

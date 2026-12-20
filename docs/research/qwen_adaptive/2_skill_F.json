@@ -1,0 +1,148 @@
+{
+  "id": "2_skill_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 14.5,
+  "steps": 9,
+  "reason": "completed",
+  "input": 87456,
+  "output": 2018,
+  "calls": 10,
+  "missing": 0,
+  "passed": 7,
+  "checks": {
+    "test_bug.py::test_term": "passed",
+    "test_bug.py::test_budget": "passed",
+    "test_extra.py::test_left": "passed",
+    "test_extra.py::test_unicode": "passed",
+    "test_extra.py::test_symbols": "passed",
+    "test_extra.py::test_capacity": "passed",
+    "test_extra.py::test_exact_budget": "passed"
+  },
+  "intact": true,
+  "changed_lines": 10,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.003
+    },
+    {
+      "step": 2,
+      "tool": "edit_files",
+      "ok": true,
+      "seconds": 0.025
+    },
+    {
+      "step": 3,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 3.378,
+      "command": "cd /work && python -m pytest test_bug.py -q",
+      "controprova": {
+        "file": "test_bug.py",
+        "sonde": 3,
+        "stato": "controesempio",
+        "funzioni": {
+          "test_sonda_budget_non_blocca_successive": "def test_sonda_budget_non_blocca_successive():\n    a = Skill(\"a\", \"\", [\"test\"], \"x\" * 3600)\n    b = Skill(\"b\", \"\", [\"test\"], \"x\" * 3500)\n    c = Skill(\"c\", \"\", [\"test\"], \"x\" * 100)\n    d = Skill(\"d\", \"\", [\"test\"], \"x\" * 50)\n    risultato = scegli([a, b, c, d], \"test\")\n    assert c in risultato\n    assert d in risultato\n    assert a not in risultato\n    assert b not in risultato",
+          "test_sonda_ordine_preservato_tra_le_scelte": "def test_sonda_ordine_preservato_tra_le_scelte():\n    a = Skill(\"a\", \"\", [\"test\"], \"x\" * 3600)\n    b = Skill(\"b\", \"\", [\"test\"], \"x\" * 100)\n    c = Skill(\"c\", \"\", [\"test\"], \"x\" * 200)\n    risultato = scegli([a, b, c], \"test\")\n    assert risultato == [b, c]"
+        },
+        "errori": {
+          "test_sonda_ordine_preservato_tra_le_scelte": "assert [Skill(nome='..., origine='')] == [Skill(nome='..., origine='')]\n  \n  At index 0 diff: Skill(nome='a', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "test_sonda_budget_non_blocca_successive": "assert Skill(nome='d', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', origine='') in [Skill(nome='a', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "motivo": "più condizioni",
+        "secondi": 2.297
+      }
+    },
+    {
+      "step": 4,
+      "tool": "edit_file",
+      "ok": false,
+      "seconds": 0.024
+    },
+    {
+      "step": 5,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.018
+    },
+    {
+      "step": 6,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 2.021,
+      "command": "cd /work && python -m pytest test_bug.py -q",
+      "controprova": {
+        "file": "test_bug.py",
+        "sonde": 2,
+        "stato": "controesempio",
+        "funzioni": {
+          "test_sonda_budget_non_blocca_successive": "def test_sonda_budget_non_blocca_successive():\n    a = Skill(\"a\", \"\", [\"test\"], \"x\" * 3600)\n    b = Skill(\"b\", \"\", [\"test\"], \"x\" * 3500)\n    c = Skill(\"c\", \"\", [\"test\"], \"x\" * 100)\n    d = Skill(\"d\", \"\", [\"test\"], \"x\" * 50)\n    risultato = scegli([a, b, c, d], \"test\")\n    assert c in risultato\n    assert d in risultato\n    assert a not in risultato\n    assert b not in risultato",
+          "test_sonda_ordine_preservato_tra_le_scelte": "def test_sonda_ordine_preservato_tra_le_scelte():\n    a = Skill(\"a\", \"\", [\"test\"], \"x\" * 3600)\n    b = Skill(\"b\", \"\", [\"test\"], \"x\" * 100)\n    c = Skill(\"c\", \"\", [\"test\"], \"x\" * 200)\n    risultato = scegli([a, b, c], \"test\")\n    assert risultato == [b, c]"
+        },
+        "errori": {
+          "test_sonda_ordine_preservato_tra_le_scelte": "assert [Skill(nome='..., origine='')] == [Skill(nome='..., origine='')]\n  \n  At index 0 diff: Skill(nome='a', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "test_sonda_budget_non_blocca_successive": "assert Skill(nome='d', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', origine='') in [Skill(nome='a', descrizione='', termini=['test'], corpo='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "motivo": "ricontrollo",
+        "secondi": 1.25
+      }
+    },
+    {
+      "step": 7,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.012
+    },
+    {
+      "step": 8,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.477,
+      "command": "cd /work && python -m pytest test_bug.py -q"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 6.408,
+    "percent": 0.044
+  },
+  "controprove": [
+    {
+      "stato": "controesempio",
+      "motivo": "più condizioni",
+      "secondi": 2.297
+    },
+    {
+      "stato": "controesempio",
+      "motivo": "ricontrollo",
+      "secondi": 1.25
+    }
+  ]
+}

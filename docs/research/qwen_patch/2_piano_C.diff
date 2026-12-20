@@ -1,0 +1,21 @@
+--- a/core/plan.py
++++ b/core/plan.py
+@@ -232,6 +232,18 @@
+         if not puliti:
+             raise PlanError("Il piano non puo' essere vuoto: passa almeno un punto.")
+ 
++        # Il punto in corso non si puo' perdere riscrivendo il piano: se
++        # manca dal nuovo elenco la richiesta viene rifiutata qui, prima di
++        # toccare lo stato, e il piano resta intatto. Rioridinare i punti e'
++        # invece lecito: basta che quello attivo ci sia ancora.
++        corrente = self.current
++        if corrente is not None and corrente.text not in puliti:
++            raise PlanError(
++                f"Il punto in corso {corrente.id} ('{corrente.text}') deve "
++                "restare nel piano: chiudilo con action='complete' (o 'skip') "
++                "prima di riscriverlo, oppure includilo nell'elenco."
++            )
++
+         chiusi = self.closed_steps
+         gia_chiusi = {s.text for s in chiusi}
+         aperti_per_testo = {s.text: s for s in self.open_steps}

@@ -496,9 +496,29 @@ def start_turn(
     STATE.session(session_id)["model_name"] = turn_state.settings["model_name"]
     images, esclusi = turn_state.turn_images(session_id)
 
-    def work(runner: TurnRunner) -> None:
+    def deliver(runner: TurnRunner, item: dict[str, str]) -> None:
+        # Unico scrittore della cronologia. La conferma segue il salvataggio.
+        messages.append({"role": "user", "content": item["text"], "ts": time.time(),
+                         "queue_kind": item["kind"], "message_id": item["message_id"]})
+        try:
+            STATE.save(session_id)
+        except OSError:
+            messages.pop()
+            raise
+        runner.inbox.delivered(item)
+        runner.emit(sse("queued_user", {**item, "status": "delivered", "t": ora_del_server()}))
+
+    def one_turn(runner: TurnRunner) -> tuple[str, agent_mod.TurnFinished | None]:
+        def steer() -> None:
+            for item in runner.inbox.pending("steer"):
+                if runner.cancelled.is_set():
+                    break
+                deliver(runner, item)
+
+        completed = None
         terminal_frame = sse("done", {"reason": "error"})
-        runner.emit(sse("start", {"session_id": session_id, "t": ora_del_server()}))
+        runner.emit(sse("start", {"session_id": session_id, "turn_id": runner.inbox.turn_id,
+                                  "t": ora_del_server()}))
         # Gli allegati che non sono entrati in contesto si dicono, e si dicono
         # PRIMA che il modello parli.
         #
@@ -589,6 +609,8 @@ def start_turn(
 
                 images=images,
                 should_stop=runner.cancelled.is_set,
+                inserisci_correzioni=steer,
+                correzioni_in_attesa=lambda: bool(runner.inbox.pending("steer")),
                 max_steps=int(turn_state.settings["max_agent_loops"]),
                 strip_thinking=bool(turn_state.settings["strip_think_from_context"]),
                 compact_old_tools=bool(turn_state.settings["compact_old_tool_results"]),
@@ -660,6 +682,7 @@ def start_turn(
                         cruscotto=registro.chiudi(),
                     )
                     terminal_frame = event_to_sse(event)
+                    completed = event if event.reason == "completed" else None
                     continue
                 if isinstance(event, agent_mod.AgentError) and _e_un_guasto_del_backend(
                     event
@@ -692,6 +715,7 @@ def start_turn(
                 if isinstance(event, agent_mod.AwaitingUserInput):
                     EVENTS.publish("question", session_id=session_id)
         except Exception as exc:
+            completed = None
             _LOGGER.exception("Agent turn failed for session %s", session_id)
             runner.emit(sse("error", {"message": f"{type(exc).__name__}: {exc}"}))
             terminal_frame = sse("done", {"reason": "error"})
@@ -704,11 +728,43 @@ def start_turn(
             try:
                 STATE.save(session_id, riscrivi=True)
             except OSError as exc:
+                completed = None
                 runner.error = f"Salvataggio fallito: {exc}"
                 runner.emit(sse("error", {"message": runner.error}))
                 terminal_frame = sse("done", {"reason": "persistence_error"})
-            runner.emit(terminal_frame)
+        return terminal_frame, completed
+
+    def work(runner: TurnRunner) -> None:
+        # Un solo worker e un solo stream per tutta la sequenza. Ogni follow-up
+        # ricrea il ciclo, il budget e la telemetria, mantenendo la configurazione.
+        try:
+            while True:
+                terminal, completed = one_turn(runner)
+                following = runner.inbox.finish(
+                    completed is not None and not runner.cancelled.is_set()
+                    and not agent_mod.pending_question(messages)
+                )
+                if following is None or completed is None or runner.cancelled.is_set():
+                    break
+                # I risultati dei turni intermedi restano visibili nel replay.
+                # Solo il done finale chiude lo stream e disattiva Stop.
+                runner.emit(sse("turn_result", {
+                    "reason": completed.reason, "steps": completed.steps,
+                    "usage": completed.usage, "qualita": completed.qualita,
+                    "turn_id": runner.inbox.turn_id, "t": ora_del_server(),
+                }))
+                try:
+                    deliver(runner, following)
+                except OSError as exc:
+                    runner.emit(sse("error", {"message": f"Follow-up non salvato: {exc}"}))
+                    terminal = sse("done", {"reason": "persistence_error"})
+                    break
+                runner.inbox.reopen()
+            for item in runner.inbox.pending():
+                runner.emit(sse("queue_draft", {**item, "status": "draft"}))
+            runner.emit(terminal)
             runner.emit(sse("state", session_stats(session_id)))
+        finally:
             # Fine turno su TUTTE le interfacce: chi ha la chat aperta la
             # ricarica dal disco (ora c'e' il messaggio finale), gli altri
             # aggiornano solo l'elenco.
@@ -757,6 +813,15 @@ class ChatRequest(BaseModel):
     # client (422 di pydantic), non qualcosa da ignorare in silenzio.
     # "auto" NON viaggia sulla rete: l'assenza del campo vale come auto.
     think_level: Literal["low", "medium", "high"] | None = None
+
+
+class QueueRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    session_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    turn_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    message_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
+    kind: Literal["steer", "follow_up"]
+    text: str = Field(min_length=1, max_length=8192)
 
 
 class AnswerRequest(BaseModel):
@@ -844,7 +909,7 @@ def index() -> Response:
     # Tutti i file che la pagina carica, non una parte: ``impostazioni.*``
     # erano rimasti fuori, e un menu appena cambiato poteva girare nella
     # versione di prima con niente che lo facesse sospettare.
-    for nome in ("app.js", "style.css", "companion.js", "companion.css",
+    for nome in ("coda.js", "app.js", "style.css", "companion.js", "companion.css",
                  "impostazioni.js", "impostazioni.css", "cruscotto.js", "cruscotto.css",
                  "progetti.js", "progetti.css", "passi.js", "passi.css",
                  "prontezza.js", "anteprima.js"):
@@ -1016,6 +1081,8 @@ def open_payload(session_id: str) -> dict[str, Any]:
         "messages_offset": len(completi) - len(coda),
         "messages_total": len(completi),
         "running": live,
+        "turn_id": runner.inbox.turn_id if live else None,
+        "turn_queue": runner.inbox.pending() if runner else [],
         "pending": agent_mod.pending_question(messages),
         # Il piano viene dal disco, non dagli eventi: riaprendo una
         # conversazione il pannello si ridisegna anche se il turno che lo ha
@@ -1469,6 +1536,23 @@ def ombra_ripristina(session_id: str, request: RipristinoOmbraRequest) -> dict[s
 # ---------------------------------------------------------------------------
 
 
+@app.post("/api/turn/queue")
+@serialized_admission
+def queue_message(request: QueueRequest) -> dict[str, Any]:
+    text = request.text.strip()
+    if not text:
+        raise HTTPException(400, "Messaggio vuoto.")
+    runner = RUNNERS.get(request.session_id)
+    if (runner is None or runner.finished.is_set() or runner.cancelled.is_set()
+            or agent_mod.pending_question(STATE.messages(request.session_id))):
+        raise HTTPException(409, "Il turno non accetta altri messaggi.")
+    try:
+        status = runner.inbox.enqueue(request.turn_id, request.message_id, request.kind, text)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"message_id": request.message_id, "status": status}
+
+
 @app.post("/api/chat")
 @serialized_admission
 def chat(request: ChatRequest) -> dict[str, Any]:
@@ -1494,7 +1578,7 @@ def chat(request: ChatRequest) -> dict[str, Any]:
     except OSError as exc:
         messages.remove(entry)
         raise HTTPException(507, f"Conversazione non salvata: {exc}") from exc
-    start_turn(
+    runner = start_turn(
         session_id,
         web_search=bool(request.web_search),
         think_level=request.think_level,
@@ -1510,7 +1594,8 @@ def chat(request: ChatRequest) -> dict[str, Any]:
     # (ne' prendeva il suo titolo) finche' l'agente non aveva finito di
     # lavorare -- che su un turno lungo vuol dire minuti. Il messaggio e' gia'
     # in cronologia qui sopra: il conto e' esatto.
-    return {"ok": True, "session_id": session_id, "stats": session_stats(session_id)}
+    return {"ok": True, "session_id": session_id, "turn_id": runner.inbox.turn_id,
+            "stats": session_stats(session_id)}
 
 
 @app.post("/api/answer")

@@ -1,0 +1,83 @@
+{
+  "id": "2_pack_E",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 15.75,
+  "steps": 5,
+  "reason": "completed",
+  "input": 67493,
+  "output": 2734,
+  "calls": 5,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_bad_version": "passed",
+    "test_extra.py::test_kelvin": "passed",
+    "test_extra.py::test_dotless": "passed",
+    "test_extra.py::test_longs": "passed",
+    "test_extra.py::test_spaces": "passed",
+    "test_extra.py::test_normalized": "passed"
+  },
+  "intact": true,
+  "changed_lines": 5,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.006
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.007
+    },
+    {
+      "step": 2,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 1.214,
+      "command": "cd /work && python -m pytest test_bug.py -x -q 2>&1 | tail -5; python -c \"\nimport re\nprint(re.fullmatch(r'[a-z0-9]+', 'abİ', re.IGNORECASE))\nprint(re.fullmatch(r'\\s', '\\u2000', 0) )\n\""
+    },
+    {
+      "step": 3,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.036
+    },
+    {
+      "step": 4,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.787,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -3 && python -c \"\nfrom pkg.version import Version, InvalidVersion\nprint(str(Version('  1.0+abc-1 ')))\nprint(str(Version('1.0+abc')))\nfor bad in "
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 13.26,
+    "percent": 0.084
+  },
+  "controprove": [],
+  "probe_usage": {},
+  "verified_model": "Qwen4-35B-A3B-MXFP8.basalt"
+}

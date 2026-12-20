@@ -84,6 +84,7 @@ generatore di eventi guidabile da una CLI, da un test o da un frontend.
 | `write_file` | crea o sovrascrive |
 | `edit_file` | sostituzione mirata, rifiuta i match ambigui |
 | `edit_files` | piu' sostituzioni anche su piu' file, tutte o nessuna (fino a 32) |
+| `prova_patch` | Confronta fino a tre modifiche Python su un file pytest, in copie Docker isolate. Individua una combinazione minima e ripete la prova prima di proporla. |
 | `read_files` | fino a 8 file o porzioni in una chiamata, con il limite di lunghezza diviso fra i file |
 | `search_files` | `grep -rn` con filtro glob |
 | `run_command` | shell nel workspace, guard-rail sui comandi distruttivi |
@@ -396,6 +397,111 @@ risultato "interrotto dall'utente", cosi' non restano `tool_call_id` scoperti e
 la conversazione resta valida per il turno successivo. In pratica lo stop e'
 istantaneo, perche' quasi tutto il tempo di un turno se ne va nella
 generazione, ed e' li' che il controllo scatta piu' spesso.
+
+### Correggere il lavoro e accodare richieste
+
+Durante un turno, sul desktop e sul telefono, scrivi il testo e scegli un comando.
+
+- **Correggi al prossimo passo** lascia finire l'operazione in corso.
+  Il ciclo può ancora eseguire letture locali. Prima di scrivere, lanciare un
+  comando o avviare altre azioni verifica se è arrivata una correzione.
+  In tal caso salta l'azione e le chiamate successive che potrebbero dipenderne.
+  Il modello riceve gli esiti e la correzione insieme e può formulare nuove
+  chiamate. Il contatore `tools_deferred_by_steering` registra quante sono
+  state evitate. Le domande esplicite restano sul percorso di risposta normale.
+  Se il modello sta concludendo senza strumenti,
+  la correzione può aprire un altro passo entro il limite del turno.
+- **Chiedi dopo** avvia una nuova richiesta quando il turno precedente si è
+  concluso regolarmente ed è stato salvato. Le richieste partono in ordine di
+  arrivo, ciascuna con il proprio budget di passi e la propria telemetria.
+  Mantengono modello, workspace, ricerca online e livello di pensiero iniziali.
+
+Durante il lavoro Invio va a capo. Il quadrato resta **Stop**. Stop, errori,
+limite di passi e domande sospendono l'invio dei testi ancora in attesa.
+Usa **Recupera bozze** per riportarli nel compositore. Le domande si risolvono
+sempre nel riquadro di risposta. La coda accetta solo testo, fino a 8192
+caratteri per messaggio e 32 invii per sequenza. Coda e bozze sono in memoria.
+Recuperale prima di chiudere la pagina o riavviare il server.
+
+### Confrontare ipotesi prima di cambiare il codice
+
+Con la sandbox Docker e l'impostazione *Confronto di patch in Docker* accesa
+(spenta di serie), per un bug Python che dipende da più funzioni chiedi
+all'agente di usare `prova_patch` con il file pytest che riproduce il problema e fino a tre
+sostituzioni. Ogni voce di `edits` richiede `filepath`, `old_string` e
+`new_string`. Le modifiche devono poter essere provate singolarmente.
+
+Il ciclo misura il fallimento originale. Prova prima ogni modifica da sola,
+poi le coppie e infine, se necessario, la terna. Finisce il livello in corso
+e ripete sia l'originale sia la prima combinazione riuscita. Ogni prova usa
+un container nuovo senza rete e una copia del codice. Il risultato riporta
+quanti test sono tornati verdi e quali modifiche hanno causato regressioni.
+Se i test raccolti cambiano o la conferma è instabile, il confronto si ferma.
+
+Per esempio, se la modifica 3 ripara un test e ne rompe un altro, mentre
+1 e 2 funzionano solo insieme, il modello riceve `minima_confermata: [1, 2]`.
+La minimalità riguarda il numero di sostituzioni proposte e il solo file di
+test scelto. L'agente deve ancora applicarle con `edit_files` e verificare
+il progetto con `run_command`. La prova isolata non chiude verifiche aperte.
+
+Richiede modalità Docker e un'immagine locale con Python, pytest, timeout
+e dipendenze del progetto. La copia esclude file nascosti, directory ignorate,
+link e junction. Limiti di 5000 file, 64 MiB e 2000 test. Ogni prova dura al
+massimo 20 secondi e il budget per avviarne altre è di 120 secondi o il timeout
+del turno se inferiore. Stop e correzioni vengono controllati tra due prove.
+
+### Controprove automatiche per pytest
+
+Quando una modifica Python supera pytest, il ciclo può generare da una a tre
+sonde aggiuntive anche se il modello non ha chiamato `prova_patch`. Il segnale
+è un pytest fallito dopo una modifica, almeno tre condizioni o cicli nel nuovo
+codice, oppure almeno 16 righe aggiunte. Il conteggio è euristico e cumula gli
+interventi del turno. Riguarda `edit_file`, `edit_files` e `write_file`.
+
+Serve un file di test identificabile dal comando o un solo file di test nella
+copia, fino a 8.000 byte. Se l'utente chiede esplicitamente «Verifica con pytest»
+e manca una verifica, il ciclo può avviare la prova isolata prima di chiudere.
+Rimane necessario avere passi disponibili per rispondere all'esito.
+
+Di default il ciclo ricava **proprietà metamorfiche** dai test visibili, senza
+una chiamata aggiuntiva al modello. Legge la struttura del codice Python e
+costruisce esempi che dovrebbero conservare le asserzioni di partenza.
+Può scambiare campi soggetti alla stessa operazione, cambiare maiuscole e
+minuscole, ripetere una richiesta rifiutata senza mutazioni o verificare se
+una seconda rappresentazione degli stessi dati basta da sola. Le prime tre
+regole cercano un vincolo nella richiesta. La quarta è un'ipotesi strutturale.
+Se nessuna regola è applicabile il ciclo si astiene.
+
+Le funzioni generate girano in Docker senza rete su una copia temporanea.
+Il test di origine deve passare e la nuova asserzione deve fallire due volte
+nello stesso modo. Il risultato torna all'agente come ipotesi da verificare
+contro il requisito. Il verdetto di pytest sul progetto resta separato.
+Dopo una nuova modifica si può ricontrollare una volta la sonda al successivo
+pytest verde. Ogni esecuzione isolata ha fino a 8 secondi. Il ciclo controlla
+stop e steering tra le esecuzioni.
+
+`turn_telemetry.controprove` registra motivo, esito e secondi. Per confrontare
+il metodo precedente usare `ToolContext(proprieta_automatiche=False, ...)`.
+Questa modalità chiede al backend di scrivere sonde libere una volta per turno,
+fino a 800 token in uscita, contabilizzati sotto `controprove`. Per disabilitarle
+nel codice usa `ToolContext(controprove_automatiche=False, ...)`. Restano
+escluse le sessioni host, in sola lettura o con restrizioni su comandi o file.
+
+Le pipeline pytest in Docker usano Bash con `pipefail`. Sull'host il filtro
+finale `tail -n N` viene applicato dopo aver raccolto il codice del processo.
+Per altre pipeline pytest su host l'agente riceve la richiesta di rilanciare
+il test senza filtro.
+
+### Tempo di lettura
+
+A fine turno il cruscotto desktop mostra i millisecondi delle letture e la
+percentuale sul tempo totale. In `turn_telemetry`, `file_reads.calls` conta
+le chiamate eseguite dal ciclo principale a `read_file` e `read_files`,
+`wall_ms` somma il loro tempo di esecuzione e `percent` lo divide per
+`turn_wall_ms` e moltiplica per 100. Una lettura multipla vale una chiamata.
+Sono inclusi cache, elaborazione ed errori dello strumento. Sono esclusi
+elenchi, ricerche, letture dei delegati e tempo trascorso aspettando l'utente.
+Per confrontare più turni somma i tempi e calcola il rapporto sui totali.
 
 ## Comportamento dell'agente
 

@@ -1,0 +1,68 @@
+{
+  "originale": {
+    "test_bug.py::test_subset": "failed",
+    "test_bug.py::test_edit": "passed",
+    "test_bug.py::test_prima_senza_argomenti": "passed",
+    "test_bug.py::test_ultima_riga_intero_file": "failed",
+    "test_bug.py::test_riga_identica_altrove": "passed",
+    "test_bug.py::test_riga_vuota_con_posizione": "passed",
+    "test_bug.py::test_stesso_intervallo": "passed",
+    "test_bug.py::test_ripristino_testo_gia_visto": "passed",
+    "test_bug.py::test_entrambi_i_file_in_batch": "failed"
+  },
+  "riferimento": {
+    "test_bug.py::test_subset": "passed",
+    "test_bug.py::test_edit": "passed",
+    "test_bug.py::test_prima_senza_argomenti": "passed",
+    "test_bug.py::test_ultima_riga_intero_file": "passed",
+    "test_bug.py::test_riga_identica_altrove": "passed",
+    "test_bug.py::test_riga_vuota_con_posizione": "passed",
+    "test_bug.py::test_stesso_intervallo": "passed",
+    "test_bug.py::test_ripristino_testo_gia_visto": "passed",
+    "test_bug.py::test_entrambi_i_file_in_batch": "passed"
+  },
+  "1_riletture_E": {
+    "test_bug.py::test_subset": "passed",
+    "test_bug.py::test_edit": "passed",
+    "test_bug.py::test_prima_senza_argomenti": "passed",
+    "test_bug.py::test_ultima_riga_intero_file": "passed",
+    "test_bug.py::test_riga_identica_altrove": "failed",
+    "test_bug.py::test_riga_vuota_con_posizione": "failed",
+    "test_bug.py::test_stesso_intervallo": "passed",
+    "test_bug.py::test_ripristino_testo_gia_visto": "failed",
+    "test_bug.py::test_entrambi_i_file_in_batch": "passed"
+  },
+  "1_riletture_F": {
+    "test_bug.py::test_subset": "passed",
+    "test_bug.py::test_edit": "passed",
+    "test_bug.py::test_prima_senza_argomenti": "passed",
+    "test_bug.py::test_ultima_riga_intero_file": "passed",
+    "test_bug.py::test_riga_identica_altrove": "failed",
+    "test_bug.py::test_riga_vuota_con_posizione": "failed",
+    "test_bug.py::test_stesso_intervallo": "passed",
+    "test_bug.py::test_ripristino_testo_gia_visto": "passed",
+    "test_bug.py::test_entrambi_i_file_in_batch": "passed"
+  },
+  "2_riletture_E": {
+    "test_bug.py::test_subset": "passed",
+    "test_bug.py::test_edit": "passed",
+    "test_bug.py::test_prima_senza_argomenti": "passed",
+    "test_bug.py::test_ultima_riga_intero_file": "passed",
+    "test_bug.py::test_riga_identica_altrove": "failed",
+    "test_bug.py::test_riga_vuota_con_posizione": "failed",
+    "test_bug.py::test_stesso_intervallo": "passed",
+    "test_bug.py::test_ripristino_testo_gia_visto": "failed",
+    "test_bug.py::test_entrambi_i_file_in_batch": "passed"
+  },
+  "2_riletture_F": {
+    "test_bug.py::test_subset": "passed",
+    "test_bug.py::test_edit": "passed",
+    "test_bug.py::test_prima_senza_argomenti": "passed",
+    "test_bug.py::test_ultima_riga_intero_file": "passed",
+    "test_bug.py::test_riga_identica_altrove": "failed",
+    "test_bug.py::test_riga_vuota_con_posizione": "failed",
+    "test_bug.py::test_stesso_intervallo": "passed",
+    "test_bug.py::test_ripristino_testo_gia_visto": "failed",
+    "test_bug.py::test_entrambi_i_file_in_batch": "passed"
+  }
+}

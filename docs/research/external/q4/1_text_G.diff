@@ -1,0 +1,14 @@
+--- a/subject.py
++++ b/subject.py
+@@ -303,7 +303,10 @@
+                 cur_len = sum(map(len, cur_line))
+ 
+             # If the last chunk on this line is all whitespace, drop it.
+-            if self.drop_whitespace and cur_line and cur_line[-1].strip() == '':
++            # Loop, because _handle_long_word() may have appended an empty
++            # piece on top of a whitespace chunk when nothing fits.
++            while (self.drop_whitespace and cur_line and
++                   cur_line[-1].strip() == ''):
+                 cur_len -= len(cur_line[-1])
+                 del cur_line[-1]
+ 

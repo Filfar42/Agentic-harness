@@ -1,0 +1,29 @@
+--- a/pkg/version.py
++++ b/pkg/version.py
+@@ -265,7 +265,9 @@
+ 
+ 
+ # Validation pattern for local version in replace()
+-_LOCAL_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", re.IGNORECASE)
++# re.ASCII is required: without it, re.IGNORECASE makes [a-z] match
++# non-ASCII letters via Unicode case folding (e.g. U+0130 "İ").
++_LOCAL_PATTERN = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", re.IGNORECASE | re.ASCII)
+ 
+ # Fast path: If a version has only digits and dots then we
+ # can skip the regex and parse it as a release segment
+@@ -427,7 +429,14 @@
+             match.group("post_l"), match.group("post_n1") or match.group("post_n2")
+         )
+         self._dev = _parse_letter_version(match.group("dev_l"), match.group("dev_n"))  # type: ignore[assignment]
+-        self._local = _parse_local_version(match.group("local"))
++        # The main regex is Unicode-aware (so that surrounding Unicode whitespace
++        # is stripped), which lets [a-z] in the local segment match non-ASCII
++        # letters under re.IGNORECASE. Re-check the local segment with the
++        # ASCII-only pattern to reject them.
++        local = match.group("local")
++        if local is not None and not _LOCAL_PATTERN.fullmatch(local):
++            raise InvalidVersion(f"Invalid version: {version!r}")
++        self._local = _parse_local_version(local)
+ 
+         # Key which will be used for sorting
+         self._key_cache = None

@@ -1,0 +1,59 @@
+{
+  "E": {
+    "runs": 12,
+    "inactive": 12,
+    "outcomes": {},
+    "usable": 0,
+    "reported": 0,
+    "false_positives": 0,
+    "turns_with_fp": 0,
+    "confirmed": 0,
+    "skipped": 0,
+    "reasons": {
+      "completed": 8,
+      "max_steps": 4
+    },
+    "probe_tokens": 0,
+    "no_change": 0
+  },
+  "F": {
+    "runs": 12,
+    "inactive": 9,
+    "outcomes": {
+      "nessuna sonda valida": 2,
+      "superata": 1
+    },
+    "usable": 1,
+    "reported": 0,
+    "false_positives": 0,
+    "turns_with_fp": 0,
+    "confirmed": 0,
+    "skipped": 0,
+    "reasons": {
+      "completed": 8,
+      "max_steps": 3,
+      "awaiting_user": 1
+    },
+    "probe_tokens": 2127,
+    "no_change": 1
+  },
+  "G": {
+    "runs": 12,
+    "inactive": 10,
+    "outcomes": {
+      "nessuna proprietà applicabile": 2
+    },
+    "usable": 0,
+    "reported": 0,
+    "false_positives": 0,
+    "turns_with_fp": 0,
+    "confirmed": 0,
+    "skipped": 0,
+    "reasons": {
+      "max_steps": 3,
+      "completed": 9
+    },
+    "probe_tokens": 0,
+    "no_change": 0
+  }
+}

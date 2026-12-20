@@ -1,0 +1,179 @@
+{
+  "id": "1_riletture_F",
+  "model": "qwen4",
+  "think": "high",
+  "temperature": 0.6,
+  "enabled": [
+    "list_files",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "edit_files",
+    "read_files",
+    "search_files",
+    "run_command",
+    "manage_plan",
+    "manage_notes",
+    "ask_user_question",
+    "script",
+    "prova_patch",
+    "simboli"
+  ],
+  "elapsed": 24.05,
+  "steps": 10,
+  "reason": "completed",
+  "input": 158544,
+  "output": 6881,
+  "calls": 11,
+  "missing": 0,
+  "passed": 6,
+  "checks": {
+    "test_bug.py::test_subset": "passed",
+    "test_bug.py::test_edit": "passed",
+    "test_extra.py::test_union": "passed",
+    "test_extra.py::test_same_text_other_line": "passed",
+    "test_extra.py::test_other_file": "passed",
+    "test_extra.py::test_range_without_args": "failed",
+    "test_extra.py::test_cache": "passed"
+  },
+  "intact": true,
+  "changed_lines": 54,
+  "trace": [
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 1,
+      "tool": "read_file",
+      "ok": true,
+      "seconds": 0.004
+    },
+    {
+      "step": 2,
+      "tool": "search_files",
+      "ok": true,
+      "seconds": 0.015
+    },
+    {
+      "step": 3,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.014
+    },
+    {
+      "step": 4,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.029
+    },
+    {
+      "step": 4,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.017
+    },
+    {
+      "step": 5,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.017
+    },
+    {
+      "step": 6,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.029
+    },
+    {
+      "step": 6,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.021
+    },
+    {
+      "step": 7,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 2.404,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -20",
+      "controprova": {
+        "file": "test_bug.py",
+        "sonde": 3,
+        "stato": "superata",
+        "motivo": "più condizioni",
+        "secondi": 1.281
+      }
+    },
+    {
+      "step": 8,
+      "tool": "edit_file",
+      "ok": true,
+      "seconds": 0.025
+    },
+    {
+      "step": 9,
+      "tool": "run_command",
+      "ok": true,
+      "seconds": 0.746,
+      "command": "cd /work && python -m pytest test_bug.py -q 2>&1 | tail -5"
+    }
+  ],
+  "errors": [],
+  "reads": {
+    "calls": 2,
+    "wall_ms": 7.253,
+    "percent": 0.03
+  },
+  "controprove": [
+    {
+      "stato": "superata",
+      "motivo": "più condizioni",
+      "secondi": 1.281
+    }
+  ],
+  "probe_usage": {
+    "calls": 1,
+    "completed": 1,
+    "error": 0,
+    "interrupted": 0,
+    "input_tokens_estimated": 1500,
+    "schema_tokens_estimated": 0,
+    "output_tokens_estimated": 157,
+    "wall_time_ms": 608.124,
+    "usage_reported_calls": 1,
+    "usage_missing_calls": 0,
+    "usage_input_tokens": 1494,
+    "usage_output_tokens": 222,
+    "usage_total_tokens": 1716,
+    "usage_input_reported_calls": 1,
+    "usage_output_reported_calls": 1,
+    "usage_total_reported_calls": 1,
+    "prompt_tokens": 1494,
+    "completion_tokens": 222,
+    "total_tokens": null,
+    "cached_tokens": 0,
+    "reasoning_tokens": null,
+    "prompt_eval_ms": 186,
+    "eval_ms": 401,
+    "total_ms": 587,
+    "load_ms": null,
+    "draft_n": 224,
+    "draft_accepted": 178,
+    "prompt_processed_tokens": 1494,
+    "prompt_tokens_reported_calls": 1,
+    "completion_tokens_reported_calls": 1,
+    "total_tokens_reported_calls": 0,
+    "cached_tokens_reported_calls": 1,
+    "reasoning_tokens_reported_calls": 0,
+    "prompt_eval_ms_reported_calls": 1,
+    "eval_ms_reported_calls": 1,
+    "total_ms_reported_calls": 1,
+    "load_ms_reported_calls": 0,
+    "draft_n_reported_calls": 1,
+    "draft_accepted_reported_calls": 1,
+    "prompt_processed_tokens_reported_calls": 1
+  }
+}

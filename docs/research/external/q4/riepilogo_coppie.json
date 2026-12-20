@@ -1,0 +1,34 @@
+{
+  "F": {
+    "patches": 34,
+    "outcomes": {
+      "superata": 20,
+      "inconcludente": 11,
+      "nessuna sonda valida": 3
+    },
+    "usable": 20,
+    "reported": 0,
+    "false_positives": 0,
+    "confirmed": 0,
+    "patches_with_fp": 0,
+    "hidden_red": 3,
+    "hidden_red_with_confirmed_alert": 0,
+    "tokens": 24310,
+    "seconds": 31.579
+  },
+  "G": {
+    "patches": 34,
+    "outcomes": {
+      "nessuna proprietà applicabile": 34
+    },
+    "usable": 0,
+    "reported": 0,
+    "false_positives": 0,
+    "confirmed": 0,
+    "patches_with_fp": 0,
+    "hidden_red": 3,
+    "hidden_red_with_confirmed_alert": 0,
+    "tokens": 0,
+    "seconds": 0.031
+  }
+}

@@ -27,6 +27,9 @@ dire *perche'* i passi sono a vuoto, con i testi di sempre.
 
 Le soglie, sui passi a vuoto di fila:
 
+* Se il testo riletto e' gia' nel prompt si avvisa alla prima ripetizione.
+  Se ne e' uscito, un solo recupero mirato per epoca non aumenta il
+  contatore e non lo azzera. Le soglie successive restano invariate.
 * ``AVVISA_DOPO`` (3): se la serie ha una forma riconoscibile -- un file
   tornato indietro, la stessa chiamata fallita, la stessa chiamata rifatta
   senza che niente cambiasse -- lo si dice con i fatti. E' la soglia che le
@@ -78,6 +81,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..verifiche import identita_e_ambito
+from .visibilita import Riletture, VistaLetture, impronte, percorso as chiave_percorso, stampa_semplice
 
 # Passi a vuoto di fila dopo i quali, se la serie ha una forma riconoscibile,
 # l'arbitro dice quale.
@@ -103,7 +107,29 @@ _INVOLUCRI = re.compile(
     r"pwsh(?:\.exe)?\s+(?:-\w+\s+)*-c(?:ommand)?|bash\s+-c|sh\s+-c)\s+",
     re.IGNORECASE,
 )
-_SEPARATORI = re.compile(r"\s*(?:&&|\|\||;|\|)\s*")
+
+
+def parti_comando(comando: str) -> Iterable[str]:
+    """Ai fini del progresso, una pipe nel pattern di grep non lancia un comando."""
+    apice = ""
+    escape = False
+    inizio = 0
+    for i, c in enumerate(comando):
+        if escape:
+            escape = False
+        elif c == "\\" and apice != "'":
+            escape = True
+        elif apice:
+            if c == apice:
+                apice = ""
+        elif c in ("'", '"'):
+            apice = c
+        elif c in ";|\n" or (c == "&" and i >= inizio and comando[i-1:i] != ">"):
+            yield comando[inizio:i].strip()
+            inizio = i + (2 if comando.startswith("&&", i) else 1)
+    yield comando[inizio:].strip()
+
+
 # Opzioni che non cambiano *cosa* un comando fa, solo quando si ferma o quanto
 # parla. Si aggiungono a quelle cosmetiche di ``core/verifiche.py``.
 _OPZIONI_DI_FERMATA = frozenset({"-x", "--exitfirst"})
@@ -155,9 +181,9 @@ def _prima_riga(esito: dict[str, Any], args: dict[str, Any]) -> int:
     """Il numero della prima riga mostrata da read_file ("143-245", "intero file")."""
     intervallo = str(esito.get("range") or "")
     testa = intervallo.split("-", 1)[0].strip()
-    if testa.isdigit():
-        return int(testa)
     try:
+        if testa.isdigit():
+            return int(testa)
         return max(1, int(args.get("start_line") or 1))
     except (TypeError, ValueError):
         return 1
@@ -182,7 +208,7 @@ def _impronta(valore: Any) -> str:
 
 def comando_muto(comando: str) -> bool:
     """Il comando si limita a guardare? Ogni pezzo di una riga composta deve esserlo."""
-    comando = " ".join((comando or "").split())
+    comando = (comando or "").strip()
     if not comando:
         return True
     while True:
@@ -190,11 +216,11 @@ def comando_muto(comando: str) -> bool:
         if dentro == comando:
             break
         comando = dentro.strip().strip("\"'")
-    for grezzo in _SEPARATORI.split(comando):
-        pezzo = grezzo.strip().strip("\"'()")
+    for grezzo in parti_comando(comando):
+        pezzo = grezzo.strip("\"'()").strip()
         if not pezzo:
             continue
-        primo = pezzo.split(" ", 1)[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+        primo = pezzo.split(maxsplit=1)[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
         if primo.endswith(".exe"):
             primo = primo[:-4]
         if primo == "sed" and not _SED_SCRIVE.search(pezzo):
@@ -231,6 +257,7 @@ class Avanzamento:
     ritorni: dict[str, int] = field(default_factory=dict)
     ricerche: set[str] = field(default_factory=set)
     comandi_riusciti: set[str] = field(default_factory=set)
+    stampe_shell: set[str] = field(default_factory=set)
     esterni: set[str] = field(default_factory=set)
     piani: set[str] = field(default_factory=set)
     # Il disco e' cambiato quante volte? Le firme si contano per epoca: rifare
@@ -248,19 +275,80 @@ class Avanzamento:
     # Le ultime chiamate, per il testo del sollecito: dire *cosa* non ha
     # prodotto niente vale piu' di dire che non ha prodotto niente.
     ultime: list[str] = field(default_factory=list)
+    sole_letture: int = 0
+    recupero_speso: bool = False
+    recupero_in_corso: bool = False
+    riletture_passo: Riletture = field(default_factory=Riletture)
+    recuperi: int = 0
+    passi_visibili: int = 0
+    passi_fuori_vista: int = 0
+
+    def _valuta_riletture(self, chiamate: list[Chiamata], vista: VistaLetture) -> None:
+        """Un solo recupero piccolo fra effetti sul disco, mai un reset dello stallo."""
+        r = self.riletture_passo
+        for c in chiamate:
+            if c.ok and c.nome == "run_command":
+                stampa = stampa_semplice(c.esito)
+                if stampa:
+                    prima = _prima_riga(stampa, {})
+                    nome = chiave_percorso(stampa["filepath"])
+                    viste = self.righe_lette.setdefault(nome, set())
+                    righe = impronte(stampa["content"], prima)
+                    if righe <= viste:
+                        r.osserva(vista, stampa, prima)
+                        continue
+                    viste.update(righe)
+            if not c.ok or c.nome not in ("read_file", "read_files"):
+                r.incompleto = True
+                continue
+            coppie = [(c.args, c.esito)]
+            if c.nome == "read_files":
+                richieste, esiti = c.args.get("files"), c.esito.get("files")
+                if (not isinstance(richieste, list) or not isinstance(esiti, list)
+                        or len(richieste) != len(esiti)):
+                    r.incompleto = True
+                    continue
+                coppie = zip(richieste, esiti, strict=True)
+            for args, esito in coppie:
+                if (not isinstance(args, dict) or not isinstance(esito, dict)
+                        or not esito.get("filepath") or esito.get("error")):
+                    r.incompleto = True
+                    continue
+                r.osserva(vista, esito, _prima_riga(esito, args))
+        if r.presenti:
+            self.passi_visibili += 1
+        if r.assenti:
+            self.passi_fuori_vista += 1
+        if r.mirata and not self.recupero_speso:
+            self.recupero_speso = self.recupero_in_corso = True
+            self.recuperi += 1
 
     # --- registrazione ------------------------------------------------------
-    def registra_passo(self, passo: int, chiamate: Iterable[Chiamata]) -> bool:
+    def registra_passo(self, passo: int, chiamate: Iterable[Chiamata], *,
+                       vista: VistaLetture | None = None) -> bool:
         """Registra il passo e dice se ha fatto progredire il lavoro."""
         self.passi += 1
+        gruppo = list(chiamate)
+        if vista is not None:
+            for nome, righe in vista.righe.items():
+                self.righe_lette.setdefault(nome, set()).update(righe)
+        self.riletture_passo = Riletture()
+        self.recupero_in_corso = False
         reale = contabile = False
+        letture = True
         forme: list[Diagnosi] = []
-        for c in chiamate:
+        for c in gruppo:
             if self._e_progresso(c, forme):
                 if c.nome in CONTABILITA:
                     contabile = True
                 else:
                     reale = True
+            letture = letture and c.ok and (
+                c.nome in ("read_file", "read_files") or
+                (c.nome == "run_command" and comando_muto(str(
+                    (c.esito or {}).get("command") or (c.args or {}).get("command") or ""
+                )))
+            )
             self.ultime.append(_descrivi(c))
         self.ultime = self.ultime[-5:]
         progresso = reale or (contabile and not self.contabilita_spesa)
@@ -269,12 +357,22 @@ class Avanzamento:
         elif contabile:
             self.contabilita_spesa = True
         if progresso:
+            self.sole_letture = 0
             self.senza_progresso = 0
             self.ultimo_progresso = passo
             self.riorientato = False
             self.avvisato = False
             self.forme = []
         else:
+            if vista is not None:
+                self._valuta_riletture(gruppo, vista)
+            if self.recupero_in_corso:
+                # Non attribuire progresso fittizio né cancellare le diagnosi.
+                return False
+            if self.riletture_passo.presenti and not forme:
+                # Ad esempio, cat dopo read_files o un «invariato» con firma diversa.
+                forme.append(Diagnosi("rilettura", self.riletture_passo.file_presente, 1))
+            self.sole_letture = self.sole_letture + 1 if gruppo and letture else 0
             self.senza_progresso += 1
             self.forme.extend(forme)
         return progresso
@@ -282,14 +380,19 @@ class Avanzamento:
     def passo_a_vuoto(self, descrizione: str = "") -> None:
         """Un passo senza chiamate eseguite (sollecitato, interrotto, troncato)."""
         self.passi += 1
+        self.riletture_passo = Riletture()
+        self.recupero_in_corso = False
         self.senza_progresso += 1
+        self.sole_letture = 0
         if descrizione:
             self.ultime = [*self.ultime, descrizione][-5:]
 
     def _cambia_disco(self) -> None:
+        self.recupero_speso = False
         self.epoca += 1
         self.firme.clear()
         self.fallite.clear()
+        self.stampe_shell.clear()
 
     def _e_progresso(self, c: Chiamata, forme: list[Diagnosi]) -> bool:
         nome, args, esito = c.nome, c.args or {}, c.esito or {}
@@ -363,14 +466,10 @@ class Avanzamento:
             # diverse gli stessi moduli per 300 passi senza scrivere: per la
             # chiave "intervallo + contenuto" ogni fetta era nuova. Un file
             # cambiato ha righe diverse, quindi rileggerlo resta progresso.
-            viste = self.righe_lette.setdefault(percorso, set())
-            nuove = False
-            for numero, riga in enumerate(str(esito.get("content") or "").split("\n"),
-                                          start=_prima_riga(esito, args)):
-                chiave = (numero, hash(riga))
-                if chiave not in viste:
-                    viste.add(chiave)
-                    nuove = True
+            viste = self.righe_lette.setdefault(chiave_percorso(percorso), set())
+            chiavi = impronte(str(esito.get("content") or ""), _prima_riga(esito, args))
+            nuove = not chiavi.issubset(viste)
+            viste.update(chiavi)
             if not nuove:
                 self.riletture[percorso] = self.riletture.get(percorso, 0) + 1
                 forme.append(Diagnosi("rilettura", percorso, self.riletture[percorso]))
@@ -398,6 +497,17 @@ class Avanzamento:
                 return False
             comando = str(esito.get("command") or args.get("command") or "")
             if comando_muto(comando):
+                # La stessa stampa in due sequenze diverse sfugge alla firma
+                # dell'intero comando. Segnala solo sottocomandi gia' osservati.
+                for parte in parti_comando(comando):
+                    match = re.fullmatch(r"(?:cat|sed -n ['\"]?\d+(?:,\d+)?p['\"]?)\s+([\w./-]+)", parte)
+                    if not match:
+                        continue
+                    if parte in self.stampe_shell:
+                        file = match[1]
+                        self.riletture[file] = self.riletture.get(file, 0) + 1
+                        forme.append(Diagnosi("rilettura", file, self.riletture[file]))
+                    self.stampe_shell.add(parte)
                 return False
             identita = identita_comando(comando)
             if identita in self.comandi_riusciti:
@@ -471,7 +581,8 @@ class Avanzamento:
     @property
     def da_avvisare(self) -> bool:
         return (
-            self.senza_progresso >= AVVISA_DOPO
+            self.senza_progresso >= (1 if self.riletture_passo.presenti else AVVISA_DOPO)
+            and not self.recupero_in_corso
             and self.senza_progresso < RIORIENTA_DOPO
             and not self.avvisato
             and self.diagnosi is not None
