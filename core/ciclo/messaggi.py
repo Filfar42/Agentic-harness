@@ -393,8 +393,6 @@ def build_api_messages(
     verifiche_block: str = "",
     avanzamento_block: str = "",
     nota_comunicazione: bool = True,
-    code_fissate: Sequence[tuple[dict[str, Any], str]] = (),
-    coda_out: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Costruisce l'array da inviare al modello a partire dal log della UI.
 
@@ -402,15 +400,6 @@ def build_api_messages(
     ``[system statico] [environment] [cronologia append-only]``.
     I primi due blocchi sono byte-identici fra un passo e l'altro, quindi il
     prefisso e' riutilizzabile e il prompt eval si riduce ai soli token nuovi.
-
-    ``code_fissate`` sono i blocchi di coda gia' spediti nei passi precedenti
-    di questo turno, ciascuno col messaggio di ``ui_messages`` dopo il quale
-    stava (l'oggetto, non l'indice: compattazione e selezione *inseriscono* in
-    mezzo alla cronologia, e un indice finirebbe fra una chiamata e il suo
-    risultato): con ``coda_persistente`` restano dove il modello li ha letti,
-    cosi' il prompt del passo dopo e' un'estensione esatta di quello di prima.
-    La coda di questo passo si aggiunge solo se e' cambiata rispetto all'ultima
-    fissata; ``coda_out``, se c'e', riceve il testo della coda calcolata.
 
     ``images`` (base64, per i modelli multimodali) viene agganciato all'ultimo
     messaggio **visibile** dell'utente: i solleciti che l'harness accoda sono
@@ -434,15 +423,6 @@ def build_api_messages(
         if msg.get("role") == "summary":
             inizio = i
     ui_messages = ui_messages[inizio:]
-    # Le code fissate, per identita' del messaggio dopo cui stavano. Quelle
-    # agganciate a un messaggio uscito dalla vista (compattato) spariscono.
-    visibili = {id(m) for m in ui_messages}
-    fissate: dict[int, list[str]] = {}
-    ultima_fissata = ""
-    for ancora, testo in code_fissate:
-        if testo and id(ancora) in visibili:
-            fissate.setdefault(id(ancora), []).append(testo)
-            ultima_fissata = testo
 
     # Indice del "recente": gli ultimi N risultati di tool restano integrali.
     # N cresce con la finestra, e non solo per tenere piu' roba: compattare un
@@ -497,9 +477,6 @@ def build_api_messages(
 
     for idx, msg in enumerate(ui_messages):
         role = msg.get("role")
-        if idx and fissate:
-            for testo in fissate.get(id(ui_messages[idx - 1]), ()):
-                api.append({"role": "user", "content": testo})
 
         if role == "user":
             api.append({"role": "user", "content": msg.get("content", "")})
@@ -654,17 +631,8 @@ def build_api_messages(
         )
         if blocco
     ]
-    if ui_messages:
-        for testo in fissate.get(id(ui_messages[-1]), ()):
-            api.append({"role": "user", "content": testo})
-    testo_coda = "\n\n".join(coda)
-    aggiunta = bool(testo_coda) and testo_coda != ultima_fissata
-    if aggiunta:
-        api.append({"role": "user", "content": testo_coda})
-    if coda_out is not None:
-        # Il testo, e se e' finito in fondo al prompt: e' quella, e solo
-        # quella, la coda che il chiamante deve fissare.
-        coda_out.extend([testo_coda if aggiunta else ""])
+    if coda:
+        api.append({"role": "user", "content": "\n\n".join(coda)})
     return api
 
 def _esito_del_tool(result: str) -> bool:

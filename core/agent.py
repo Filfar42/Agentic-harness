@@ -764,9 +764,8 @@ def run_turn(
     revisore: bool = False,
     inserisci_correzioni: Callable[[], None] | None = None,
     correzioni_in_attesa: Callable[[], bool] | None = None,
-    # Prefisso stabile per i server che non riavvolgono la cache: vedi le voci
-    # omonime in ``core/config.py``.
-    coda_persistente: bool = False,
+    # Prefisso stabile per i server che non riavvolgono la cache: vedi la voce
+    # omonima in ``core/config.py``.
     livello_pensiero_fisso: bool = False,
     # Ai controlli di chiusura, i test nuovi girano sul codice com'era
     # all'inizio del turno: quelli che passano lo stesso non provano le
@@ -806,7 +805,7 @@ def run_turn(
         valutatore_selezione=valutatore_selezione, memoria_progetto=memoria_progetto,
         profilo=profilo_mod.risolvi(profilo), revisore=revisore,
         inserisci_correzioni=inserisci_correzioni, correzioni_in_attesa=correzioni_in_attesa,
-        coda_persistente=coda_persistente, livello_pensiero_fisso=livello_pensiero_fisso,
+        livello_pensiero_fisso=livello_pensiero_fisso,
         test_sul_codice_di_partenza=test_sul_codice_di_partenza,
     )
     yield from turno.esegui()
@@ -874,11 +873,7 @@ class _Turno:
 
     def __init__(self, **kw: Any) -> None:
         self.__dict__.update(kw)
-        self.coda_persistente = bool(kw.get("coda_persistente"))
         self.livello_pensiero_fisso = bool(kw.get("livello_pensiero_fisso"))
-        # Code gia' spedite in questo turno: (messaggio dopo cui stanno, testo).
-        self.code_fissate: list[tuple[dict[str, Any], str]] = []
-        self._coda_passo: tuple[dict[str, Any] | None, str] = (None, "")
         self.test_sul_codice_di_partenza = bool(kw.get("test_sul_codice_di_partenza"))
         self.partenza: test_partenza_mod.Partenza | None = None
         # Il profilo spegne alcune reti: qui si combinano con gli interruttori
@@ -1162,8 +1157,7 @@ class _Turno:
     def _costruisci(self, step: int, blocco_piano: str,
                     messaggi: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
         tool_ctx = self.tool_ctx
-        coda_out: list[str] = []
-        risultato = build_api_messages(
+        return build_api_messages(
             self.ui_messages if messaggi is None else messaggi,
             system_prompt=self.system_prompt,
             env_header=self.env_header,
@@ -1186,29 +1180,7 @@ class _Turno:
                 render_promemoria_batch(self.st.letture_singole_di_fila)
                 if self.st.letture_singole_di_fila >= PASSI_PER_IL_PROMEMORIA_BATCH else ""
             ),
-            code_fissate=self.code_fissate if self.coda_persistente else (),
-            coda_out=coda_out,
         )
-        if messaggi is None:
-            self._coda_passo = (
-                self.ui_messages[-1] if self.ui_messages else None,
-                coda_out[0] if coda_out else "",
-            )
-        return risultato
-
-    def _fissa_coda(self) -> None:
-        """La coda di questo passo parte: con ``coda_persistente`` resta li'.
-
-        Si chiama quando il prompt del passo e' quello definitivo. Una coda
-        uguale all'ultima fissata non si ripete: il modello la legge gia' piu'
-        su, e ripeterla costerebbe token a ogni passo senza dire niente:
-        in quel caso ``build_api_messages`` non l'ha aggiunta e qui non arriva.
-        """
-        if not self.coda_persistente:
-            return
-        ancora, testo = self._coda_passo
-        if testo and ancora is not None:
-            self.code_fissate.append((ancora, testo))
 
     # ------------------------------------------------------------------
     # Telemetria, chiusura, conteggi
@@ -1605,7 +1577,6 @@ class _Turno:
         pensiero_al_taglio = 0
         pensiero_nativo = False
         messaggi_stream = prep.api_messages
-        self._fissa_coda()
         params_stream = prep.params_passo
         tetto_passo = prep.tetto_passo
         # Il cruscotto del passo: velocita', fase, prefill, draft. Vede gli

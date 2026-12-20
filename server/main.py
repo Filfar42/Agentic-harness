@@ -613,7 +613,6 @@ def start_turn(
                 correzioni_in_attesa=lambda: bool(runner.inbox.pending("steer")),
                 max_steps=int(turn_state.settings["max_agent_loops"]),
                 strip_thinking=bool(turn_state.settings["strip_think_from_context"]),
-                coda_persistente=bool(turn_state.settings["coda_persistente"]),
                 livello_pensiero_fisso=bool(turn_state.settings["livello_pensiero_fisso"]),
                 test_sul_codice_di_partenza=bool(
                     turn_state.settings["test_sul_codice_di_partenza"]

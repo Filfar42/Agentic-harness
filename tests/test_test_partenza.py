@@ -105,7 +105,7 @@ class _ScriveUnTest:
 def test_ai_controlli_di_chiusura_il_modello_sa_quali_test_non_provano_niente(tmp_path, monkeypatch):
     (tmp_path / "tests").mkdir()
     monkeypatch.setattr(tp, "_esegui",
-                        lambda radice, nodi, image: {n: "passed" for n in nodi})
+                        lambda radice, nodi, image: dict.fromkeys(nodi, "passed"))
     ctx = ToolContext(workspace=str(tmp_path), sandbox="docker")
     monkeypatch.setattr(agent_mod._Turno, "_pronto_per_chiudere", lambda self, step: True)
     be = _ScriveUnTest()
