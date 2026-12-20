@@ -2684,7 +2684,20 @@ def applica_workspace(path: Path) -> str:
     gesti diversi che devono avere lo stesso effetto, senno' uno dei tre si
     dimentica di ricostruire l'immagine o di aggiornare i recenti.
     """
-    STATE.settings["workspace_dir"] = str(path.resolve())
+    nuova = str(path.resolve())
+    # Il container della cartella che si lascia va smontato **prima** di
+    # spostarsi, perche' ``ferma_anteprime`` lavora sulla cartella corrente.
+    # Tutti i workspace pubblicano lo stesso intervallo di porte: un container
+    # rimasto acceso le tiene, e il primo comando nella cartella nuova fallisce
+    # con "Porte occupate da un altro workspace". Riaprire una chat vecchia
+    # passava gia' da ``smonta_se_serve``; il selettore di cartella no, ed e'
+    # cosi' che il 19 e il 20/12/2026 due benchmark interi sono girati senza
+    # poter eseguire un comando. A turno vivo non si tocca niente, come altrove.
+    if session_mod.chiave_cartella(nuova) != session_mod.chiave_cartella(
+        str(STATE.settings["workspace_dir"])
+    ) and not RUNNERS.running_ids():
+        STATE.ferma_anteprime()
+    STATE.settings["workspace_dir"] = nuova
     remember_workspace()
     # Cambia la cartella, cambiano il controllo sul workspace e il tag
     # dell'immagine: la fotografia di prima parla di un altro progetto.

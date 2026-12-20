@@ -94,9 +94,26 @@ FINGERPRINT_LABEL = "harness-fingerprint"
 # sulla rete locale.
 PORT_BIND_HOST = "127.0.0.1"
 
+# Etichetta con la cartella montata. Serve al messaggio di conflitto sulle
+# porte: il nome del container e' un'impronta, e "agentic-harness-81e43f360e"
+# non dice a nessuno quale progetto ha lasciato le porte prese.
+WORKSPACE_LABEL = "harness-workspace"
+# Per i container creati prima dell'etichetta: Docker Desktop annota da se'
+# la sorgente del primo bind.
+_DESKTOP_BIND_LABEL = "desktop.docker.io/binds/0/Source"
+
 
 class SandboxError(RuntimeError):
     """Docker non utilizzabile: il chiamante deve dirlo all'utente, non aggirarlo."""
+
+
+class PortConflictError(SandboxError):
+    """Le porte delle anteprime le tiene il container di un'altra cartella.
+
+    Una sottoclasse e non solo un testo: chi la riceve deve dare un consiglio
+    diverso da "avvia Docker Desktop", che qui e' falso -- Docker funziona
+    benissimo -- e manda l'agente a riprovare a vuoto.
+    """
 
 
 @dataclass(frozen=True)
@@ -287,8 +304,12 @@ def _port_bind_conflittuali(nostra: str, lo: int, hi: int) -> list[str]:
     occupare nessuna porta. Il nostro stesso contenitore e' escluso per nome:
     se va ricreato per impronta diversa, ``ensure_container`` lo fa da se'.
     """
+    formato = (
+        "{{.ID}}|{{.Names}}|{{.Ports}}"
+        f'|{{{{.Label "{WORKSPACE_LABEL}"}}}}|{{{{.Label "{_DESKTOP_BIND_LABEL}"}}}}'
+    )
     proc = _run_docker(
-        ["ps", "--format", "{{.ID}}|{{.Names}}|{{.Ports}}", f"--filter=label={LABEL}=1"],
+        ["ps", "--format", formato, f"--filter=label={LABEL}=1"],
         timeout=20,
     )
     if proc.returncode != 0:
@@ -301,10 +322,13 @@ def _port_bind_conflittuali(nostra: str, lo: int, hi: int) -> list[str]:
         nome = parti[1].strip()
         if not nome or nome == nostra:
             continue
+        cartella = next(
+            (c.strip() for c in parti[3:] if c.strip() and c.strip() != "<no value>"), ""
+        )
         for voce in (v.strip() for v in parti[2].split(",")):
             estremi = _porta_host(voce)
             if estremi and estremi[0] <= hi and estremi[1] >= lo:
-                trovati.append(nome)
+                trovati.append(f"{nome} ({cartella})" if cartella else nome)
                 break
     return trovati
 
@@ -396,6 +420,7 @@ def ensure_container(
         "run", "--detach", "--name", name,
         "--label", f"{LABEL}=1",
         "--label", f"{FINGERPRINT_LABEL}={impronta}",
+        "--label", f"{WORKSPACE_LABEL}={workspace_path}",
         "--workdir", WORKDIR,
         "--volume", f"{workspace_path}:{WORKDIR}",
         "--memory", MEM_LIMIT,
@@ -433,14 +458,22 @@ def ensure_container(
         conflicts = _port_bind_conflittuali(name, lo, hi)
         if conflicts:
             # Un container dell'harness di un ALTRO workspace tiene le nostre
-            # porte (il suo server non e' mai stato fermato). Senza questo
-            # passaggio ``docker run`` fallisce con "port is already allocated"
-            # e l'agente resta appeso a un errore che non capisce: da qui non
-            # si puo' neppure vedere chi ce l'ha, perche' il proprio shell gira
-            # dentro un container che non parte. Si rimuovono solo quelli con
-            # la nostra etichetta: mai i contenitori di qualcun altro.
-            raise SandboxError("Porte occupate da un altro workspace: " + ", ".join(conflicts)
-                               + ". Ferma esplicitamente l'anteprima o scegli altre porte.")
+            # porte. Senza questo passaggio ``docker run`` fallisce con "port
+            # is already allocated" e l'agente resta appeso a un errore che non
+            # capisce. Non lo si rimuove da qui: potrebbe essere di un'altra
+            # istanza dell'harness al lavoro. Ma il messaggio deve dire di chi
+            # e' e che dall'interno della sandbox non c'e' rimedio: il vecchio
+            # "ferma l'anteprima" mandava l'agente a fermare la *propria*,
+            # che non esisteva, e a riprovare a vuoto per decine di passi.
+            primo = conflicts[0].split(" ", 1)[0]
+            raise PortConflictError(
+                f"Porte {lo}-{hi} occupate dal container di un'altra cartella: "
+                + ", ".join(conflicts)
+                + ". Dall'interno della sandbox non si possono liberare: "
+                f"l'utente puo' rimuoverlo con `docker rm -f {primo}` "
+                "(e' senza stato, il lavoro resta nella sua cartella) oppure "
+                "cambiare le porte delle anteprime nelle impostazioni."
+            )
 
     proc = _run_docker(args, timeout=300)     # il primo avvio puo' scaricare l'immagine
     if proc.returncode != 0:

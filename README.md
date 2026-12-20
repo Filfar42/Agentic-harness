@@ -104,7 +104,7 @@ Tutti i percorsi sono confinati nel workspace da `resolve_path`, che usa
 ### Associazione del telefono
 
 Apri **Impostazioni → Applicazione → Mobile → Associa telefono**. Il desktop
-avvia il ponte mobile (porta 8200) e mostra un QR code, generato localmente,
+avvia il ponte mobile (porta 8210) e mostra un QR code, generato localmente,
 valido per cinque minuti. Scansionalo con la fotocamera e premi **Associa
 questo telefono** nel browser. Desktop e telefono devono essere sulla stessa
 rete; se il collegamento non si apre, verifica che il firewall consenta la

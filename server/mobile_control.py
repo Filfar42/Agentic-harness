@@ -57,7 +57,7 @@ def start_bridge(upstream: str, port: int | None = None) -> None:
     with _lock:
         if bridge_port():
             return
-        port = port or int(os.environ.get("HARNESS_MOBILE_PORT", "8200"))
+        port = port or int(os.environ.get("HARNESS_MOBILE_PORT", "8210"))
         if not 1 <= port <= 65535:
             raise HTTPException(400, "La porta mobile deve essere compresa tra 1 e 65535.")
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

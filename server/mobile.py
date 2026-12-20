@@ -11,7 +11,7 @@ perche' lo stato ce n'e' uno solo -- quello del processo principale.
 Lo streaming SSE viene girato pezzo per pezzo senza buffering, quindi i
 passi di pensiero si vedono dal telefono mentre il modello li produce.
 
-Avvio: ``python run_mobile.py`` (ascolta su 0.0.0.0:8200, visibile in LAN).
+Avvio: ``python run_mobile.py`` (ascolta su 0.0.0.0:8210, visibile in LAN).
 L'indirizzo del server principale si cambia con ``--upstream`` o con la
 variabile d'ambiente ``HARNESS_UPSTREAM``.
 
@@ -122,7 +122,7 @@ async def register_bridge() -> None:
     while True:
         try:
             await get_client().post("api/mobile/bridge", json={
-                "port": int(os.environ.get("HARNESS_MOBILE_PORT", "8200"))}, timeout=5)
+                "port": int(os.environ.get("HARNESS_MOBILE_PORT", "8210"))}, timeout=5)
         except httpx.HTTPError:
             pass  # il desktop potrebbe essere ancora in avvio
         await asyncio.sleep(10)
