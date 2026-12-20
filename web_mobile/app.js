@@ -696,6 +696,9 @@ function renderConversation(messages, pending, withCard) {
       if (clean) {
         lavoro.chiudi();
         addBubble("agent", clean);
+        if (m.riaperta) {
+          addBubble("nota", `Non è ancora la risposta finale: ${m.riaperta}. Il modello continua.`);
+        }
       }
     } else if (m.role === "memoria") {
       // La memoria del progetto aggiornata a fine turno: una riga, non una bolla.
@@ -1015,9 +1018,20 @@ function handleEvent(data) {
       bubble.classList.remove("live");
       if (clean) scriviFormattato(bubble, clean);
       if (!clean && !bubble.textContent) bubble.remove();
+      // Sembrava la risposta finale, ma l'harness ha riaperto il turno.
+      if (clean && data.riaperta) {
+        addBubble("nota", `Non è ancora la risposta finale: ${data.riaperta}. Il modello continua.`);
+      }
       scrollBottom();
       break;
     }
+    case "note":
+      // Avvisi dell'harness (controlli di chiusura): non sono del modello.
+      if (data.message) {
+        lavoro.chiudi();
+        addBubble("nota", data.message);
+      }
+      break;
     case "metriche":
       applicaMetriche(data);
       break;

@@ -117,6 +117,11 @@ class AssistantTurn:
     # True quando le tool call sono state estratte dal testo invece di arrivare
     # dal function calling nativo: la UI lo segnala e non stampa il JSON.
     recovered: bool = False
+    # Non vuoto quando questa risposta sembrava quella finale ma l'harness ha
+    # riaperto il turno (verifica rossa, copertura, revisore, comandi ancora in
+    # corso...): dice perche', e la UI la mostra come provvisoria. Senza, chi
+    # guarda leggeva "ho finito" e poi vedeva il modello rimettersi a lavorare.
+    riaperta: str = ""
 
 
 @dataclass(slots=True)
@@ -218,6 +223,18 @@ class PreviewUpdated:
 
 
 @dataclass(slots=True)
+class AvvisoHarness:
+    """Un avviso dell'harness per chi guarda, che non e' un errore.
+
+    Lo usano i controlli di chiusura: quando il piano e' tutto chiuso,
+    l'harness dice *prima* del riepilogo finale cosa va ancora corretto.
+    Sul filo SSE e' ``note``, lo stesso avviso che la UI gia' disegna.
+    """
+
+    message: str
+
+
+@dataclass(slots=True)
 class AgentError:
     message: str
     # Questo errore indica un backend da ricostruire?
@@ -269,6 +286,7 @@ AgentEvent = (
     | PreviewUpdated
     | TurnFinished
     | AgentError
+    | AvvisoHarness
     | Metriche
     | MemoriaProgetto
 )

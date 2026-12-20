@@ -330,6 +330,37 @@ COVERAGE_NUDGE = (
     "perche' invece di chiudere in silenzio."
 )
 
+# Controlli di chiusura anticipati (``core/agent.py``, ``_controlli_di_chiusura``).
+# Arrivano quando il piano e' tutto chiuso e la verifica e' verde, cioe' nel
+# momento in cui il modello sta per scrivere il riepilogo: prima, non dopo.
+# Visto nel bench del 17/12/2026: riepilogo "tutto chiuso e verificato", poi la
+# copertura e il revisore riaprivano il turno e l'utente vedeva il modello
+# rimettersi a lavorare dopo aver detto di aver finito.
+CONTROLLI_CHIUSURA_NOTA = (
+    "<controlli_di_chiusura>\n"
+    "Il piano e' tutto chiuso. Prima del riepilogo finale l'harness ha fatto i "
+    "controlli di chiusura, e chiedono ancora lavoro:\n{voci}\n"
+    "Correggi adesso e NON scrivere ancora il riepilogo finale. Quando chiudi, "
+    "il riepilogo dica anche cosa hai corretto qui.\n"
+    "</controlli_di_chiusura>"
+)
+
+# In coda a un sollecito che riapre il turno dopo una risposta che sembrava
+# finale: quella risposta l'utente l'ha gia' letta.
+RIAPERTA_SUFFISSO = (
+    "\n\nLa tua risposta di prima l'utente l'ha gia' vista, segnata come "
+    "provvisoria. Quando chiudi, apri la risposta finale con cosa hai corretto "
+    "dopo di essa, poi il resto."
+)
+
+REVISIONE_NOTA = (
+    "<revisione>\nUn revisore che non ha visto la conversazione ha "
+    "scritto prove dei casi limite in .analisi/ e le ha eseguite. "
+    "Queste falliscono:\n{rilievi}\nCorreggi quelli che sono "
+    "difetti veri; se uno e' voluto, dillo nella risposta finale.\n"
+    "</revisione>"
+)
+
 # Iniettato quando il turno ha usato dei tool ma si e' chiuso senza una parola.
 # Senza questo, con i modelli piccoli l'utente si ritrova davanti a delle
 # tendine chiuse e nessuna spiegazione.

@@ -24,6 +24,12 @@ from pathlib import Path
 from typing import Any
 
 
+def strip_risposta(contenuto: Any) -> str:
+    """La risposta senza il pensiero, su una riga."""
+    testo = str(contenuto or "").split("</think>")[-1]
+    return " ".join(testo.split())
+
+
 def _jsonl(p: Path) -> list[dict[str, Any]]:
     if not p.exists():
         return []
@@ -155,6 +161,16 @@ def referto(cartella: Path, sid: str) -> str:
             reti[str(m.get("rete") or "senza etichetta")] += 1
     out += ["## Solleciti e note dell'harness", ""]
     out += [f"- {r}: {n}" for r, n in reti.most_common()] or ["- nessuno"]
+    out.append("")
+
+    # --- risposte "finali" riaperte (dal 17/12/2026) -------------------------
+    # Una risposta con del testo dopo la quale l'harness ha riaperto il turno:
+    # l'utente l'ha letta come la fine. Dovrebbero essere rare, perche' i
+    # controlli di chiusura girano a piano chiuso, prima del riepilogo.
+    riaperte = [m for m in msgs if m.get("role") == "assistant" and m.get("riaperta")]
+    out += ["## Risposte finali riaperte", ""]
+    out += [f"- {m['riaperta']}: {strip_risposta(m.get('content'))[:120]!r}"
+            for m in riaperte] or ["- nessuna"]
     out.append("")
 
     # --- file ------------------------------------------------------------------

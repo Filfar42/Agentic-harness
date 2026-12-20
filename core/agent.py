@@ -50,7 +50,11 @@ from . import verifiche as verifiche_mod
 from .notes import render_block as render_notes
 from .plan import render_block, render_summary
 from .prompts import (
+    CONTROLLI_CHIUSURA_NOTA,
+    COVERAGE_NUDGE,
     DELEGA_ESEMPIO,
+    RIAPERTA_SUFFISSO,
+    REVISIONE_NOTA,
     PROMPT_RIEPILOGO_FINALE,
     PROMPT_RIEPILOGO_STALLO,
     render_promemoria_batch,
@@ -78,6 +82,7 @@ from .tools import (
     preview_kind,
     preview_root,
     reset_scratch,
+    uncovered_symbols,
     validate_tool_arguments,
 )
 
@@ -139,6 +144,7 @@ from .ciclo.eventi import (  # noqa: F401 - ri-esportati
     PlanUpdated,
     PreviewUpdated,
     AgentError,
+    AvvisoHarness,
     MemoriaProgetto,
     AgentEvent,
 )
@@ -1846,8 +1852,13 @@ class _Turno:
             if self.stopped():
                 yield from self.halt(step, reasoning, answer)
                 return FINE
-            _registra_il_detto(ui_messages, reasoning, answer)
-            yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
+            riaperta = _riaperta(answer, "attesa_comandi")
+            _registra_il_detto(ui_messages, reasoning, answer, riaperta)
+            if riaperta:
+                ui_messages.append({"role": "user", "hidden": True, "rete": "attesa_comandi",
+                                    "content": PREFISSO_NOTA_HARNESS + RIAPERTA_SUFFISSO})
+            yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False,
+                                riaperta=riaperta)
             self.conta("attesa_comandi")
             return PROSSIMO
 
@@ -1863,14 +1874,13 @@ class _Turno:
         if self._serve_revisione(step):
             rilievi = yield from self._revisione()
             if rilievi:
-                _registra_il_detto(ui_messages, reasoning, answer)
-                ui_messages.append({"role": "user", "hidden": True, "rete": "revisione", "content": (
-                    "<revisione>\nUn revisore che non ha visto la conversazione ha "
-                    "scritto prove dei casi limite in .analisi/ e le ha eseguite. "
-                    "Queste falliscono:\n" + rilievi + "\nCorreggi quelli che sono "
-                    "difetti veri; se uno e' voluto, dillo nella risposta finale.\n"
-                    "</revisione>")})
-                yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
+                riaperta = _riaperta(answer, "revisione")
+                _registra_il_detto(ui_messages, reasoning, answer, riaperta)
+                ui_messages.append({"role": "user", "hidden": True, "rete": "revisione",
+                                    "content": REVISIONE_NOTA.format(rilievi=rilievi)
+                                    + (RIAPERTA_SUFFISSO if riaperta else "")})
+                yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False,
+                                    riaperta=riaperta)
                 self.conta("revisione")
                 st.segna("revisione")
                 return PROSSIMO
@@ -1935,6 +1945,74 @@ class _Turno:
             yield ToolFinished(call_id=f"notifica-{cid}", name="run_command", args=args,
                                result=result, duration_s=0.0,
                                ok=_comando_riuscito(result))
+
+    # ------------------------------------------------------------------
+    # CONTROLLI DI CHIUSURA
+    # ------------------------------------------------------------------
+    def _pronto_per_chiudere(self, step: int) -> bool:
+        """Il piano e' tutto chiuso e la verifica e' verde: il riepilogo e' vicino.
+
+        E' il momento in cui il modello sta per scrivere "ho finito". I
+        controlli che prima scattavano solo *dopo* quel messaggio (copertura,
+        revisore, comandi in background) girano qui, una volta per turno, cosi'
+        le correzioni finali avvengono prima del riepilogo e non dopo.
+        """
+        st = self.st
+        if st.controlli_chiusura_fatti or st.uscita_concessa or step >= self.max_steps:
+            return False
+        if self.stopped():
+            return False
+        piano = getattr(self.tool_ctx, "plan", None)
+        if not (piano and getattr(piano, "finished", False)):
+            return False
+        if attesa_mod.in_corso(self.tool_ctx):
+            # Un comando ancora in corso puo' essere la verifica stessa: si
+            # aspetta, e il suo esito decide se il verde c'e'.
+            return True
+        return self.verification.stato() == "verde"
+
+    def _controlli_di_chiusura(self, step: int) -> Iterator[AgentEvent]:
+        st = self.st
+        st.controlli_chiusura_fatti = True
+        if attesa_mod.in_corso(self.tool_ctx):
+            yield from self._raccogli_comandi(attendi=True)
+            if self.stopped() or self.verification.stato() != "verde":
+                # L'esito rosso arriva come notifica al passo dopo: e' gia'
+                # quello il lavoro da fare, e i controlli si rifanno.
+                st.controlli_chiusura_fatti = self.stopped()
+                return
+        voci: list[str] = []
+        brevi: list[str] = []
+        if (
+            self.enable_nudge
+            and reti_mod.rete_copertura in self.reti_senza_tool
+            and not st.scattata("copertura")
+        ):
+            scoperti = uncovered_symbols(self.tool_ctx)
+            if scoperti:
+                st.segna("copertura")
+                self.conta("coverage")
+                elenco = ", ".join(f"{n} (in {f})" for n, f in scoperti[:5])
+                voci.append(COVERAGE_NUDGE.format(symbols=elenco))
+                brevi.append(f"funzioni nuove senza test ({elenco})")
+        if self._serve_revisione(step):
+            rilievi = yield from self._revisione()
+            if rilievi:
+                st.segna("revisione")
+                self.conta("revisione")
+                voci.append(REVISIONE_NOTA.format(rilievi=rilievi))
+                brevi.append("il revisore ha trovato casi limite che falliscono")
+        if not voci:
+            return
+        self.conta("controlli_chiusura")
+        self.ui_messages.append({
+            "role": "user", "hidden": True, "rete": "controlli_chiusura",
+            "content": CONTROLLI_CHIUSURA_NOTA.format(voci="\n\n".join(voci)),
+        })
+        yield AvvisoHarness(
+            "Piano chiuso, ma prima del riepilogo finale restano correzioni: "
+            + "; ".join(brevi) + ". Il modello le fa adesso."
+        )
 
     # ------------------------------------------------------------------
     # REVISIONE (``core/revisore.py``)
@@ -2014,19 +2092,27 @@ class _Turno:
         """Il punto unico in cui una rete diventa messaggi ed eventi."""
         st = self.st
         ui_messages = self.ui_messages
+        # Una risposta con del testo che non chiude il turno: l'utente l'ha
+        # appena letta come finale, quindi va detto che non lo e' e perche'.
+        riaperta = (
+            _riaperta(answer, iv.rete)
+            if iv.turno_assistente and not iv.chiudi and iv.registra != "mai" else ""
+        )
         if iv.errore_prima:
             yield AgentError(iv.errore_prima)
         if iv.registra == "sempre":
-            ui_messages.append(
-                {"role": "assistant", "content": _wrap(reasoning, answer), "ts": time.time()}
-            )
+            record = {"role": "assistant", "content": _wrap(reasoning, answer), "ts": time.time()}
+            if riaperta:
+                record["riaperta"] = riaperta
+            ui_messages.append(record)
         elif iv.registra == "se_detto":
-            _registra_il_detto(ui_messages, reasoning, answer)
+            _registra_il_detto(ui_messages, reasoning, answer, riaperta)
         if iv.sollecito:
-            ui_messages.append({"role": "user", "content": iv.sollecito, "hidden": True,
-                                "rete": iv.rete})
+            ui_messages.append({"role": "user", "hidden": True, "rete": iv.rete,
+                                "content": iv.sollecito + (RIAPERTA_SUFFISSO if riaperta else "")})
         if iv.turno_assistente:
-            yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
+            yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False,
+                                riaperta=riaperta)
         if iv.errore_dopo and iv.chiudi == "error":
             registra_errore(ui_messages, iv.errore_dopo)
         if iv.errore_dopo:
@@ -2434,6 +2520,10 @@ class _Turno:
             self.conta(nota.conteggio)
             ui_messages.append({"role": "user", "content": nota.testo, "hidden": True,
                                 "rete": nota.conteggio})
+        # --- controlli di chiusura, prima del riepilogo finale ---------------
+        if self._pronto_per_chiudere(step):
+            yield from self._controlli_di_chiusura(step)
+
         if gen.chiamate_scartate:
             self.conta("chiamate_troncate")
             ui_messages.append({"role": "user", "hidden": True, "content": (
@@ -2787,8 +2877,17 @@ def _in_corso(result: str) -> bool:
     return isinstance(payload, dict) and payload.get("esito") == "IN CORSO"
 
 
+def _riaperta(answer: str, rete: str) -> str:
+    """Il motivo da mostrare sotto una risposta che non chiude il turno.
+
+    Vuoto se il modello non ha scritto niente: senza testo non c'e' una
+    risposta "finale" che l'utente possa aver frainteso.
+    """
+    return reti_mod.motivo_riapertura(rete) if (answer or "").strip() else ""
+
+
 def _registra_il_detto(
-    ui_messages: list[dict[str, Any]], reasoning: str, answer: str
+    ui_messages: list[dict[str, Any]], reasoning: str, answer: str, riaperta: str = ""
 ) -> None:
     """Mette in cronologia quello che il modello ha detto, **se** ha detto qualcosa.
 
@@ -2803,9 +2902,12 @@ def _registra_il_detto(
     guardia, scritta una volta sola.
     """
     if reasoning or answer:
-        ui_messages.append(
-            {"role": "assistant", "content": _wrap(reasoning, answer), "ts": time.time()}
-        )
+        record: dict[str, Any] = {
+            "role": "assistant", "content": _wrap(reasoning, answer), "ts": time.time()
+        }
+        if riaperta:
+            record["riaperta"] = riaperta
+        ui_messages.append(record)
 
 
 def _wrap(reasoning: str, answer: str) -> str:
