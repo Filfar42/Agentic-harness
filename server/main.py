@@ -144,6 +144,11 @@ async def lifespan(_app: FastAPI):
     # andare a fermare un processo che non esiste piu'.
     sandbox_mod.dimentica_marchi_vivi()
     autostart_docker()
+    # Le impostazioni contro i limiti del server, una volta, nel terminale:
+    # chi avvia l'harness con 1M di contesto su un server da 131k lo legge
+    # prima del primo turno. In un thread perche' ``/props`` puo' metterci
+    # i suoi quattro secondi se il server e' spento.
+    threading.Thread(target=avvisa_limiti_all_avvio, name="limiti-avvio", daemon=True).start()
     try:
         mobile_paired = bool(mobile_control.pairing().status()["device"])
     except mobile_control.PairingError:
@@ -1674,6 +1679,9 @@ def recommended_profile() -> dict[str, Any]:
         "kv_mb_per_token": round(mb_per_token, 4) if mb_per_token else None,
         # Non None = il contesto non e' un consiglio ma un dato del server.
         "server_num_ctx": int(fissato) if fissato else None,
+        # Le impostazioni di adesso contro quella finestra: il menu le segna
+        # sulle voci che il server non puo' rispettare (``core/limiti.py``).
+        "limiti": STATE.limiti().come_dict(),
         "vision": STATE.vision_enabled(),
         "thinking": thinking,
     }
@@ -1816,6 +1824,17 @@ def dimentica_prontezza() -> None:
     _readiness_cache = None
 
 
+def avvisa_limiti_all_avvio() -> None:
+    """Scrive nel log le impostazioni che il server non puo' rispettare."""
+    try:
+        limiti = STATE.limiti()
+    except Exception as exc:  # noqa: BLE001 - un avviso, non un avvio
+        _LOGGER.debug("Limiti del server non controllati: %s", exc)
+        return
+    for avviso in limiti.avvisi:
+        _LOGGER.warning("Impostazioni e server [%s]: %s", avviso.chiave, avviso.testo)
+
+
 @app.get("/api/readiness")
 def readiness() -> dict[str, Any]:
     """Tutto quello che serve perche' il primo messaggio funzioni davvero.
@@ -1878,6 +1897,19 @@ def readiness() -> dict[str, Any]:
         ))
     else:
         checks.append(_check("ollama", "Server dei modelli", "ok", f"{modello} · {dettaglio}"))
+
+    # 2b. Le impostazioni contro i limiti del server: finestra, risposta
+    # massima e soglia di riassunto devono starci insieme. Solo un avviso:
+    # l'harness usa comunque il minimo effettivo, ma chi ha scelto 1M deve
+    # sapere che ne avra' 131k.
+    if online:
+        limiti = STATE.limiti()
+        if limiti.avvisi:
+            grave = any(a.livello == "error" for a in limiti.avvisi)
+            checks.append(_check(
+                "limiti", "Impostazioni e server", "warn" if not grave else "error",
+                limiti.riassunto(), "settings",
+            ))
 
     # 3. Docker e immagine: hanno senso solo se i comandi girano in sandbox.
     if str(STATE.settings["sandbox"]) != "docker":

@@ -23,7 +23,7 @@ import re
 import threading
 import time
 from datetime import UTC, datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from email.utils import parsedate_to_datetime
 from typing import Any, Literal
 from collections.abc import Callable, Iterator, Sequence
@@ -80,6 +80,45 @@ class TransportProtocolError(ValueError):
 
 class TransportCancelled(Exception):
     """Cooperative cancellation; never retry a cancelled generation."""
+
+
+# Sotto questa risposta un passo agentico non ha senso (``agent.TETTO_INUTILE``):
+# meglio far arrivare l'errore che generare un passo monco.
+TETTO_MINIMO_RIPRESA = 512
+
+
+def spazio_dal_rifiuto(body: str) -> int | None:
+    """Quanti token di risposta ci stanno, da un 400 "contesto superato".
+
+    Due forme conosciute:
+
+    * Basalt: ``... prompt (65894 tokens) + max tokens (65536) exceeds the
+      context (131072) ... Send a smaller max_tokens (at most 65170 here)``;
+    * llama-server: ``{"error": {"type": "exceed_context_size_error",
+      "n_prompt_tokens": ..., "n_ctx": ...}}``.
+
+    ``None`` se il rifiuto e' un altro.
+    """
+    testo = body or ""
+    trovato = re.search(r"max_tokens\s*\(at most (\d+)", testo)
+    if trovato:
+        return int(trovato.group(1))
+    if "exceed" not in testo:
+        return None
+    try:
+        dati = json.loads(testo)
+    except ValueError:
+        dati = None
+    errore = dati.get("error") if isinstance(dati, dict) else None
+    if isinstance(errore, dict):
+        n_ctx, n_prompt = errore.get("n_ctx"), errore.get("n_prompt_tokens")
+        if type(n_ctx) is int and type(n_prompt) is int and n_ctx > n_prompt:
+            return n_ctx - n_prompt - 1
+    trovato = re.search(r"prompt \((\d+) tokens\).*?context \((\d+)\)", testo)
+    if trovato:
+        resta = int(trovato.group(2)) - int(trovato.group(1)) - 1
+        return resta if resta > 0 else None
+    return None
 
 
 class _HTTPFailure(Exception):
@@ -1674,14 +1713,27 @@ class OpenAICompatBackend:
         riprovare non duplica niente. Il secondo giro ricostruisce il payload:
         ``reasoning_control`` ora trova l'elenco imparato.
         """
-        for giro in range(2):
+        livelli_imparati = False
+        risposta_ristretta = False
+        while True:
             payload = self._payload(messages, tools, params, id_slot)
             try:
                 yield from self._openai_attempt(payload, should_stop, deadline)
                 return
             except _HTTPFailure as exc:
-                if giro == 0 and self._impara_livelli(params, payload, exc.body):
+                if not livelli_imparati and self._impara_livelli(params, payload, exc.body):
+                    livelli_imparati = True
                     continue
+                # Prompt + risposta massima oltre la finestra: il server lo
+                # rifiuta prima di generare e dice quanto resta. Si riprova
+                # una volta con quello. La stima dell'harness sbaglia di
+                # qualche percento; il conto del server no.
+                if not risposta_ristretta and exc.status == 400:
+                    resta = spazio_dal_rifiuto(exc.body)
+                    if resta is not None and TETTO_MINIMO_RIPRESA <= resta < params.max_tokens:
+                        risposta_ristretta = True
+                        params = replace(params, max_tokens=resta)
+                        continue
                 raise
 
 

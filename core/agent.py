@@ -33,6 +33,7 @@ from .compaction import (
     SOGLIA_DEFAULT,
     TETTO_TOKEN_DEFAULT,
 )
+from .limiti import MARGINE_FINESTRA, tetto_compattazione_effettivo
 
 from . import delega as delega_mod
 from . import revisore as revisore_mod
@@ -192,7 +193,8 @@ DEEP_STEP = 3
 # conta e' solo uno dei due -- sottostimare il prompt vuol dire promettere al
 # modello uno spazio che il server non ha, ed e' esattamente la condizione che
 # taglia le tool call a meta'.
-MARGINE_FINESTRA = 768
+# Il numero vive in ``core/limiti.py`` (``MARGINE_FINESTRA``, importato sopra):
+# serve anche alla soglia di compattazione effettiva.
 
 # Sotto questo tetto un passo agentico non ha piu' senso: non ci sta un
 # pensiero, una risposta e una chiamata. Meglio saperlo prima di generare.
@@ -224,6 +226,24 @@ def calibra_stima(prompt_reale: Any, stimati: int) -> float | None:
     if type(prompt_reale) not in (int, float) or prompt_reale <= 0 or stimati <= 0:
         return None
     return max(FATTORE_STIMA_MIN, min(FATTORE_STIMA_MAX, float(prompt_reale) / float(stimati)))
+
+
+def fattore_dalla_cronologia(ui_messages: Sequence[dict[str, Any]]) -> float | None:
+    """Il fattore di correzione della stima registrato all'ultimo passo.
+
+    La misura vale per la conversazione, non per il turno: e' lo stesso
+    tokenizer sullo stesso genere di testo. Si legge dalla traccia ``think``
+    che ogni passo lascia sul messaggio dell'assistente, cosi' sopravvive
+    anche a un riavvio dell'harness.
+    """
+    for msg in reversed(ui_messages):
+        if msg.get("role") != "assistant":
+            continue
+        traccia = msg.get("think")
+        valore = traccia.get("fattore_stima") if isinstance(traccia, dict) else None
+        if type(valore) in (int, float) and valore > 0:
+            return max(FATTORE_STIMA_MIN, min(FATTORE_STIMA_MAX, float(valore)))
+    return None
 
 
 def tetto_per_la_finestra(
@@ -866,6 +886,22 @@ class _Turno:
         # I budget di troncamento seguono la finestra reale del modello, non le
         # costanti tarate su 16k. Vanno messi nel ToolContext *prima* del primo
         # passo: sono i tool a doverli rispettare, e li leggono da li'.
+        # La correzione della stima dei token riparte da quella dell'ultimo
+        # passo misurato, non da 1: il primo passo di ogni turno sottostimava
+        # il prompt del 15-20% e chiedeva la risposta massima intera, che il
+        # server rifiutava (Basalt, 16/12/2026: 65.894 + 65.536 > 131.072).
+        ripreso = fattore_dalla_cronologia(ui_messages)
+        if ripreso is not None:
+            self.st.fattore_stima = ripreso
+        # La soglia di compattazione si abbassa, se serve, perche' scatti
+        # prima che prompt e risposta massima sfondino la finestra del server
+        # (``core/limiti.py``). ``params.num_ctx`` e' gia' quello del server.
+        self.compact_max_tokens = tetto_compattazione_effettivo(
+            int(getattr(self.params, "num_ctx", 0) or 0),
+            int(getattr(self.params, "max_tokens", 0) or 0),
+            int(self.compact_max_tokens or 0),
+            float(self.soglia),
+        )
         if self.budgets is None:
             self.budgets = budgets_for(
                 int(getattr(self.params, "num_ctx", 0) or 0), self.compact_max_tokens

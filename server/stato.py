@@ -421,6 +421,22 @@ class AppState:
             self._think = (key, value)
         return value
 
+    def limiti(self):
+        """Le impostazioni contro la finestra vera del server (``core/limiti``).
+
+        Senza una finestra dichiarata (Ollama, endpoint OpenAI) il confronto
+        si fa sul ``num_ctx`` impostato: risposta e soglia contro la finestra
+        vanno controllate lo stesso.
+        """
+        from core import limiti as limiti_mod
+
+        dal_server = getattr(self.backend(), "server_num_ctx", None)
+        try:
+            finestra = dal_server() if callable(dal_server) else None
+        except Exception:  # noqa: BLE001 - un server spento non e' un limite
+            finestra = None
+        return limiti_mod.da_impostazioni(self.settings, finestra)
+
     def gen_params(self) -> GenParams:
         s = self.settings
         params = GenParams(
