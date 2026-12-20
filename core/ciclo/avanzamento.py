@@ -280,6 +280,10 @@ class Avanzamento:
     recupero_in_corso: bool = False
     riletture_passo: Riletture = field(default_factory=Riletture)
     recuperi: int = 0
+    # File gia' recuperati una volta da quando sono usciti dal prompt: un
+    # secondo recupero dello stesso file, senza che il disco o la cronologia
+    # siano cambiati, e' di nuovo un passo a vuoto.
+    recuperati: set[str] = field(default_factory=set)
     passi_visibili: int = 0
     passi_fuori_vista: int = 0
 
@@ -321,6 +325,17 @@ class Avanzamento:
             self.passi_fuori_vista += 1
         if r.mirata and not self.recupero_speso:
             self.recupero_speso = self.recupero_in_corso = True
+            self.recuperi += 1
+            self.recuperati |= r.file_assenti
+        elif (r.assenti and not r.presenti and not r.incompleto
+              and r.file_assenti and not (r.file_assenti & self.recuperati)):
+            # Rileggere per intero un file uscito dal prompt (riassunto della
+            # cronologia, zona integrale scorsa) non e' girare a vuoto: e'
+            # l'unico modo di riaverlo davanti. Nella sessione glimmer del
+            # 19/12/2026 il 91% delle righe rilette non era piu' visibile e
+            # il tetto di 80 righe del recupero mirato chiudeva il turno.
+            self.recuperati |= r.file_assenti
+            self.recupero_in_corso = True
             self.recuperi += 1
 
     # --- registrazione ------------------------------------------------------
@@ -387,7 +402,12 @@ class Avanzamento:
         if descrizione:
             self.ultime = [*self.ultime, descrizione][-5:]
 
+    def cronologia_compattata(self) -> None:
+        """Dopo un riassunto ogni file letto prima e' di nuovo fuori vista."""
+        self.recuperati.clear()
+
     def _cambia_disco(self) -> None:
+        self.recuperati.clear()
         self.recupero_speso = False
         self.epoca += 1
         self.firme.clear()

@@ -126,6 +126,15 @@ MIN_BLOCCHI = 4
 # sesto del tratto sostituito.
 MAX_TOKEN_RIASSUNTO = 1200
 
+# ...ma 1.200 e' il **minimo**, non un tetto fisso. Il 20/12/2026 (glimmer,
+# compattazione a 53k) tutte e cinque le compattazioni del turno sono finite
+# per ``length`` a 1.200 token su trascrizioni da 9-10k: il riassunto veniva
+# buttato, la compattazione rinviata e il prompt saliva fino a 63k. Il tetto
+# segue la trascrizione (un quarto), fra questo minimo e
+# ``MAX_TOKEN_RIASSUNTO_TETTO``; se la risposta viene comunque tagliata si
+# riprova una volta con il tetto pieno.
+MAX_TOKEN_RIASSUNTO_TETTO = 3000
+
 # Lo stato aperto e' un piccolo checkpoint deterministico: non deve tornare a
 # essere l'intera conversazione. Il testo integrale eccedente resta nella
 # voce archiviata insieme al riassunto, con un riferimento esplicito.
@@ -452,17 +461,34 @@ def costruisci_riassunto(
     # think spento e max_tokens stretto: qui si vuole un referto, non un
     # ragionamento. Un modello che pensa ottomila token per riassumere
     # vanificherebbe la compattazione nel momento stesso in cui la fa.
-    p = replace(
-        params,
-        max_tokens=min(int(getattr(params, "max_tokens", 2048) or 2048), MAX_TOKEN_RIASSUNTO),
-        think=False,
-        temperature=0.1,
-    )
+    massimo = int(getattr(params, "max_tokens", 2048) or 2048)
+    tetto = tetto_riassunto(trascritto)
+    p = replace(params, max_tokens=min(massimo, tetto), think=False, temperature=0.1)
     messaggi = [
         {"role": "system", "content": PROMPT_RIASSUNTO},
         {"role": "user", "content": trascritto},
     ]
+    testo = service_text(backend, messaggi, p, should_stop=should_stop)
+    if testo or (should_stop is not None and should_stop()) or p.max_tokens >= min(
+        massimo, MAX_TOKEN_RIASSUNTO_TETTO
+    ):
+        return testo
+    # Una sola ripresa, con il tetto pieno e la richiesta di stringere: una
+    # risposta tagliata costava una compattazione rinviata e un prompt che
+    # continuava a crescere.
+    p = replace(p, max_tokens=min(massimo, MAX_TOKEN_RIASSUNTO_TETTO))
+    messaggi[0] = {
+        "role": "system",
+        "content": PROMPT_RIASSUNTO + "\n\nSii breve: al massimo 25 punti in tutto.",
+    }
     return service_text(backend, messaggi, p, should_stop=should_stop)
+
+
+def tetto_riassunto(trascritto: str) -> int:
+    """Token concessi al riassunto: un quarto della trascrizione, entro i limiti."""
+    from .textutils import estimate_tokens
+
+    return max(MAX_TOKEN_RIASSUNTO, min(MAX_TOKEN_RIASSUNTO_TETTO, estimate_tokens(trascritto) // 4))
 
 
 def render_messaggio(

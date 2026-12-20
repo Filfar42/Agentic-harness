@@ -1406,6 +1406,7 @@ class _Turno:
             if esito is not None:
                 self.tool_ctx.read_cache.clear()
                 self.conta("compattazione")
+                st.avanzamento.cronologia_compattata()
                 # L'indice si rilegge dal disco solo qui: e' l'unico momento in
                 # cui puo' essere cambiato.
                 self.blocco_libreria = self._blocco_libreria()

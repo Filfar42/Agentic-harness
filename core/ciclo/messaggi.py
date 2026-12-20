@@ -190,23 +190,125 @@ def zona_integrale(
                 costo = _costo_argomenti_pesanti(call)
                 if costo:
                     pesanti[str(call.get("id") or "")] = costo
+    operazioni = _operazioni_sui_file(ui_messages)
     confine = 0
     zona = 0
     scatto = -1
-    costi: list[int] = []
+    costi: dict[int, int] = {}
+    # Letture tenute integrali oltre il confine: l'ultima copia viva di un
+    # file sopravvive allo scatto se ci sta (vedi ``_letture_vive``).
+    tenute: list[int] = []
     for j, pos in enumerate(tool_positions):
         msg = ui_messages[pos]
         costo = estimate_tokens(
             _compact_tool_result(str(msg.get("content", "")), full=True, budgets=budgets)
         ) + pesanti.get(str(msg.get("tool_call_id") or ""), 0)
-        costi.append(costo)
+        costi[pos] = costo
         zona += costo
-        if j - confine + 1 > finestra and zona > quota:
+        if j - confine + 1 + len(tenute) > finestra and zona > quota:
             nuovo = j - finestra + 1
-            zona -= sum(costi[confine:nuovo])
+            base = tool_positions[nuovo:j + 1]
+            candidati = [*tenute, *tool_positions[confine:nuovo]]
+            zona = sum(costi[p] for p in base)
+            tenute = []
+            spazio = int(quota * QUOTA_LETTURE_TENUTE) - zona
+            for p in _letture_vive(candidati, operazioni, fino_a=pos):
+                if costi[p] <= spazio:
+                    tenute.append(p)
+                    spazio -= costi[p]
+                    zona += costi[p]
             confine = nuovo
             scatto = pos
-    return set(tool_positions[confine:]), scatto
+    return set(tenute) | set(tool_positions[confine:]), scatto
+
+
+# Quanta parte della quota integrale possono riempire, dopo uno scatto, gli
+# ultimi N risultati piu' le letture vive tenute oltre il confine. Sotto 1 per
+# non ritrovarsi oltre la quota al risultato successivo, cioe' a uno scatto per
+# passo -- il ricalcolo del KV cache che l'isteresi esiste per evitare.
+QUOTA_LETTURE_TENUTE = 0.75
+
+
+def _operazioni_sui_file(
+    ui_messages: Sequence[dict[str, Any]],
+) -> dict[int, tuple[str, frozenset[str]]]:
+    """Per posizione del risultato: ``("lettura" | "scrittura", file)``.
+
+    Solo le operazioni riuscite. Una lettura che risponde ``invariato`` rinvia
+    a una copia precedente e non e' una copia a sua volta; una lettura parziale
+    conta come lettura del file (e' quella che il modello sta guardando).
+    """
+    chiamate: dict[str, tuple[str, dict[str, Any]]] = {}
+    for msg in ui_messages:
+        if msg.get("role") != "assistant":
+            continue
+        for call in msg.get("tool_calls") or []:
+            fn = call.get("function") or {}
+            try:
+                args = json.loads(fn.get("arguments") or "{}")
+            except (TypeError, ValueError):
+                continue
+            if isinstance(args, dict):
+                chiamate[str(call.get("id") or "")] = (str(fn.get("name") or ""), args)
+
+    def norm(fp: Any) -> str:
+        return str(fp or "").replace("\\", "/").lstrip("./")
+
+    esito: dict[int, tuple[str, frozenset[str]]] = {}
+    for pos, msg in enumerate(ui_messages):
+        if msg.get("role") != "tool" or msg.get("ok") is False:
+            continue
+        nome, args = chiamate.get(str(msg.get("tool_call_id") or ""), ("", {}))
+        contenuto = str(msg.get("content") or "")
+        if nome in ("read_file", "read_files"):
+            if '"invariato"' in contenuto and nome == "read_file":
+                continue
+            voci = [args] if nome == "read_file" else [
+                v for v in args.get("files") or [] if isinstance(v, dict)
+            ]
+            file = frozenset(norm(v.get("filepath")) for v in voci if v.get("filepath"))
+            if file:
+                esito[pos] = ("lettura", file)
+        elif nome in ("write_file", "edit_file", "edit_files") and _esito_del_tool(contenuto):
+            voci = args.get("edits") if nome == "edit_files" else [args]
+            file = frozenset(
+                norm(v.get("filepath")) for v in voci or [] if isinstance(v, dict)
+                and v.get("filepath")
+            )
+            if file:
+                esito[pos] = ("scrittura", file)
+    return esito
+
+
+def _letture_vive(
+    candidati: Sequence[int],
+    operazioni: dict[int, tuple[str, frozenset[str]]],
+    *,
+    fino_a: int,
+) -> list[int]:
+    """Le letture fra ``candidati`` ancora uguali al disco, dalla piu' recente.
+
+    E' la memoria di lavoro del modello: il codice che sta correggendo. Con la
+    sola finestra "ultimi N risultati" un file letto quattro chiamate fa usciva
+    dal prompt anche se nessuno l'aveva toccato, e il modello lo rileggeva --
+    nella sessione glimmer del 19/12/2026 il 91% delle righe rilette non era
+    piu' visibile, e il monitor chiudeva il turno per stallo. Una lettura e'
+    viva se, fino a ``fino_a``, almeno uno dei suoi file non e' stato ne'
+    riscritto ne' riletto dopo di lei.
+    """
+    ultimo: dict[str, tuple[int, str]] = {}
+    for pos in sorted(operazioni):
+        if pos > fino_a:
+            break
+        tipo, file = operazioni[pos]
+        for fp in file:
+            ultimo[fp] = (pos, tipo)
+    vive = [
+        p for p in candidati
+        if p in operazioni and operazioni[p][0] == "lettura"
+        and any(ultimo.get(fp) == (p, "lettura") for fp in operazioni[p][1])
+    ]
+    return sorted(vive, reverse=True)
 
 
 def copie_superate(

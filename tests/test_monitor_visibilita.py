@@ -70,21 +70,40 @@ def test_recupero_non_azzera_lo_stallo_e_non_si_rinnova_con_un_altro_taglio():
 
 
 @pytest.mark.parametrize(
-    "richieste",
+    ("richieste", "recupero"),
     [
-        [lettura(n=81)],
-        [lettura(content="X" * 4001)],
-        [batch(lettura(1), lettura(2), lettura(3))],
-        [lettura(1, 50), lettura(51, 50)],
-        [lettura(truncated=True)],
-        [lettura(), Chiamata("list_files", {}, False, {})],
+        ([lettura(n=81)], True),
+        ([lettura(content="X" * 4001)], True),
+        ([batch(lettura(1), lettura(2), lettura(3))], True),
+        ([lettura(1, 50), lettura(51, 50)], True),
+        ([lettura(truncated=True)], False),
+        ([lettura(), Chiamata("list_files", {}, False, {})], False),
     ],
 )
-def test_un_batch_non_aggira_i_limiti(richieste):
+def test_un_batch_non_aggira_i_limiti(richieste, recupero):
+    """Un file uscito dal prompt si recupera per intero una volta (20/12/2026);
+    la seconda volta, senza che disco o cronologia cambino, e' un passo a vuoto.
+    Letture troncate o miste non sono mai un recupero."""
     av = Avanzamento()
     av.registra_passo(1, richieste)
     av.registra_passo(2, richieste, vista=vista())
-    assert not av.recuperi and av.senza_progresso == 1
+    assert av.recuperi == int(recupero)
+    assert av.senza_progresso == int(not recupero)
+    av.registra_passo(3, richieste, vista=vista())
+    assert av.recuperi == int(recupero)
+    assert av.senza_progresso == 1 + int(not recupero)
+
+
+def test_dopo_un_riassunto_il_file_si_recupera_di_nuovo():
+    av = Avanzamento()
+    grande = lettura(n=200)
+    av.registra_passo(1, [grande])
+    av.registra_passo(2, [grande], vista=vista())
+    av.registra_passo(3, [grande], vista=vista())
+    assert av.recuperi == 1 and av.senza_progresso == 1
+    av.cronologia_compattata()
+    av.registra_passo(4, [grande], vista=vista())
+    assert av.recuperi == 2 and av.senza_progresso == 1
 
 
 def test_niente_credito_a_una_lettura_mista_o_gia_visibile():
@@ -200,10 +219,12 @@ def test_ciclo_reale_con_risultati_ridotti_e_senza(tmp_path, riduci):
     )
     fine = eventi[-1]
     assert fine.reason == "stallo"
-    assert fine.telemetry["monitor_letture"]["recuperi"] == int(riduci)
+    # Con i risultati ridotti ognuno dei due file si recupera una volta.
+    recuperi = 2 * int(riduci)
+    assert fine.telemetry["monitor_letture"]["recuperi"] == recuperi
     assert fine.telemetry["monitor_letture"]["senza_progresso_finali"] == CHIUDI_DOPO
-    assert fine.steps == 2 + CHIUDI_DOPO + int(riduci)
-    assert sum(m.get("rete") == "recupero_lettura" for m in messaggi) == int(riduci)
+    assert fine.steps == 2 + CHIUDI_DOPO + recuperi
+    assert sum(m.get("rete") == "recupero_lettura" for m in messaggi) == recuperi
 
 
 def test_replay_distingue_un_recupero_da_un_progresso():

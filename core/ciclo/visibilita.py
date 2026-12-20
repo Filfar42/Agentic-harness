@@ -119,6 +119,8 @@ class Riletture:
     assenti: int = 0
     file_assente: str = ""
     file_presente: str = ""
+    # Tutti i file riletti fuori vista nel passo, non solo l'ultimo.
+    file_assenti: set[str] = field(default_factory=set)
     righe: int = 0
     caratteri: int = 0
     incompleto: bool = False
@@ -145,6 +147,7 @@ class Riletture:
         else:
             self.assenti += 1
             self.file_assente = nome
+            self.file_assenti.add(percorso(nome))
 
     @property
     def mirata(self) -> bool:
