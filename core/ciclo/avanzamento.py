@@ -95,6 +95,8 @@ _COMANDI_MUTI = frozenset({
     "find", "grep", "rg", "wc", "tree", "stat", "file", "less", "more", "cd",
     "true", "printf", "get-childitem", "gci", "get-content", "gc", "select-string",
 })
+# ``sed`` guarda soltanto, a meno che non scriva sul posto o in un file.
+_SED_SCRIVE = re.compile(r"(?:^|\s)(?:-[a-zA-Z]*i|--in-place)|>|\bw\s", re.IGNORECASE)
 # Involucri che lanciano un altro comando: si guarda dentro.
 _INVOLUCRI = re.compile(
     r"^\s*(?:cmd(?:\.exe)?\s+/[ck]|powershell(?:\.exe)?\s+(?:-\w+\s+)*-c(?:ommand)?|"
@@ -108,9 +110,10 @@ _OPZIONI_DI_FERMATA = frozenset({"-x", "--exitfirst"})
 
 # Tool di contabilita': registrano lo stato del lavoro, non lo fanno avanzare.
 CONTABILITA = frozenset({"manage_plan", "manage_notes", "manage_memory"})
-_ESTERNI = frozenset({"esplora", "web_search", "wiki_search", "preview"})
+_ESTERNI = frozenset({"esplora", "web_search", "wiki_search", "preview", "processo"})
 _CONOSCIUTI = frozenset({
-    "write_file", "edit_file", "read_file", "search_files", "list_files", "run_command",
+    "write_file", "edit_file", "edit_files", "read_file", "read_files", "search_files",
+    "list_files", "run_command", "script", "simboli", "lavoratore",
     "ask_user_question",
 }) | CONTABILITA | _ESTERNI
 
@@ -148,6 +151,18 @@ def leggi_esito(risultato: str) -> dict[str, Any]:
     return dati if isinstance(dati, dict) else {}
 
 
+def _prima_riga(esito: dict[str, Any], args: dict[str, Any]) -> int:
+    """Il numero della prima riga mostrata da read_file ("143-245", "intero file")."""
+    intervallo = str(esito.get("range") or "")
+    testa = intervallo.split("-", 1)[0].strip()
+    if testa.isdigit():
+        return int(testa)
+    try:
+        return max(1, int(args.get("start_line") or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
 def _firma(nome: str, args: dict[str, Any] | None) -> str:
     """Identita' di una chiamata: gli argomenti ordinati, cosi' l'ordine delle
     chiavi che il modello rigenera non fa due chiamate diverse."""
@@ -182,6 +197,9 @@ def comando_muto(comando: str) -> bool:
         primo = pezzo.split(" ", 1)[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
         if primo.endswith(".exe"):
             primo = primo[:-4]
+        if primo == "sed" and not _SED_SCRIVE.search(pezzo):
+            # ``sed -n '128,260p' file`` stampa un file: e' un read_file.
+            continue
         if primo not in _COMANDI_MUTI:
             return False
     return True
@@ -205,7 +223,9 @@ class Avanzamento:
     riorientato: bool = False
     avvisato: bool = False
     # Effetti gia' visti.
-    letti: set[str] = field(default_factory=set)
+    # Righe gia' viste per file: (numero, hash del testo).
+    righe_lette: dict[str, set[tuple[int, int]]] = field(default_factory=dict)
+    riletture: dict[str, int] = field(default_factory=dict)
     impronte: dict[str, set[str]] = field(default_factory=dict)
     ultima_impronta: dict[str, str] = field(default_factory=dict)
     ritorni: dict[str, int] = field(default_factory=dict)
@@ -293,38 +313,68 @@ class Avanzamento:
 
         if nome in ("write_file", "edit_file"):
             percorso = str(esito.get("filepath") or args.get("filepath") or "")
-            impronta = str(esito.get("sha256") or "")
-            if not percorso or not impronta:
-                return False
-            visti = self.impronte.setdefault(percorso, set())
-            nuovo = impronta not in visti
-            if not nuovo and impronta != self.ultima_impronta.get(percorso):
-                self.ritorni[percorso] = self.ritorni.get(percorso, 0) + 1
-                forme.append(Diagnosi("oscillazione", percorso, self.ritorni[percorso]))
-            visti.add(impronta)
-            if impronta != self.ultima_impronta.get(percorso):
-                self.ultima_impronta[percorso] = impronta
-                self._cambia_disco()
-            return nuovo
+            return self._scrittura(percorso, str(esito.get("sha256") or ""), forme)
+        if nome == "edit_files":
+            # Una scrittura per file: basta un file portato a un contenuto nuovo.
+            nuovi = [self._scrittura(str(f.get("filepath") or ""), str(f.get("sha256") or ""), forme)
+                     for f in esito.get("files") or [] if isinstance(f, dict)]
+            return any(nuovi)
 
-        progresso = self._effetto_nuovo(nome, args, esito)
+        progresso = self._effetto_nuovo(nome, args, esito, forme)
         if not progresso and vista >= 2 and nome not in CONTABILITA:
             forme.append(Diagnosi("ripetizione", nome, vista))
         return progresso
 
-    def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any]) -> bool:
+    def _scrittura(self, percorso: str, impronta: str, forme: list[Diagnosi]) -> bool:
+        """Un file scritto: progresso se il contenuto e' nuovo nel turno."""
+        if not percorso or not impronta:
+            return False
+        visti = self.impronte.setdefault(percorso, set())
+        nuovo = impronta not in visti
+        if not nuovo and impronta != self.ultima_impronta.get(percorso):
+            self.ritorni[percorso] = self.ritorni.get(percorso, 0) + 1
+            forme.append(Diagnosi("oscillazione", percorso, self.ritorni[percorso]))
+        visti.add(impronta)
+        if impronta != self.ultima_impronta.get(percorso):
+            self.ultima_impronta[percorso] = impronta
+            self._cambia_disco()
+        return nuovo
+
+    def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any],
+                       forme: list[Diagnosi]) -> bool:
+        if nome == "read_files":
+            richieste = args.get("files") if isinstance(args.get("files"), list) else []
+            letti = [
+                self._effetto_nuovo("read_file", r if isinstance(r, dict) else {}, e, forme)
+                for r, e in zip(richieste, esito.get("files") or [], strict=False)
+                if isinstance(e, dict) and "error" not in e
+            ]
+            return any(letti)
         if nome == "read_file":
             percorso = str(esito.get("filepath") or args.get("filepath") or "")
             # "invariato" e' la cache delle riletture: lo stesso contenuto di
             # prima, cioe' niente di nuovo per definizione.
             if not percorso or esito.get("status") == "invariato":
                 return False
-            porzione = f"{args.get('start_line', '')}-{args.get('end_line', '')}"
-            chiave = f"{percorso}:{porzione}:{_impronta(esito.get('content'))}"
-            if chiave in self.letti:
-                return False
-            self.letti.add(chiave)
-            return True
+            # Conta cio' che la lettura *mostra*, riga per riga: rileggere le
+            # stesse righe con un intervallo diverso (1-130, poi 100-387, poi
+            # 150-387) non e' leggere niente di nuovo. Nel benchmark del
+            # 16/12/2026 Qwen4, dopo ogni compattazione, rileggeva a fette
+            # diverse gli stessi moduli per 300 passi senza scrivere: per la
+            # chiave "intervallo + contenuto" ogni fetta era nuova. Un file
+            # cambiato ha righe diverse, quindi rileggerlo resta progresso.
+            viste = self.righe_lette.setdefault(percorso, set())
+            nuove = False
+            for numero, riga in enumerate(str(esito.get("content") or "").split("\n"),
+                                          start=_prima_riga(esito, args)):
+                chiave = (numero, hash(riga))
+                if chiave not in viste:
+                    viste.add(chiave)
+                    nuove = True
+            if not nuove:
+                self.riletture[percorso] = self.riletture.get(percorso, 0) + 1
+                forme.append(Diagnosi("rilettura", percorso, self.riletture[percorso]))
+            return nuove
         if nome == "search_files":
             trovati = esito.get("match_count")
             elenco = esito.get("files") or esito.get("matches") or []
@@ -336,8 +386,10 @@ class Avanzamento:
             nuovo = chiave not in self.ricerche
             self.ricerche.add(chiave)
             return nuovo and pieno
-        if nome == "list_files":
-            chiave = _firma(nome, args) + _impronta(esito.get("tree") or esito.get("entries"))
+        if nome in ("list_files", "simboli"):
+            chiave = _firma(nome, args) + _impronta(
+                esito.get("tree") or esito.get("entries") or esito.get("definizioni")
+                or esito.get("usi") or esito.get("simboli"))
             nuovo = chiave not in self.ricerche
             self.ricerche.add(chiave)
             return nuovo
@@ -356,6 +408,25 @@ class Avanzamento:
             # piu' ripeterla.
             self._cambia_disco()
             return True
+        if nome == "script":
+            # Un programma che ha scritto file ha cambiato il disco: progresso,
+            # e da qui rifare una chiamata non e' ripeterla. Uno che ha solo
+            # letto e stampato conta come un tool esterno: se gli argomenti
+            # sono nuovi.
+            if esito.get("esito") not in (None, "ok"):
+                return False
+            if esito.get("file_scritti"):
+                self._cambia_disco()
+                return True
+            chiave = _firma(nome, args)
+            nuovo = chiave not in self.esterni
+            self.esterni.add(chiave)
+            return nuovo
+        if nome == "lavoratore":
+            if esito.get("file_cambiati"):
+                self._cambia_disco()
+                return True
+            return False
         if nome == "manage_plan":
             azione = str(args.get("action") or "").strip().lower()
             if azione in ("complete", "skip"):
@@ -391,7 +462,7 @@ class Avanzamento:
         un file che torna indietro, poi un errore che si ripete, poi una
         chiamata rifatta. Una serie senza forma riconoscibile non ha diagnosi.
         """
-        for forma in ("oscillazione", "stallo", "ripetizione"):
+        for forma in ("oscillazione", "stallo", "ripetizione", "rilettura"):
             candidati = [d for d in self.forme if d.forma == forma]
             if candidati:
                 return max(candidati, key=lambda d: d.quante)

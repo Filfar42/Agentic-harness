@@ -130,8 +130,8 @@ LETTURE_PER_SINTESI = 4
 # diagnosi, qualunque tipo gli abbia dato il modello.
 FALLIMENTI_PER_DIAGNOSI = 2
 
-TOOL_DI_LETTURA = frozenset({"read_file", "search_files", "list_files", "esplora", "web_search", "web_fetch"})
-TOOL_DI_SCRITTURA = frozenset({"write_file", "edit_file"})
+TOOL_DI_LETTURA = frozenset({"read_file", "read_files", "search_files", "list_files", "simboli", "esplora", "web_search", "web_fetch"})
+TOOL_DI_SCRITTURA = frozenset({"write_file", "edit_file", "edit_files", "script", "lavoratore"})
 
 
 def budget_token(tipo: str | None, fase: str) -> int:

@@ -304,16 +304,16 @@ def test_il_ragionamento_automatico_parte_dal_livello_citato():
 
 
 def test_il_peso_fisso_del_contesto_e_quello_citato():
-    """"Prompt di sistema e schemi dei tool ne occupano gia' 5-7 mila": se il
+    """"Prompt di sistema e schemi dei tool ne occupano gia' 6-8 mila": se il
     prompt o gli schemi crescono, la frase va aggiornata insieme."""
     from core.prompts import SYSTEM_PROMPT, SYSTEM_PROMPT_LEAN
     from core.textutils import estimate_tokens
     from core.tools import TOOLS_SCHEMA, TOOLS_SCHEMA_LEAN
 
-    assert "5-7 mila" in contesto_js().eval("IMP_PESO_FISSO")
+    assert "6-8 mila" in contesto_js().eval("IMP_PESO_FISSO")
     snello = estimate_tokens(SYSTEM_PROMPT_LEAN) + estimate_tokens(json.dumps(TOOLS_SCHEMA_LEAN))
     esteso = estimate_tokens(SYSTEM_PROMPT) + estimate_tokens(json.dumps(TOOLS_SCHEMA))
-    assert 5000 <= snello <= 7000 and 5000 <= esteso <= 7000, (snello, esteso)
+    assert 5500 <= snello <= 8000 and 5500 <= esteso <= 8000, (snello, esteso)
 
 
 def test_i_limiti_delle_memorie_sono_quelli_del_codice():

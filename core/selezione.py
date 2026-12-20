@@ -87,8 +87,8 @@ MAX_TESTA_ESITO = 500
 
 # Mai candidati: una risposta umana e' specifica, non un log.
 PROTETTI = frozenset({"ask_user_question"})
-LETTURE = frozenset({"read_file"})
-SCRITTURE = frozenset({"write_file", "edit_file"})
+LETTURE = frozenset({"read_file", "read_files"})
+SCRITTURE = frozenset({"write_file", "edit_file", "edit_files"})
 RICERCHE = frozenset({"search_files", "list_files", "grep_files", "find_files"})
 
 CONTESTO_STATO = (

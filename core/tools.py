@@ -28,10 +28,11 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import time
 import threading
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from collections.abc import Callable
@@ -52,6 +53,12 @@ from .tool_validation import validate_arguments
 # Pezzi che stanno in ``core/strumenti/`` (punto 10 della review del
 # 07/12/2026). Si ri-esportano con gli stessi nomi: server, test e script li
 # importano da ``core.tools``.
+from .strumenti import script as script_mod
+from .strumenti import diagnostica as diagnostica_mod
+from .strumenti import processi as processi_mod
+from .strumenti import simboli as simboli_mod
+from .strumenti import istantanea as istantanea_mod
+from .strumenti.script import SCRIPT_TOOL
 from .strumenti.base import (
     WorkspaceError as WorkspaceError,
     resolve_path as resolve_path,
@@ -125,6 +132,12 @@ from .strumenti.schemi import (
     TOOLS_SCHEMA_LEAN as TOOLS_SCHEMA_LEAN,
     WEB_SEARCH_TOOLS_LEAN as WEB_SEARCH_TOOLS_LEAN,
     SCULTA_TOOLS_LEAN as SCULTA_TOOLS_LEAN,
+    SCRIPT_TOOLS as SCRIPT_TOOLS,
+    SCRIPT_TOOLS_LEAN as SCRIPT_TOOLS_LEAN,
+    RICCHI_TOOLS as RICCHI_TOOLS,
+    RICCHI_TOOLS_LEAN as RICCHI_TOOLS_LEAN,
+    LAVORATORE_TOOLS as LAVORATORE_TOOLS,
+    LAVORATORE_TOOLS_LEAN as LAVORATORE_TOOLS_LEAN,
 )
 
 logger = logging.getLogger(__name__)
@@ -184,6 +197,9 @@ class ToolContext:
     # ciclo agentico, come per ``on_delega``: anche qui servono backend e
     # parametri del turno per far girare il sotto-turno del cercatore.
     on_wiki_search: Callable[..., dict[str, Any]] | None = None
+    # Come si esegue un lavoratore (``core/lavoratore.py``): montato dal ciclo
+    # come la delega. Argomenti: compito, perimetro, fatto_quando.
+    on_lavoratore: Callable[[str, tuple[str, ...], str], dict[str, Any]] | None = None
     # I progetti noti (la chiave "progetti" delle impostazioni): servono al
     # sotto-turno di wiki_search per risolvere il nome in percorso.
     registri_progetti: list[dict[str, Any]] = field(default_factory=list)
@@ -249,6 +265,15 @@ class ToolContext:
     # passa. Vedi ``core/sintassi.py``.
     sintassi_insistite: set[str] = field(default_factory=set)
     readonly_request: bool = False
+    # Il perimetro di un lavoratore (``core/lavoratore.py``): glob relativi al
+    # workspace fuori dai quali le scritture vengono rifiutate. ``None`` = tutto.
+    perimetro: tuple[str, ...] | None = None
+    # Il revisore (``core/revisore.py``) esegue solo i comandi che passano questo
+    # filtro: test e lint, non installazioni o script che scrivono.
+    filtro_comandi: Callable[[str], bool] | None = None
+    # Dopo ogni scrittura riuscita di un .py, ruff sulle sole regole dei
+    # difetti certi (``core/strumenti/diagnostica.py``). Lo accende il server.
+    diagnostica: bool = False
     # La goccia "Ricerca online" era accesa quando il turno e' partito. Senza
     # questo flag un modello che ricorda il tool da un turno precedente
     # potrebbe scavalcare l'interruttore: qui, non nello schema, sta la
@@ -621,8 +646,26 @@ def reset_scratch(ctx: ToolContext) -> None:
         pass
 
 
+def fuori_perimetro(perimetro: tuple[str, ...] | None, filepath: str) -> bool:
+    """Il percorso esce dal perimetro di un lavoratore? Il banco di prova no, mai."""
+    if perimetro is None or is_scratch_path(filepath):
+        return False
+    rel = str(filepath or "").replace("\\", "/")
+    while rel.startswith("./"):
+        rel = rel[2:]
+    return not any(fnmatch.fnmatchcase(rel, g) or rel == g.rstrip("/")
+                   or rel.startswith(g.rstrip("/*") + "/") for g in perimetro)
+
+
 def _refuse_readonly_write(ctx: ToolContext, filepath: str) -> str | None:
-    """Errore da restituire se si scrive il disco durante una richiesta di analisi."""
+    """Errore da restituire se si scrive il disco durante una richiesta di analisi
+    o fuori dal perimetro di un lavoratore."""
+    if fuori_perimetro(ctx.perimetro, filepath):
+        return _err(
+            f"'{filepath}' e' fuori dal tuo perimetro: puoi scrivere solo in "
+            + ", ".join(ctx.perimetro or ()) + ".",
+            hint="Se serve davvero cambiarlo, dillo nel referto: lo fara' chi ti ha chiamato.",
+        )
     if not ctx.readonly_request or is_scratch_path(filepath):
         return None
     return _err(
@@ -1242,47 +1285,26 @@ def tool_write_file(ctx: ToolContext, filepath: str, content: str = "") -> str:
     return _ok(esito)
 
 
-def tool_edit_file(
-    ctx: ToolContext,
-    filepath: str,
-    old_string: str,
-    new_string: str = "",
-    replace_all: bool = False,
-) -> str:
-    """Sostituzione mirata: molto piu' economica di riscrivere il file intero.
+@dataclass
+class _Sostituzione:
+    """Il risultato di una sostituzione calcolata in memoria, non ancora scritta."""
 
-    Senza ``replace_all`` la sostituzione deve essere univoca, ed e' la
-    guardia giusta per una modifica chirurgica: due occorrenze vogliono dire
-    che il frammento non identifica il punto. Ma per una rinomina la stessa
-    guardia costa un round-trip per ogni occorrenza -- otto chiamate per un
-    simbolo che compare otto volte -- e allargare il frammento per renderlo
-    unico e' lavoro inutile per un'operazione che voleva colpire tutte.
+    nuovo_testo: str
+    inizio: int
+    sostituto: str
+    quante: int
+    tollerante: aggancio.Aggancio | None = None
+
+
+def _calcola_sostituzione(
+    filepath: str, text: str, old_string: str, new_string: str, replace_all: bool,
+) -> _Sostituzione | str:
+    """Dove e come ``old_string`` diventa ``new_string`` in ``text``, o il rifiuto.
+
+    Separata da ``tool_edit_file`` perche' ``edit_files`` applica piu'
+    sostituzioni allo stesso testo in memoria prima di scrivere: le regole di
+    aggancio, ambiguita' e rientro devono essere le stesse, in una copia sola.
     """
-    refusal = _refuse_readonly_write(ctx, filepath)
-    if refusal:
-        return refusal
-    try:
-        path = resolve_path(ctx.workspace, filepath)
-    except WorkspaceError as exc:
-        return _err(str(exc))
-    if not path.exists():
-        return _err(
-            f"Il file '{filepath}' non esiste.",
-            hint="Usa write_file per crearlo da zero.",
-        )
-    if not old_string:
-        return _err(
-            "Parametro 'old_string' mancante o vuoto.",
-            hint="Per creare un file nuovo usa write_file.",
-        )
-
-    try:
-        # Stessa ragione della lettura in edit_file: UnicodeDecodeError non e'
-        # una OSError e sfuggiva al ramo d'errore di questo tool.
-        text = _read_text_bounded(path)
-    except (OSError, WorkspaceError) as exc:
-        return _err(f"Impossibile leggere '{filepath}': {exc}")
-
     occurrences = text.count(old_string)
     # Aggancio tollerante (``core/aggancio.py``): solo spazi, solo tratto unico.
     tollerante: aggancio.Aggancio | None = None
@@ -1346,15 +1368,67 @@ def tool_edit_file(
     # una edit chirurgica come old_string="== 3" / new_string="is not None"
     # indebolisce un assert senza che nessuno dei due frammenti *sia* un assert.
     if tollerante is not None:
-        quante = 1
-        nuovo_testo = text[:tollerante.inizio] + tollerante.sostituto + text[tollerante.fine:]
-        inizio_modifica = tollerante.inizio
-        sostituto_applicato = tollerante.sostituto
-    else:
-        quante = occurrences if replace_all else 1
-        nuovo_testo = text.replace(old_string, new_string or "", quante)
-        inizio_modifica = text.find(old_string)
-        sostituto_applicato = new_string or ""
+        return _Sostituzione(
+            nuovo_testo=text[:tollerante.inizio] + tollerante.sostituto + text[tollerante.fine:],
+            inizio=tollerante.inizio, sostituto=tollerante.sostituto, quante=1,
+            tollerante=tollerante,
+        )
+    quante = occurrences if replace_all else 1
+    return _Sostituzione(
+        nuovo_testo=text.replace(old_string, new_string or "", quante),
+        inizio=text.find(old_string), sostituto=new_string or "", quante=quante,
+    )
+
+
+def tool_edit_file(
+    ctx: ToolContext,
+    filepath: str,
+    old_string: str,
+    new_string: str = "",
+    replace_all: bool = False,
+) -> str:
+    """Sostituzione mirata: molto piu' economica di riscrivere il file intero.
+
+    Senza ``replace_all`` la sostituzione deve essere univoca, ed e' la
+    guardia giusta per una modifica chirurgica: due occorrenze vogliono dire
+    che il frammento non identifica il punto. Ma per una rinomina la stessa
+    guardia costa un round-trip per ogni occorrenza -- otto chiamate per un
+    simbolo che compare otto volte -- e allargare il frammento per renderlo
+    unico e' lavoro inutile per un'operazione che voleva colpire tutte.
+    """
+    refusal = _refuse_readonly_write(ctx, filepath)
+    if refusal:
+        return refusal
+    try:
+        path = resolve_path(ctx.workspace, filepath)
+    except WorkspaceError as exc:
+        return _err(str(exc))
+    if not path.exists():
+        return _err(
+            f"Il file '{filepath}' non esiste.",
+            hint="Usa write_file per crearlo da zero.",
+        )
+    if not old_string:
+        return _err(
+            "Parametro 'old_string' mancante o vuoto.",
+            hint="Per creare un file nuovo usa write_file.",
+        )
+
+    try:
+        # Stessa ragione della lettura in edit_file: UnicodeDecodeError non e'
+        # una OSError e sfuggiva al ramo d'errore di questo tool.
+        text = _read_text_bounded(path)
+    except (OSError, WorkspaceError) as exc:
+        return _err(f"Impossibile leggere '{filepath}': {exc}")
+
+    calcolo = _calcola_sostituzione(filepath, text, old_string, new_string, replace_all)
+    if isinstance(calcolo, str):
+        return calcolo
+    nuovo_testo = calcolo.nuovo_testo
+    inizio_modifica = calcolo.inizio
+    sostituto_applicato = calcolo.sostituto
+    quante = calcolo.quante
+    tollerante = calcolo.tollerante
     refusal = _refuse_test_edit(ctx, filepath, text, nuovo_testo)
     if refusal:
         return refusal
@@ -1403,6 +1477,169 @@ def tool_edit_file(
             "righe_del_nuovo": len((new_string or "").splitlines()) * quante,
         }
     )
+
+
+# Quante modifiche al massimo in una ``edit_files``, e fino a quante il
+# risultato mostra la finestra di ognuna (oltre, solo i conteggi: trenta
+# finestre da trenta righe sarebbero un read_file di tutto).
+MAX_MODIFICHE_INSIEME = 32
+FINESTRE_FINO_A = 6
+
+
+def tool_edit_files(ctx: ToolContext, edits: list[dict[str, Any]]) -> str:
+    """Piu' sostituzioni, anche su piu' file, applicate tutte o nessuna.
+
+    Le regole sono quelle di ``edit_file`` -- aggancio, ambiguita', rientro,
+    test indeboliti, sintassi, sola lettura -- e si controllano tutte **prima**
+    di scrivere: una modifica rifiutata lascia il disco com'era. Piu' modifiche
+    sullo stesso file si applicano in ordine sul testo in memoria, quindi la
+    seconda vede il risultato della prima.
+    """
+    if not isinstance(edits, list) or not edits:
+        return _err("Parametro 'edits' mancante o vuoto.")
+    if len(edits) > MAX_MODIFICHE_INSIEME:
+        return _err(f"Al massimo {MAX_MODIFICHE_INSIEME} modifiche per chiamata.",
+                    hint="Spezza il lavoro in piu' chiamate.")
+
+    # Per file, nell'ordine in cui compaiono.
+    per_file: dict[Path, dict[str, Any]] = {}
+    for indice, voce in enumerate(edits, 1):
+        filepath = str(voce.get("filepath") or "")
+        old_string = str(voce.get("old_string") or "")
+        new_string = str(voce.get("new_string") or "")
+        replace_all = bool(voce.get("replace_all", False))
+        refusal = _refuse_readonly_write(ctx, filepath)
+        if refusal:
+            return refusal
+        try:
+            path = resolve_path(ctx.workspace, filepath)
+        except WorkspaceError as exc:
+            return _err(f"Modifica {indice}: {exc}")
+        if not old_string:
+            return _err(f"Modifica {indice}: 'old_string' vuoto.",
+                        hint="Per creare un file nuovo usa write_file.")
+        stato = per_file.get(path)
+        if stato is None:
+            if not path.is_file():
+                return _err(f"Modifica {indice}: il file '{filepath}' non esiste.",
+                            hint="Usa write_file per crearlo da zero.")
+            try:
+                testo = _read_text_bounded(path)
+            except (OSError, WorkspaceError) as exc:
+                return _err(f"Modifica {indice}: impossibile leggere '{filepath}': {exc}")
+            stato = per_file[path] = {"filepath": filepath, "prima": testo, "dopo": testo,
+                                      "modifiche": []}
+        calcolo = _calcola_sostituzione(filepath, stato["dopo"], old_string, new_string,
+                                        replace_all)
+        if isinstance(calcolo, str):
+            dettaglio = json.loads(calcolo)
+            dettaglio["error"] = f"Modifica {indice} di {len(edits)}: {dettaglio.get('error', '')}"
+            dettaglio["nessuna_scrittura"] = True
+            return _ok(dettaglio)
+        stato["dopo"] = calcolo.nuovo_testo
+        stato["modifiche"].append((indice, calcolo))
+
+    for stato in per_file.values():
+        refusal = _refuse_test_edit(ctx, stato["filepath"], stato["prima"], stato["dopo"])
+        if refusal:
+            return refusal
+        verdetto = sintassi.valuta(stato["filepath"], stato["prima"], stato["dopo"],
+                                   ctx.sintassi_insistite)
+        if verdetto.rifiuta and verdetto.errore is not None:
+            return sintassi.rifiuto(stato["filepath"], verdetto.errore)
+        stato["verdetto"] = verdetto
+
+    # Le scritture, sotto i lock di tutti i file in ordine fisso (niente stallo
+    # fra due turni che toccano gli stessi file in ordine diverso).
+    indici = sorted({hash(str(p)) % len(_FILE_LOCKS) for p in per_file})
+    presi = []
+    try:
+        for i in indici:
+            _FILE_LOCKS[i].acquire()
+            presi.append(i)
+        scritti: list[tuple[Path, str]] = []
+        for path, stato in per_file.items():
+            stile = _stile_a_capo(path)
+            try:
+                atomic.write_text(path, _con_a_capo(stato["dopo"], stile))
+            except OSError as exc:
+                # Tutto o niente: si rimettono i file gia' scritti.
+                for gia, stile_gia in scritti:
+                    try:
+                        atomic.write_text(gia, _con_a_capo(per_file[gia]["prima"], stile_gia))
+                    except OSError:
+                        logger.exception("Ripristino fallito su %s", gia)
+                return _err(f"Scrittura fallita su '{stato['filepath']}': {exc}",
+                            hint="Nessuna delle modifiche e' rimasta applicata.")
+            scritti.append((path, stile))
+    finally:
+        for i in reversed(presi):
+            _FILE_LOCKS[i].release()
+
+    totale = sum(len(st["modifiche"]) for st in per_file.values())
+    risultati = []
+    for path, stato in per_file.items():
+        rel = ctx.touch(path)
+        ctx.known_files.add(rel)
+        record_new_symbols(ctx, rel, stato["prima"], stato["dopo"])
+        voce: dict[str, Any] = {
+            "filepath": rel,
+            "sha256": hashlib.sha256(stato["dopo"].encode("utf-8")).hexdigest(),
+            "sostituzioni": sum(c.quante for _i, c in stato["modifiche"]),
+        }
+        if stato["verdetto"].errore is not None:
+            voce["avviso_sintassi"] = stato["verdetto"].errore.come_dict()
+        agganciate = [i for i, c in stato["modifiche"] if c.tollerante is not None]
+        if agganciate:
+            voce["agganciate_a_meno_di_spazi"] = agganciate
+        if totale <= FINESTRE_FINO_A:
+            # Le finestre si calcolano sul testo finale: per piu' modifiche allo
+            # stesso file la posizione e' quella dell'ultima, che e' la stessa
+            # convenzione di edit_file con replace_all.
+            ultima = stato["modifiche"][-1][1]
+            voce["dopo_la_modifica"] = finestra_modifica(
+                stato["dopo"], stato["dopo"].find(ultima.sostituto) if ultima.sostituto
+                else ultima.inizio, ultima.sostituto, ultima.quante,
+            )
+        risultati.append(voce)
+    return _ok({"status": "ok", "action": "modificati", "modifiche": totale, "files": risultati})
+
+
+MAX_FILE_INSIEME = 8
+
+
+def tool_read_files(ctx: ToolContext, files: list[dict[str, Any]]) -> str:
+    """Piu' letture in una chiamata. Il budget di lettura si divide fra i file.
+
+    Ogni voce e' una ``read_file`` vera (cache delle riletture, file noti,
+    troncamento): cambia solo il tetto, che e' la quota di ognuno.
+    """
+    if not isinstance(files, list) or not files:
+        return _err("Parametro 'files' mancante o vuoto.")
+    if len(files) > MAX_FILE_INSIEME:
+        return _err(f"Al massimo {MAX_FILE_INSIEME} file per chiamata.")
+    originale = ctx.budgets
+    quota = max(2_000, originale.read_file_max_chars // len(files))
+    ctx.budgets = replace(originale, read_file_max_chars=min(quota, originale.read_file_max_chars))
+    try:
+        esiti = []
+        for voce in files:
+            filepath = str(voce.get("filepath") or "")
+            try:
+                path = resolve_path(ctx.workspace, filepath)
+            except WorkspaceError as exc:
+                esiti.append({"filepath": filepath, "error": str(exc)})
+                continue
+            with _FILE_LOCKS[hash(str(path)) % len(_FILE_LOCKS)]:
+                risultato = tool_read_file(ctx, filepath, voce.get("start_line"),
+                                           voce.get("end_line"))
+            try:
+                esiti.append(json.loads(risultato))
+            except ValueError:
+                esiti.append({"filepath": filepath, "error": risultato[:200]})
+    finally:
+        ctx.budgets = originale
+    return _ok({"files": esiti})
 
 
 # Righe mostrate attorno a una modifica, per parte, e tetto complessivo.
@@ -1701,6 +1938,11 @@ def tool_run_command(ctx: ToolContext, command: str, timeout_sec: int | None = N
     if not command or not command.strip():
         return _err("Parametro 'command' mancante.")
 
+    if ctx.filtro_comandi is not None and not ctx.filtro_comandi(command):
+        return _err(
+            "Qui puoi eseguire solo verifiche: test, lint, type-check, build.",
+            hint="Scrivi la prova in .analisi/ e lanciala con pytest.",
+        )
     if not ctx.allow_dangerous_commands:
         blocco = motivo_del_blocco(
             command, sandbox=ctx.sandbox, workdir=sandbox_mod.WORKDIR
@@ -1886,6 +2128,157 @@ def tool_run_command(ctx: ToolContext, command: str, timeout_sec: int | None = N
             ),
         }
     )
+
+
+def tool_script(ctx: ToolContext, code: str, timeout_sec: int | None = None) -> str:
+    """Esegue un programma Python che usa i tool come funzioni (vedi ``strumenti/script.py``)."""
+    if not code or not code.strip():
+        return _err("Parametro 'code' mancante.")
+    if not ctx.allow_dangerous_commands:
+        blocco = motivo_del_blocco(code, sandbox=ctx.sandbox, workdir=sandbox_mod.WORKDIR)
+        if blocco is not None:
+            return _err(blocco[0], hint=blocco[1])
+    if ctx.filtro_comandi is not None:
+        return _err("Qui script non e' disponibile: usa read_file e run_command.")
+    programma = script_mod.componi(
+        code, conosciuti=frozenset(ctx.known_files), sola_lettura=ctx.readonly_request,
+        perimetro=ctx.perimetro,
+    )
+    timeout = int(timeout_sec or ctx.timeout_s)
+    # Il disco prima: il 15/12/2026 Qwen4 ha fatto una rinomina su 7 file con
+    # ``pathlib.write_text`` invece di ``write()``, e l'esito diceva
+    # ``file_scritti: []``. Le scritture fuori dalla libreria si vedono solo cosi'.
+    foto_prima = istantanea_mod.fotografa(ctx.base)
+    started = time.monotonic()
+    if ctx.sandbox == "docker":
+        try:
+            proc = sandbox_mod.run(
+                "python3 -", ctx.workspace, timeout_s=timeout, image=ctx.docker_image,
+                network=ctx.sandbox_network, ports=ctx.preview_ports, stdin_text=programma,
+            )
+        except sandbox_mod.SandboxError as exc:
+            return _err(f"Sandbox Docker non utilizzabile: {exc}",
+                        hint="Avvia Docker Desktop e riprova.")
+        scaduto = proc.timed_out
+    else:
+        env = dict(os.environ)
+        precedente = env.get("PYTHONPATH")
+        env["PYTHONPATH"] = f"{ctx.base}{os.pathsep}{precedente}" if precedente else str(ctx.base)
+        env["PYTHONIOENCODING"] = "utf-8"
+        try:
+            proc = run_bounded([sys.executable, "-"], cwd=str(ctx.base), env=env,
+                               timeout=timeout, input_text=programma)
+            scaduto = False
+        except OutputLimitExceeded as exc:
+            return _err(str(exc), hint="Stampa meno: riassumi nel programma, non fuori.")
+        except subprocess.TimeoutExpired:
+            proc, scaduto = None, True
+        except OSError as exc:
+            return _err(f"Esecuzione fallita: {exc}")
+    elapsed = round(time.monotonic() - started, 2)
+    if scaduto or proc is None:
+        return _err(
+            f"Script interrotto dopo {timeout}s (timeout): i file che aveva gia' "
+            "scritto restano scritti, ma l'harness non sa quali.",
+            hint="Controlla lo stato con git status o read_file prima di rilanciarlo, "
+            "e spezza il lavoro in programmi piu' corti.",
+        )
+
+    stdout, effetti = script_mod.separa(proc.stdout or "")
+    scritti: list[tuple[str, str]] = []
+    for scritto in sorted(effetti.scritti):
+        try:
+            path = resolve_path(ctx.workspace, scritto)
+        except WorkspaceError:
+            continue
+        rel = ctx.touch(path)
+        ctx.known_files.add(rel)
+        nuovo = scritto in effetti.nuovi
+        prima = effetti.prima.get(scritto)
+        # Senza il testo di prima (file oltre 200 KB) non si sa quali simboli
+        # siano nuovi: meglio nessuno che tutti, o la copertura griderebbe.
+        if rel.endswith(".py") and (nuovo or prima is not None):
+            try:
+                dopo = _read_text_bounded(path)
+            except (OSError, WorkspaceError):
+                dopo = None
+            if dopo is not None:
+                record_new_symbols(ctx, rel, prima or "", dopo)
+        if nuovo and looks_like_test_file(rel):
+            ctx.authored_tests.add(rel)
+        scritti.append((rel, effetti.scritti[scritto]))
+    for rel in effetti.letti:
+        ctx.known_files.add(rel)
+    gia_detti = {rel for rel, _ in scritti}
+    fuori_libreria: list[str] = []
+    cancellati: list[str] = []
+    for rel in istantanea_mod.cambiati(foto_prima, istantanea_mod.fotografa(ctx.base)):
+        if rel in gia_detti:
+            continue
+        path = Path(ctx.base) / rel
+        if not path.exists():
+            cancellati.append(rel)
+            continue
+        ctx.touch(path)
+        try:
+            impronta = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            continue
+        scritti.append((rel, impronta))
+        fuori_libreria.append(rel)
+
+    failed = proc.returncode != 0
+    payload: dict[str, Any] = {
+        "esito": "FALLITO" if failed else "ok",
+        "returncode": proc.returncode,
+        "duration_s": elapsed,
+        "file_scritti": [
+            {"filepath": rel, "sha256": impronta} for rel, impronta in scritti
+        ],
+    }
+    if fuori_libreria:
+        payload["scritti_senza_libreria"] = fuori_libreria
+        payload["nota_scritture"] = (
+            "Questi file sono cambiati senza passare da write()/edit(): l'harness li "
+            "ha visti dal disco, ma senza le sue regole (file mai letti, perimetro, "
+            "simboli nuovi). Usa write()/edit() per le modifiche al progetto."
+        )
+        fuori = [f for f in fuori_libreria if fuori_perimetro(ctx.perimetro, f)]
+        if fuori:
+            payload["fuori_perimetro"] = fuori
+    if cancellati:
+        payload["file_cancellati"] = cancellati
+    if not effetti.noti:
+        payload["effetti"] = (
+            "sconosciuti: lo script non e' arrivato alla fine; controlla i file "
+            "prima di rilanciarlo"
+        )
+    if failed:
+        payload["next_step"] = (
+            "Lo script e' fallito: il traceback e' in stderr, i numeri di riga "
+            "<script> sono quelli del tuo programma. I file in file_scritti sono "
+            "stati scritti prima dell'errore."
+        )
+    err = proc.stderr or ""
+    dep_out = _deposita_se_tagliato(ctx, stdout, tetto=ctx.budgets.command_stdout_max_chars,
+                                    etichetta="stdout script",
+                                    intestazione=f"script -- stdout, {len(stdout):,} caratteri")
+    dep_err = _deposita_se_tagliato(ctx, err, tetto=ctx.budgets.command_stderr_max_chars,
+                                    etichetta="stderr script",
+                                    intestazione=f"script -- stderr, {len(err):,} caratteri")
+    if dep_out:
+        payload["stdout_deposito"] = dep_out
+    if dep_err:
+        payload["stderr_deposito"] = dep_err
+    if not stdout.strip() and not err.strip():
+        payload["output"] = "nessuno: lo script non ha stampato niente"
+    return _ok({
+        **payload,
+        "stdout": smart_truncate(stdout, ctx.budgets.command_stdout_max_chars,
+                                 label="stdout", consiglio=_consiglio_deposito(dep_out)),
+        "stderr": smart_truncate(err, ctx.budgets.command_stderr_max_chars, head_ratio=0.35,
+                                 label="stderr", consiglio=_consiglio_deposito(dep_err)),
+    })
 
 
 def tool_manage_memory(ctx: ToolContext, action: str, content: str = "") -> str:
@@ -2321,6 +2714,24 @@ def tool_esplora(ctx: ToolContext, compito: str = "") -> str:
 
 
 
+def tool_lavoratore(ctx: ToolContext, compito: str = "", file: list[str] | None = None,
+                    fatto_quando: str = "") -> str:
+    """Affida un compito chiuso, con un perimetro di file, a un sotto-turno che scrive."""
+    from . import lavoratore as lavoratore_mod
+
+    if ctx.on_lavoratore is None:
+        return _err("I lavoratori non sono disponibili in questo turno.")
+    compito = str(compito or "").strip()
+    if len(compito) < 20:
+        return _err("Il compito e' troppo vago.", hint=(
+            "Il lavoratore non vede la conversazione: scrivi cosa fare, dove e "
+            "come capire che e' fatto."))
+    perimetro = lavoratore_mod.normalizza_perimetro(file)
+    if isinstance(perimetro, str):
+        return _err(perimetro)
+    return _ok(ctx.on_lavoratore(compito, perimetro, str(fatto_quando or "")))
+
+
 def tool_wiki_search(
     ctx: ToolContext,
     progetto: str = "",
@@ -2665,6 +3076,134 @@ def normalise_question(args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# ---------------------------------------------------------------------------
+# processo, simboli (15/12/2026, punto 3 del piano "modelli capaci")
+# ---------------------------------------------------------------------------
+
+
+def tool_processo(ctx: ToolContext, action: str, name: str | None = None,
+                  command: str | None = None, lines: int | None = None,
+                  attesa_sec: float | None = None) -> str:
+    """Processi in background con un nome. Vedi ``core/strumenti/processi.py``."""
+    nome = str(name or "").strip().lower()
+    righe = max(1, min(int(lines or processi_mod.RIGHE_LOG), 400))
+    if action == "list":
+        return _ok({"processi": [
+            {"name": p.nome, "command": p.comando[:200], "pid": p.pid,
+             "vivo": processi_mod.vivo(ctx, p), "da_sec": round(time.time() - p.avviato)}
+            for p in processi_mod.elenco(ctx)]})
+    if not processi_mod.NOME_VALIDO.match(nome):
+        return _err("Serve 'name': minuscole, cifre, - o _, fino a 24 caratteri (es. 'api').")
+    if action == "start":
+        comando = str(command or "").strip()
+        if not comando:
+            return _err("Con action='start' serve 'command'.")
+        if ctx.readonly_request or ctx.filtro_comandi is not None or ctx.perimetro is not None:
+            return _err("In questo turno non si avviano processi in background.")
+        if not ctx.allow_dangerous_commands:
+            blocco = motivo_del_blocco(comando, sandbox=ctx.sandbox, workdir=sandbox_mod.WORKDIR)
+            if blocco is not None:
+                return _err(blocco[0], hint=blocco[1])
+        attivi = [p for p in processi_mod.elenco(ctx) if p.nome != nome]
+        if len(attivi) >= processi_mod.MAX_PROCESSI:
+            return _err(f"Ci sono gia' {len(attivi)} processi: "
+                        + ", ".join(p.nome for p in attivi) + ".",
+                        hint="Fermane uno con action='stop' prima di avviarne un altro.")
+        env = None
+        if ctx.sandbox != "docker":
+            env = dict(os.environ)
+            precedente = env.get("PYTHONPATH")
+            env["PYTHONPATH"] = f"{ctx.base}{os.pathsep}{precedente}" if precedente else str(ctx.base)
+        try:
+            p = processi_mod.avvia(ctx, nome, comando, env=env)
+        except (sandbox_mod.SandboxError, OSError) as exc:
+            return _err(f"Avvio fallito: {exc}")
+        attesa = max(0.0, min(float(2 if attesa_sec is None else attesa_sec), 30.0))
+        fine = time.monotonic() + attesa
+        while time.monotonic() < fine and processi_mod.vivo(ctx, p):
+            time.sleep(0.2)
+        vivo = processi_mod.vivo(ctx, p)
+        esito = {"status": "ok" if vivo else "uscito", "name": nome, "pid": p.pid,
+                 "vivo": vivo, "log": processi_mod.log(ctx, p, righe)}
+        if not vivo and p.popen is not None:
+            esito["returncode"] = p.popen.returncode
+        return _ok(esito)
+    p = next((q for q in processi_mod.elenco(ctx) if q.nome == nome), None)
+    if p is None:
+        return _err(f"Nessun processo '{nome}'.", hint="action='list' mostra quelli avviati.")
+    if action == "logs":
+        return _ok({"name": nome, "vivo": processi_mod.vivo(ctx, p),
+                    "log": processi_mod.log(ctx, p, righe)})
+    if action == "stop":
+        coda = processi_mod.log(ctx, p, righe)
+        processi_mod.ferma(ctx, nome)
+        return _ok({"status": "ok", "name": nome, "fermato": True, "log": coda})
+    return _err(f"action '{action}' sconosciuta: start, logs, stop, list.")
+
+
+def tool_simboli(ctx: ToolContext, action: str, nome: str | None = None,
+                 percorso: str | None = None) -> str:
+    """Definizioni, usi ed elenco dei simboli. Vedi ``core/strumenti/simboli.py``."""
+    base = Path(ctx.base)
+    sotto = ""
+    if percorso:
+        try:
+            sotto = resolve_path(ctx.workspace, percorso).relative_to(base).as_posix()
+        except ValueError:
+            return _err(f"'{percorso}' e' fuori dal workspace.")
+        if not (base / sotto).exists():
+            return _err(f"'{percorso}' non esiste.")
+    if action == "elenco":
+        if not sotto or not (base / sotto).is_file():
+            return _err("Con action='elenco' serve 'percorso' di un file .py/.js/.ts.")
+        trovati = simboli_mod.simboli_del_file(base, base / sotto)
+        ctx.known_files.add(sotto)
+        return _ok({"file": sotto, "simboli": [s.come_dict() for s in trovati]})
+    if not nome or not str(nome).strip():
+        return _err(f"Con action='{action}' serve 'nome' (es. 'avvia' o 'Coda.avvia').")
+    nome = str(nome).strip()
+    if action == "definizione":
+        trovati = simboli_mod.definizioni(base, nome, sotto)
+        esito: dict[str, Any] = {"nome": nome, "definizioni": [s.come_dict() for s in trovati]}
+        if not trovati:
+            esito["nota"] = "Nessuna definizione in .py/.js/.ts: prova search_files."
+        return _ok(esito)
+    if action == "usi":
+        righe, troncato = simboli_mod.usi(base, nome, sotto)
+        esito = {"nome": nome, "usi": righe}
+        if troncato:
+            esito["troncato"] = f"primi {simboli_mod.MAX_RISULTATI}: restringi con 'percorso'."
+        return _ok(esito)
+    return _err(f"action '{action}' sconosciuta: definizione, usi, elenco.")
+
+
+def _aggiungi_diagnostica(ctx: ToolContext, name: str, result: str) -> str:
+    """Accoda all'esito di una scrittura riuscita i difetti certi che vede ruff."""
+    if not ctx.diagnostica or name not in _CON_DIAGNOSTICA:
+        return result
+    try:
+        esito = json.loads(result)
+    except ValueError:
+        return result
+    if not isinstance(esito, dict) or "error" in esito:
+        return result
+    if name == "edit_files":
+        file = [f.get("filepath", "") for f in esito.get("files", []) if isinstance(f, dict)]
+    elif name == SCRIPT_TOOL:
+        file = [f.get("filepath", "") for f in esito.get("file_scritti", []) if isinstance(f, dict)]
+    else:
+        file = [str(esito.get("filepath") or "")]
+    file = [f for f in file if f.endswith(".py") and not is_scratch_path(f)]
+    righe = diagnostica_mod.controlla(ctx.base, file) if file else []
+    if not righe:
+        return result
+    esito["diagnostica"] = righe
+    return json.dumps(esito, ensure_ascii=False)
+
+
+_CON_DIAGNOSTICA = frozenset({"write_file", "edit_file", "edit_files", SCRIPT_TOOL})
+
+
 TOOL_IMPLS: dict[str, Callable[..., str]] = {
     "list_files": tool_list_files,
     "web_search": tool_web_search,
@@ -2680,6 +3219,12 @@ TOOL_IMPLS: dict[str, Callable[..., str]] = {
     WIKI_SEARCH_TOOL: tool_wiki_search,
     PREVIEW_TOOL: tool_preview,
     SCULTA_TOOL: tool_sculta,
+    SCRIPT_TOOL: tool_script,
+    "edit_files": tool_edit_files,
+    "read_files": tool_read_files,
+    "processo": tool_processo,
+    "simboli": tool_simboli,
+    "lavoratore": tool_lavoratore,
 }
 
 # Parametri accettati da ciascun tool: filtra gli argomenti allucinati dal
@@ -2700,6 +3245,12 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     ASK_USER_TOOL: {"question", "options", "allow_multiple"},
     WEB_SEARCH_TOOL: {"query", "max_results"},
     SCULTA_TOOL: {"action", "file", "script", "out", "scene", "view", "unit", "topic"},
+    SCRIPT_TOOL: {"code", "timeout_sec"},
+    "edit_files": {"edits"},
+    "read_files": {"files"},
+    "processo": {"action", "name", "command", "lines", "attesa_sec"},
+    "simboli": {"action", "nome", "percorso"},
+    "lavoratore": {"compito", "file", "fatto_quando"},
 }
 
 
@@ -2785,7 +3336,7 @@ def dispatch(ctx: ToolContext, name: str, args: dict[str, Any]) -> str:
             "guasto nella risposta.",
         )
 
-    return _deposita_risultato_lungo(ctx, name, result)
+    return _deposita_risultato_lungo(ctx, name, _aggiungi_diagnostica(ctx, name, result))
 
 
 # Tool il cui troncamento non perde niente: ``read_file`` si rilegge per

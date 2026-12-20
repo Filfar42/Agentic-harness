@@ -83,12 +83,18 @@ generatore di eventi guidabile da una CLI, da un test o da un frontend.
 | `read_file` | lettura, con `start_line`/`end_line` opzionali |
 | `write_file` | crea o sovrascrive |
 | `edit_file` | sostituzione mirata, rifiuta i match ambigui |
+| `edit_files` | piu' sostituzioni anche su piu' file, tutte o nessuna (fino a 32) |
+| `read_files` | fino a 8 file o porzioni in una chiamata, con il limite di lunghezza diviso fra i file |
 | `search_files` | `grep -rn` con filtro glob |
 | `run_command` | shell nel workspace, guard-rail sui comandi distruttivi |
 | `manage_memory` | memoria persistente fra le sessioni |
 | `ask_user_question` | **sospende il turno** e aspetta una scelta dell'utente |
 | `web_search` | ricerca sul web. **Compare solo** se la goccia "Ricerca online" e' accesa per quel messaggio |
 | `sculta` | modellazione 3D con [Sculta](https://github.com/wrong-nebula/sculta): valuta uno script `.sculta`, controlla che la mesh sia a tenuta, esporta .glb/.stl/.step/.3mf/.obj, render .png e tavola .svg. **Compare solo** se l'harness trova la CLI: `sculta` sul PATH, oppure `npx` (scarica `sculta-3d` al primo uso), oppure il comando in Impostazioni → Ambiente → Sandbox → Modellazione 3D |
+| `script` | programma Python nella sandbox con `read`, `write`, `edit`, `search`, `ls`, `run` come funzioni: nel contesto torna solo cio' che stampa. Per il lavoro meccanico su molti file. **Compare solo** con "Script con i tool dentro" acceso (Impostazioni → Comportamento → Profilo), di serie acceso |
+| `processo` | server, worker e watcher in background con un nome (fino a 4): `start`, `logs`, `stop`, `list`. **Compare solo** con "Processi in background e indice dei simboli" acceso, di serie acceso |
+| `simboli` | dove e' definito un simbolo, chi lo usa, cosa definisce un file (Python con `ast`, JS/TS con regex). Stessa impostazione di `processo` |
+| `lavoratore` | affida un pezzo chiuso del lavoro a un sotto-turno che scrive solo nei file indicati e torna il referto. **Compare solo** nel profilo `capace` con "Lavoratori con perimetro" acceso |
 | `vault_search` | interroga un vault LLM Wiki registrato senza cambiare workspace. Compare solo se ce n'e' almeno uno |
 
 Tutti i percorsi sono confinati nel workspace da `resolve_path`, che usa
@@ -429,11 +435,15 @@ valgono per un solo server solo quando si usa quel server. Le poche chiavi che
 non ha (`stream_tools`, `auto_env_header`, ...) si cambiano a mano nel file
 delle impostazioni, con l'harness spento: il percorso è in Informazioni.
 
+- **Profilo dell'agente** (Comportamento → Profilo) — `guidato` tiene tutte le
+  reti di sicurezza; `capace` tiene quelle meccaniche (guardia dei comandi,
+  file mai letti, copertura, avanzamento) e spegne quelle che sui log di Qwen4
+  scattavano a vuoto. Il perche', con le misure, e' in `core/ciclo/profilo.py`.
 - **Transport `ollama`** — usa `POST /api/chat`. E' l'unico endpoint dove
   `num_ctx`, `num_gpu` e `keep_alive` hanno effetto: su `/v1/chat/completions`
   Ollama li ignora senza segnalarlo.
-- **`num_ctx`** — system prompt e schemi dei tool occupano gia' 5-7 mila token
-  (snello 1.604 + 3.702, esteso 1.863 + 4.943): sotto 16k resta poco per il
+- **`num_ctx`** — system prompt e schemi dei tool occupano gia' 6-8 mila token
+  (snello 1.692 + 4.265, esteso 1.952 + 5.614): sotto 16k resta poco per il
   lavoro. Con llama.cpp vale il minore fra questo valore e il `-c` del server.
 - **`keep_alive`** — tenere il modello in VRAM elimina 4-15 s di ricarica ad
   ogni passo agentico. E' l'impostazione con l'effetto percepito maggiore.
@@ -681,6 +691,67 @@ o in `IMP_FUORI_MENU` con il motivo.
   chiudere anche l'anteprima sotto; il fuoco resta nella finestra.
 - **Corretto:** "Passi per turno" arrivava a 40 mentre il valore in uso era 100,
   quindi il campo nasceva non valido.
+
+**v2.41.0** — Strumenti piu' ricchi e aiutanti che scrivono (punti 3 e 4 del
+piano "modelli capaci", 15/12/2026).
+
+- **`edit_files` e `read_files`.** Nei log di Qwen4 14 passi su 92 facevano
+  piu' `edit_file` di fila e 12 su 70 piu' `read_file`. `edit_files` applica
+  fino a 32 sostituzioni su piu' file in memoria, con le regole di `edit_file`
+  per ognuna, e scrive solo se passano tutte; `read_files` legge fino a 8 file
+  dividendo il limite di lunghezza.
+- **Revisore dei casi limite** (`core/revisore.py`, profilo `capace`,
+  impostazione `revisore`). Quando il modello sta per chiudere con codice
+  scritto e una verifica verde, un sotto-turno che non ha visto la
+  conversazione scrive prove dei casi limite in `.analisi/` e le esegue (solo
+  test e lint); se qualcuna fallisce il turno riprende con i rilievi. Una volta
+  per turno. Nasce dalla prova di `scheduler.py`: 27 test verdi e due bug ai
+  casi limite.
+- **Perimetro dei tool.** `ToolContext.perimetro` (glob scrivibili) e
+  `filtro_comandi`, rispettati da `write_file`/`edit_file`/`edit_files`, da
+  `run_command` e da `script`.
+- **Tool `processo`** (`core/strumenti/processi.py`): fino a 4 processi in
+  background con un nome e il loro log; nella sandbox usa gli slot di
+  `start_background`, sull'host un gruppo di processi suo.
+- **Diagnostica dopo le scritture** (`diagnostica_scritture`): dopo ogni `.py`
+  scritto, `ruff --select E9,F63,F7,F82` (sintassi, nomi non definiti) e il
+  risultato accanto all'esito. Niente stile. Tace se ruff non c'e'.
+- **Tool `simboli`** (`core/strumenti/simboli.py`): definizione, usi, elenco;
+  cache per `mtime`.
+- **Tool `lavoratore`** (`core/lavoratore.py`, profilo `capace`, impostazione
+  `lavoratori`): un sotto-turno da 15 passi con il profilo del padre, che puo'
+  scrivere solo nel perimetro dichiarato e torna referto, file cambiati e stato
+  della verifica. I file cambiati escono dai file noti del padre, che deve
+  rileggerli. Uno alla volta: il parallelo con Basalt a due slot e' da misurare.
+- **Tracce per i benchmark.** Ogni sotto-turno (esploratore, revisore,
+  lavoratore) lascia in `<chat>.sottoturni.jsonl` compito, passi, durata, esito
+  e tutti i suoi messaggi; i solleciti nascosti portano la chiave `rete`; lo
+  `script` riporta anche i file cambiati senza passare da `write()`/`edit()`.
+  `scripts/analisi_benchmark.py <sessione>` ne fa un referto Markdown.
+
+**v2.40.0** — Profilo "capace" e tool `script`.
+
+- **Profilo dell'agente.** Nuova impostazione `profilo_agente`: `guidato` (di
+  serie, invariato) o `capace`. Misura sui log di Qwen4 del 06-15/12/2026 (50
+  turni, 441 passi): 23 solleciti, di cui 13 verifiche "rosse" su sonde e
+  installazioni (`pip install`, `python -c`, script `<<EOF`) che il modello
+  rilanciava per farle tornare verdi. Con `capace` il registro delle verifiche
+  conta solo test, lint, type-check, build e script che si chiamano test/check;
+  watchdog del pensiero, `senza_prova`, spinta al primo passo, nota del piano e
+  nota della delega sono spenti. Restano guardia dei comandi, rifiuto delle
+  scritture su file mai letti, git ombra, troncamento, chiamate nel testo,
+  copertura del codice nuovo, piano aperto e monitor di avanzamento.
+- **Il prompt dice il vero sul watchdog.** Con il watchdog spento (dal profilo
+  o dall'interruttore) sparisce la frase "oltre, l'harness lo interrompe".
+- **Tool `script`** (`core/strumenti/script.py`). Il modello scrive un
+  programma Python che chiama `read`/`write`/`edit`/`search`/`ls`/`run` come
+  funzioni; gira con `python3 -` sullo stdin nella sandbox (`docker exec -i`) o
+  sull'host, senza file nel workspace. Nel contesto torna solo cio' che stampa.
+  Le regole dei tool valgono anche li': niente percorsi fuori dal workspace,
+  niente riscritture di file mai letti, `edit` con conteggio esatto, sola
+  lettura rispettata. La libreria riporta i file scritti e l'harness aggiorna
+  file noti, file toccati, simboli nuovi (copertura), diario e git ombra.
+  Impostazione `tool_script`, di serie accesa.
 
 **v2.39.0** — Qwen4-35B-A3B su Ollama remoto (PC91, RTX PRO 4500 da 32 GB).
 

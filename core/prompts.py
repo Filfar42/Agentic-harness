@@ -424,6 +424,23 @@ RIPETIZIONE_NUDGE = (
     "manca invece di richiedere la stessa cosa."
 )
 
+# Iniettato quando il modello rilegge righe che ha gia' visto (e che non sono
+# cambiate), di solito dopo una compattazione: la cronologia e' stata riassunta
+# e prova a rimettersi tutto in contesto prima di scrivere. Con file grandi il
+# contesto si riempie di nuovo prima della scrittura e il giro ricomincia
+# (benchmark del 16/12/2026: 300 passi cosi').
+RILETTURA_NUDGE = (
+    "Stai rileggendo righe di `{file}` che hai gia' letto in questo turno e che "
+    "non sono cambiate ({quante} volte). Se lo fai perche' la cronologia e' stata "
+    "riassunta, rileggere tutto prima di scrivere non funziona: il contesto si "
+    "riempie di nuovo e il riassunto successivo te lo toglie ancora.\n"
+    "Scrivi adesso, a pezzi: crea il file con la parte che sai gia' fare (per "
+    "esempio i test di un solo modulo), eseguilo, poi aggiungi il resto con "
+    "edit_file. Per ogni pezzo leggi solo le righe che servono a quel pezzo "
+    "(search_files per trovarle). Le decisioni prese prima della "
+    "compattazione sono nel riassunto e in .memoria/: non rifarle."
+)
+
 # Variante del riepilogo per un turno che si chiude comunque in rosso:
 # il riepilogo deve dire la verita', non arrotondare.
 FAILED_SUMMARY_NUDGE = (

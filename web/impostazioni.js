@@ -109,7 +109,7 @@ const impNomeFinestra = (n) => (n >= 1048576 ? `${n / 1048576}M` : `${n / 1024}k
 // Quanto occupano prompt di sistema e schemi dei tool prima che l'utente abbia
 // scritto una parola: 1.604 + 3.702 token (snello) e 1.863 + 4.943 (esteso),
 // stimati a 3,6 caratteri per token sul testo del 26/09/2026.
-const IMP_PESO_FISSO = 'Prompt di sistema e schemi dei tool ne occupano già 5-7 mila.';
+const IMP_PESO_FISSO = 'Prompt di sistema e schemi dei tool ne occupano già 6-8 mila.';
 
 const IMP_SEZIONI = [
   {
@@ -311,6 +311,54 @@ const IMP_SEZIONI = [
     id: 'comportamento', gruppoNav: 'Agente', icona: 'comportamento', titolo: 'Comportamento',
     descr: 'Le reti di sicurezza del ciclo: piano, avanzamento, esplorazioni.',
     blocchi: [
+      {
+        titolo: 'Profilo',
+        campi: [
+          {
+            k: 'profilo_agente', tipo: 'segmenti', etichetta: 'Quanto guidare il modello',
+            opzioni: [['guidato', 'Guidato'], ['capace', 'Capace']],
+            descr: 'Guidato tiene tutte le reti, pensate per i modelli piccoli. Capace tiene quelle '
+              + 'che proteggono il disco e il lavoro (comandi pericolosi, file mai letti, test del '
+              + 'codice nuovo, giri a vuoto) e spegne le altre: conta come verifica solo un test, un '
+              + 'lint o una build, non interrompe il ragionamento lungo, non chiede il piano e non '
+              + 'contesta un "fatto" senza scritture. Per modelli come Qwen4.',
+            cerca: 'profilo_agente profilo capace guidato reti solleciti nudge',
+          },
+          {
+            k: 'tool_script', tipo: 'interruttore', etichetta: 'Script con i tool dentro',
+            descr: 'Il modello può scrivere un programma Python che legge, cerca, modifica ed esegue '
+              + 'comandi in una chiamata sola, nella sandbox. Nel contesto torna solo quello che '
+              + 'stampa: utile per le modifiche ripetute su tanti file.',
+            cerca: 'tool_script script macro programmatic tool calling codice',
+          },
+          {
+            k: 'revisore', tipo: 'interruttore', etichetta: 'Revisore dei casi limite',
+            descr: 'Solo nel profilo capace. Quando il modello sta per chiudere con codice scritto e '
+              + 'test verdi, un secondo agente che non ha visto la conversazione scrive prove dei '
+              + 'casi limite in .analisi/ e le esegue; se qualcuna fallisce, il modello la riceve.',
+            cerca: 'revisore revisione casi limite edge case test',
+          },
+          {
+            k: 'strumenti_ricchi', tipo: 'interruttore', etichetta: 'Processi in background e indice dei simboli',
+            descr: 'Due tool in più: processo (server e worker con un nome, fino a 4, con il loro log) '
+              + 'e simboli (dove è definita una funzione, chi la usa, cosa c\'è in un file).',
+            cerca: 'strumenti_ricchi processo background server simboli definizione usi',
+          },
+          {
+            k: 'diagnostica_scritture', tipo: 'interruttore', etichetta: 'Diagnostica dopo le scritture',
+            descr: 'Dopo ogni file .py scritto, ruff controlla sintassi e nomi non definiti e il '
+              + 'risultato arriva al modello insieme all\'esito. Tace se ruff non è installato.',
+            cerca: 'diagnostica ruff lint nomi non definiti scritture',
+          },
+          {
+            k: 'lavoratori', tipo: 'interruttore', etichetta: 'Lavoratori con perimetro',
+            descr: 'Solo nel profilo capace. Il modello può affidare un pezzo chiuso del lavoro a un '
+              + 'aiutante che scrive solo nei file indicati e gli torna un referto con i file '
+              + 'cambiati e la verifica eseguita. Uno alla volta.',
+            cerca: 'lavoratori lavoratore aiutante sotto agente perimetro delega scrittura',
+          },
+        ],
+      },
       {
         titolo: 'Piano',
         campi: [

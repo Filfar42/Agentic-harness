@@ -47,6 +47,8 @@ _ARGOMENTI_PESANTI = {
     # prima riga, che dice *cosa* e' stato lanciato; il resto e' gia' eseguito
     # e il suo esito sta nel risultato.
     "run_command": ("command",),
+    # Il programma di ``script``: come uno script inline di run_command.
+    "script": ("code",),
 }
 # Sotto questa lunghezza un corpo non si pota: il risparmio non ripaga la
 # riscrittura del messaggio, che fa divergere il prefisso.
@@ -86,7 +88,7 @@ def _prune_tool_call(call: dict[str, Any]) -> dict[str, Any]:
             # messaggio, che fa divergere il prefisso e costa un prompt eval.
             continue
         righe = corpo.count("\n") + 1
-        if nome == "run_command":
+        if nome in ("run_command", "script"):
             prima = corpo.split("\n", 1)[0][:160]
             args[chiave] = (
                 f"{prima} <omesso: script di {righe} righe, {len(corpo)} caratteri, "

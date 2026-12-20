@@ -196,6 +196,7 @@ def cerca_nella_wiki(
         # Un cercatore non apre altri sotto-turni.
         on_delega=None,
         on_wiki_search=None,
+        on_lavoratore=None,
     )
 
     compito = _compito(query, progetto_mod.info_progetto(str(base), nome_usato))
