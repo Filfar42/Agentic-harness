@@ -122,7 +122,8 @@ def test_il_figlio_legge_tutto_scrive_in_analisi_e_esegue_solo_verifiche(tmp_pat
     esito = revisore_mod.esegui("compito", backend=Finto(), params=GenParams(model="fake"),
                                 tools_schema=[*TOOLS_SCHEMA, *SCRIPT_TOOLS], tool_ctx=ctx,
                                 env_header=None, run_turn=finto_run_turn)
-    assert esito == {"rilievi": "- m.py:2 -- vuoto -- boom -- cmd", "passi": 1}
+    assert esito == {"rilievi": "- m.py:2 -- vuoto -- boom -- cmd", "passi": 1,
+                     "concluso": True}
     figlio = visti["tool_ctx"]
     assert figlio.readonly_request and figlio.on_delega is None
     assert figlio.filtro_comandi is profilo_mod.comando_di_sola_verifica

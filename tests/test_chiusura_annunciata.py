@@ -112,6 +112,8 @@ def test_copertura_detta_prima_del_riepilogo(tmp_path):
              [_call("write_file", {"filepath": "test_s.py", "content":
                     "from m import secondo\n\ndef test_secondo():\n"
                     "    assert secondo([1, 2]) == 2\n"}, "w3")],
+             # Il test nuovo va anche eseguito: il verde di prima non lo misura.
+             [_call("run_command", {"command": f"{sys.executable} -m pytest -q"}, "r9")],
              [StreamEvent("content", text="Fatto, con il test di secondo.")]]
     eventi, messaggi = _gira(tmp_path, passi, revisore=False)
     nota = [i for i, m in enumerate(messaggi) if m.get("rete") == "controlli_chiusura"]

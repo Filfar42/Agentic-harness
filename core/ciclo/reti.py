@@ -24,6 +24,8 @@ L'ordine, e perche'::
     troncato      finiti i token prima dell'azione: cambia il senso di tutto il resto
     canale        chiamata scritta come testo: non e' una risposta, e' un errore di protocollo
     verifica      verifica rossa aperta
+    indeboliti    verde ottenuto togliendo asserzioni ai test dell'utente
+    superata      codice cambiato dopo l'ultima verifica verde
     piano_aperto  risposta finale con punti del piano ancora aperti
     copertura     verifica verde che non tocca il codice nuovo
     riepilogo     tool usati e nessuna parola
@@ -55,12 +57,15 @@ from ..prompts import (
     PIANO_APERTO_NUDGE,
     PLAN_NUDGE,
     PLAN_SUMMARY_NUDGE,
+    INDEBOLITI_NUDGE,
     RILETTURA_NUDGE,
     RIORIENTA_NUDGE,
     RIPETIZIONE_NUDGE,
+    RISPOSTA_TAGLIATA_NUDGE,
     SENZA_PROVA_NUDGE,
     STALLO_NUDGE,
     SUMMARY_NUDGE,
+    SUPERATA_NUDGE,
     THINK_WATCHDOG_NUDGE,
     TOOL_NUDGE,
     TOOL_RESPONSE_NUDGE,
@@ -177,11 +182,17 @@ def rete_pensiero(c: Contesto) -> Intervento | None:
 def rete_troncato(c: Contesto) -> Intervento | None:
     if (
         c.done_reason == "length"
-        and not c.risposta
         and c.stato.scattata("troncato") < MAX_TRUNCATED_NUDGES
         and c.c_e_ancora_un_passo
         and c.stato.servizio_disponibile
     ):
+        if c.risposta:
+            # Il testo c'e' ma si ferma a meta': senza questo passava per la
+            # risposta finale, e cio' che mancava non lo diceva nessuno.
+            return Intervento(
+                rete="troncato", conteggio="truncated", sollecito=RISPOSTA_TAGLIATA_NUDGE,
+                registra="se_detto", turno_assistente=True,
+            )
         return Intervento(
             rete="troncato", conteggio="truncated",
             sollecito=TRUNCATED_NUDGE.format(tokens=c.max_tokens),
@@ -247,6 +258,39 @@ def rete_verifica(c: Contesto) -> Intervento | None:
             registra="sempre", turno_assistente=True,
         )
     return None
+
+
+def _una_volta(c: Contesto, rete: str) -> bool:
+    return bool(
+        c.enable_nudge and not c.rossa and not c.stato.scattata(rete)
+        and c.c_e_ancora_un_passo and c.stato.servizio_disponibile
+        and not c.stato.uscita_concessa
+    )
+
+
+def rete_indeboliti(c: Contesto) -> Intervento | None:
+    """La suite e' tornata verde perche' sono cambiati i test, non il codice."""
+    perse = getattr(c.verifiche, "indeboliti", None)
+    if not perse or not _una_volta(c, "indeboliti"):
+        return None
+    return Intervento(rete="indeboliti", conteggio="indeboliti",
+                      sollecito=INDEBOLITI_NUDGE.format(elenco="\n".join(f"- {v}" for v in perse[:6])),
+                      registra="se_detto", turno_assistente=True)
+
+
+def rete_superata(c: Contesto) -> Intervento | None:
+    """L'ultima verifica verde riguarda un codice che non c'e' piu'."""
+    da_rilanciare = getattr(c.verifiche, "da_rilanciare", None)
+    if not da_rilanciare or not _una_volta(c, "superata"):
+        return None
+    v = da_rilanciare[-1]
+    perche = (
+        "dopo sono cambiati " + ", ".join(v.cambiati[:6]) if v.cambiati
+        else f"l'ultimo lancio non e' arrivato in fondo ({v.motivo or 'timeout'})"
+    )
+    return Intervento(rete="superata", conteggio="superata",
+                      sollecito=SUPERATA_NUDGE.format(comando=v.comando, perche=perche),
+                      registra="se_detto", turno_assistente=True)
 
 
 def _aperti(piano: Any) -> list[Any]:
@@ -373,6 +417,8 @@ def rete_senza_prova(c: Contesto) -> Intervento | None:
 # l'utente legge sotto quella risposta, segnata come provvisoria.
 MOTIVI_RIAPERTURA = {
     "verifica": "una verifica e' ancora rossa",
+    "indeboliti": "i test dell'utente hanno perso asserzioni mentre la suite era rossa",
+    "superata": "il codice e' cambiato dopo l'ultima verifica verde",
     "piano_aperto": "il piano ha ancora punti aperti",
     "copertura": "ci sono funzioni nuove che nessun test esercita",
     "spinta": "ha annunciato un'azione senza eseguirla",
@@ -395,6 +441,8 @@ RETI_SENZA_TOOL: tuple[Callable[[Contesto], Intervento | None], ...] = (
     rete_troncato,
     rete_canale,
     rete_verifica,
+    rete_indeboliti,
+    rete_superata,
     rete_piano_aperto,
     rete_copertura,
     rete_riepilogo,

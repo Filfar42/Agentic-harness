@@ -512,6 +512,27 @@ JSON_LEAK_NUDGE = (
 # rispondeva "esegui l'azione", che davanti a una risposta *vuota* non vuol
 # dire niente. Qui invece gli si dice la cosa vera: non hai finito di pensare,
 # hai finito i token.
+RISPOSTA_TAGLIATA_NUDGE = (
+    "La tua risposta si e' fermata a meta': hai finito i token generabili in un "
+    "passo. Se restava lavoro da fare, fallo adesso con una chiamata a tool. Se "
+    "era il messaggio finale, riscrivilo intero e piu' corto."
+)
+
+SUPERATA_NUDGE = (
+    "L'ultima verifica verde (`{comando}`) non vale per il codice di adesso: "
+    "{perche}. Rilanciala con run_command prima di chiudere. Se e' troppo lenta "
+    "lancia i test dei file cambiati. Se non si puo' eseguire, scrivi nella "
+    "risposta finale che il codice attuale non e' verificato."
+)
+
+INDEBOLITI_NUDGE = (
+    "La suite era rossa ed e' tornata verde, ma nel frattempo i test che c'erano "
+    "prima del tuo lavoro hanno perso qualcosa:\n{elenco}\n"
+    "Se l'utente non te l'ha chiesto, ripristinali e correggi il codice. Se la "
+    "richiesta cambia davvero la specifica, lasciali e dillo nella risposta "
+    "finale, test per test."
+)
+
 TRUNCATED_NUDGE = (
     "Il tuo ragionamento e' stato **troncato**: hai esaurito i token generabili "
     "in un passo ({tokens}) prima di arrivare a un'azione, quindi non e' "

@@ -63,11 +63,16 @@ def fotografa(base: str | Path) -> Istantanea:
     return foto
 
 
-def cambiati(prima: Istantanea, dopo: Istantanea) -> list[str]:
-    """Creati, modificati o cancellati, in ordine."""
+def cambiati(prima: Istantanea, dopo: Istantanea, *, contenuto: bool = False) -> list[str]:
+    """Creati, modificati o cancellati, in ordine.
+
+    ``contenuto``: un file riscritto identico (cambia solo la data) non conta.
+    """
     diversi = prima.keys() ^ dopo.keys()
     for k in prima.keys() & dopo.keys():
         a, b = prima[k], dopo[k]
+        if contenuto and a[2] is not None and a[1:] == b[1:]:
+            continue
         # L'esaurimento del budget in una delle due scansioni non e' una modifica.
         if a[:2] != b[:2] or (a[2] is not None and b[2] is not None and a[2] != b[2]):
             diversi.add(k)

@@ -140,8 +140,18 @@ def misura_il_progetto(comando: str) -> bool:
     # Import pigro: ``core.tools`` importa il pacchetto ``core.ciclo``.
     from ..tools import looks_like_verification
 
+    from ..esito_shell import lancia_una_verifica, segmenti
+
+    def nomina(testo: str) -> bool:
+        return looks_like_verification(testo) or bool(_SCRIPT_DI_CONTROLLO.search(testo))
+
     testo = str(comando or "")
-    return looks_like_verification(testo) or bool(_SCRIPT_DI_CONTROLLO.search(testo))
+    if not nomina(testo):
+        return False
+    # Il nome del runner puo' stare solo nel testo (``python -c "import pytest"``,
+    # ``rm test_x.py``): conta il programma che ogni pezzo della riga lancia.
+    pezzi = segmenti(testo)
+    return pezzi is None or any(nomina(" ".join(p)) and lancia_una_verifica(p) for p, _ in pezzi)
 
 
 # Quello che un comando del revisore puo' avere attorno alla verifica: entrare

@@ -473,7 +473,7 @@ def desktop(js: quickjs.Context) -> quickjs.Context:
       }
       companion.init({state: 'idle'});
     """)
-    _load_functions(js, "web/app.js", "setRunning", "handleEvent", "showSession", "leggiLoStream")
+    _load_functions(js, "web/app.js", "setRunning", "avvisoNonVerificato", "handleEvent", "showSession", "leggiLoStream")
     return js
 
 

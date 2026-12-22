@@ -42,6 +42,8 @@ from dataclasses import dataclass, field
 from collections.abc import Callable
 from typing import Any
 
+from .esito_shell import esito_attribuibile, misura, verifiche_nella_riga
+
 # --- stati di una verifica ---------------------------------------------------
 ROSSA = "rossa"
 VERDE = "verde"
@@ -53,6 +55,17 @@ GIUSTIFICATA = "giustificata"
 # un turno in cui tre verifiche su quattro erano comandi sbagliati non e' un
 # turno andato bene.
 SBAGLIATA = "sbagliata"
+# Era verde, ma non vale piu': il codice e' cambiato dopo, oppure l'ultimo
+# lancio non e' arrivato in fondo. Ne' verde ne' rossa: va rilanciata.
+SUPERATA = "superata"
+
+# File che, cambiati dopo una verifica verde, la rendono vecchia. Codice e
+# configurazione dei runner; non documenti, dati e uscite dei programmi.
+ESTENSIONI_CHE_CONTANO = (
+    ".py", ".pyi", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".vue", ".svelte", ".go",
+    ".rs", ".java", ".kt", ".cs", ".c", ".cc", ".cpp", ".h", ".hpp", ".rb", ".php", ".swift",
+    ".scala", ".lua", ".sh", ".sql", ".toml", ".cfg", ".ini",
+)
 
 # --- ambito ------------------------------------------------------------------
 SUITE = "suite"
@@ -285,6 +298,14 @@ class Verifica:
     motivo: str = ""
     via: str = ""
     varianti: list[str] = field(default_factory=list)
+    # Il disco quando e' tornata verde, e i file cambiati da allora.
+    foto: dict[str, Any] | None = None
+    cambiati: list[str] = field(default_factory=list)
+
+    @property
+    def di_test(self) -> bool:
+        """Esegue il codice, invece di leggerlo soltanto (lint, tipi, sintassi)."""
+        return self.runner not in RUNNER_STATICI and self.runner != "py_compile"
 
     def vedi(self, comando: str) -> None:
         self.comando = comando
@@ -306,6 +327,8 @@ class Verifica:
             d["via"] = self.via
         if len(self.varianti) > 1:
             d["varianti"] = list(self.varianti)
+        if self.cambiati:
+            d["file_cambiati"] = self.cambiati[:12]
         return d
 
 
@@ -325,11 +348,18 @@ class RegistroVerifiche:
         # filtro non riconosce come verifica non entra nel registro. E' la
         # stessa uscita dei ``NON_DIAGNOSTICI``: un esito, non un rosso.
         self.filtro = filtro
+        # La cartella del progetto. Se c'e', ogni verde si porta dietro lo stato
+        # del disco su cui e' stato misurato (vedi ``rinfresca``).
+        self.base: Any = None
+        # Test dell'utente che hanno perso asserzioni mentre una verifica era
+        # rossa (``core/ciclo/specifica.py``): il verde che ne segue misura una
+        # specifica diversa da quella chiesta.
+        self.indeboliti: list[str] = []
 
     # --- scrittura ----------------------------------------------------------
     def record(self, name: str, result: str) -> Verifica | None:
         """Legge la busta di un tool e aggiorna il registro. Torna la verifica toccata."""
-        if name != "run_command":
+        if name not in ("run_command", "script"):
             return None
         try:
             payload = json.loads(result)
@@ -337,7 +367,19 @@ class RegistroVerifiche:
             return None
         if not isinstance(payload, dict):
             return None
+        scaduto = str(payload.get("scaduto") or "").strip()
+        sotto = [e for e in payload.get("verifiche") or [] if isinstance(e, dict)]
         comando = str(payload.get("command") or "").strip()
+        if scaduto:
+            self._registra_sotto(sotto)
+            finite = {str(e.get("comando") or "") for e in sotto}
+            ultima = None
+            for pezzo in verifiche_nella_riga(scaduto):
+                if pezzo not in finite:
+                    ultima = self._scaduta(pezzo, str(payload.get("error") or "")) or ultima
+            return ultima
+        if name == "script":
+            return self._registra_sotto(sotto)
         if not comando:
             # Le buste d'errore (``{"error": ..., "hint": ...}``) non portano il
             # comando, ed e' cosi' che i guasti d'ambiente -- Docker spento,
@@ -345,9 +387,65 @@ class RegistroVerifiche:
             # per struttura del dato, non riconoscendo il testo del messaggio.
             return None
 
-        identita, ambito, runner = identita_e_ambito(comando)
         codice = payload.get("returncode")
+        if sotto:
+            ultima = self._registra_sotto(sotto)
+            viste = {identita_e_ambito(str(e.get("comando") or ""))[0] for e in sotto}
+            attese = {identita_e_ambito(p)[0] for p in verifiche_nella_riga(comando)}
+            if codice == 0 or any(e.get("returncode") for e in sotto) or attese <= viste:
+                # L'esito dei runner basta: la riga intera non e' una verifica
+                # in piu' (il non zero puo' essere di una sonda accanto), e
+                # resterebbe rossa anche dopo un rilancio pulito.
+                self.verifiche.pop(identita_e_ambito(comando)[0], None)
+                return ultima
+        elif codice == 0 and not esito_attribuibile(comando):
+            # Uno zero che puo' venire da un ``echo``: non si sa.
+            return None
+        return self._aggiorna(comando, codice)
 
+    def _registra_sotto(self, esiti: list[dict[str, Any]]) -> Verifica | None:
+        """Gli esiti dei singoli runner di una riga composta o di uno ``script``.
+
+        Lo stesso comando due volte nella stessa cartella: vale l'ultimo. In
+        cartelle diverse sono due progetti con la stessa identita', e un rosso
+        solo basta.
+        """
+        ultimi: dict[tuple[str, str], tuple[str, Any]] = {}
+        for e in esiti:
+            comando = str(e.get("comando") or "")
+            if comando:
+                chiave = (identita_e_ambito(comando)[0], str(e.get("cartella") or ""))
+                ultimi[chiave] = (comando, e.get("returncode"))
+        peggiori: dict[str, tuple[str, Any]] = {}
+        for (identita, _), (comando, codice) in ultimi.items():
+            if identita not in peggiori or codice:
+                peggiori[identita] = (comando, codice)
+        ultima = None
+        for comando, codice in peggiori.values():
+            ultima = self._aggiorna(comando, codice) or ultima
+        return ultima
+
+    def _scaduta(self, comando: str, errore: str) -> Verifica | None:
+        """La verifica non e' arrivata in fondo: il verde di prima non vale piu'.
+
+        Un rosso invece resta rosso: il timeout non dice che e' stato riparato.
+        """
+        identita, ambito, runner = identita_e_ambito(comando)
+        if _sembra_un_server(comando):
+            return None
+        verifica = self.verifiche.get(identita)
+        if verifica is None:
+            verifica = self.verifiche[identita] = Verifica(
+                identita=identita, comando=comando, ambito=ambito, runner=runner)
+        elif verifica.stato in (ROSSA, GIUSTIFICATA):
+            return verifica
+        verifica.vedi(comando)
+        verifica.stato, verifica.foto, verifica.returncode = SUPERATA, None, None
+        verifica.motivo = errore
+        return verifica
+
+    def _aggiorna(self, comando: str, codice: Any) -> Verifica | None:
+        identita, ambito, runner = identita_e_ambito(comando)
         if _sembra_un_server(comando):
             # Un server non ha un "esito": non termina per progetto. Se e' qui
             # e' perche' il timeout l'ha ucciso, e trattarlo come verifica rossa
@@ -365,6 +463,12 @@ class RegistroVerifiche:
             self.verifiche.pop(identita, None)
             return None
 
+        if codice == 0 and not misura(comando):
+            # ``pytest --version`` e ``pip install pytest`` escono 0 su
+            # qualunque progetto, anche rotto.
+            self.verifiche.pop(identita, None)
+            return None
+
         verifica = self.verifiche.get(identita)
         if verifica is None:
             verifica = Verifica(identita=identita, comando=comando,
@@ -379,6 +483,8 @@ class RegistroVerifiche:
             verifica.tentativi = 0
             verifica.motivo = ""
             verifica.via = ""
+            verifica.cambiati = []
+            verifica.foto = self._fotografa()
             return verifica
 
         if codice in SHELL_NON_E_UNA_VERIFICA:
@@ -409,6 +515,31 @@ class RegistroVerifiche:
         verifica.tentativi += 1
         return verifica
 
+    def _fotografa(self) -> dict[str, Any] | None:
+        if self.base is None:
+            return None
+        from .strumenti.istantanea import fotografa
+
+        return {p: v for p, v in fotografa(self.base).items()
+                if p.lower().endswith(ESTENSIONI_CHE_CONTANO)}
+
+    def rinfresca(self) -> None:
+        """Confronta i verdi con il disco di adesso.
+
+        Chi li ha visti cambiare il codice passa a ``SUPERATA``; se il codice
+        torna com'era, il verde torna a valere.
+        """
+        from .strumenti.istantanea import cambiati
+
+        con_foto = [v for v in self.verifiche.values()
+                    if v.foto is not None and v.stato in (VERDE, SUPERATA)]
+        if not con_foto:
+            return
+        adesso = self._fotografa() or {}
+        for v in con_foto:
+            v.cambiati = cambiati(v.foto or {}, adesso, contenuto=True)
+            v.stato = SUPERATA if v.cambiati else VERDE
+
     def giustifica(self, identita: str | None, motivo: str, via: str = "") -> Verifica | None:
         """Dichiara una verifica non pertinente al codice, con il motivo scritto.
 
@@ -432,6 +563,7 @@ class RegistroVerifiche:
         rossi archiviati finiva per somigliare a un turno verde.
         """
         self.verifiche.clear()
+        self.indeboliti = []
 
     # --- lettura ------------------------------------------------------------
     @property
@@ -468,11 +600,37 @@ class RegistroVerifiche:
         """``verde`` | ``rossa`` | ``giustificata`` | ``non_verificato``."""
         if self.pendenti:
             return "rossa"
-        if any(v.stato == VERDE for v in self.verifiche.values()):
-            return "verde"
-        if any(v.stato == GIUSTIFICATA for v in self.verifiche.values()):
+        verdi = [v for v in self.verifiche.values() if v.stato == VERDE]
+        if self.archiviate:
+            # Un verde qualunque accanto non cancella un rosso archiviato.
             return "giustificata"
+        if verdi and not self.indeboliti and not self.da_rilanciare:
+            return "verde"
         return "non_verificato"
+
+    @property
+    def archiviate(self) -> list[Verifica]:
+        """I rossi giustificati, meno quelli coperti da una suite intera poi verde."""
+        interi = {v.runner for v in self.verifiche.values()
+                  if v.stato == VERDE and v.ambito == SUITE}
+        return [v for v in self.verifiche.values()
+                if v.stato == GIUSTIFICATA and v.runner not in interi]
+
+    @property
+    def superate(self) -> list[Verifica]:
+        return [v for v in self.verifiche.values() if v.stato == SUPERATA]
+
+    @property
+    def da_rilanciare(self) -> list[Verifica]:
+        """Le superate che nessun verde attuale sostituisce.
+
+        Un test verde sul codice di adesso basta, anche se non e' la suite di
+        prima. Un lint verde no: non esegue niente.
+        """
+        verdi = [v for v in self.verifiche.values() if v.stato == VERDE]
+        if any(v.di_test for v in verdi):
+            return []
+        return [v for v in self.superate if v.di_test or not verdi]
 
     def riepilogo(self) -> dict[str, Any]:
         """Lo stato della qualita', separato dall'avanzamento del piano.
@@ -490,6 +648,8 @@ class RegistroVerifiche:
             "verdi": per_stato.get(VERDE, []),
             "giustificate": per_stato.get(GIUSTIFICATA, []),
             "sbagliate": per_stato.get(SBAGLIATA, []),
+            "superate": per_stato.get(SUPERATA, []),
+            "test_indeboliti": list(self.indeboliti),
             "suite_rossa": any(v.ambito == SUITE for v in self.pendenti),
         }
 

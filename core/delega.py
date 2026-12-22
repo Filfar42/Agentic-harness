@@ -236,6 +236,7 @@ def referto_di_chiusura(
     build_messages: Any,
     budgets: Any,
     should_stop: Any = None,
+    prompt: str = "",
 ) -> str:
     """Chiede al figlio il referto quando i passi sono finiti senza risposta.
 
@@ -251,7 +252,7 @@ def referto_di_chiusura(
     """
     api = build_messages(
         messaggi,
-        system_prompt=PROMPT_CHIUSURA,
+        system_prompt=prompt or PROMPT_CHIUSURA,
         env_header=None,
         strip_thinking=True,
         compact_old_tools=False,

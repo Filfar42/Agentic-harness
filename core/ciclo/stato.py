@@ -56,6 +56,8 @@ class StatoTurno:
     gate_mostrato: bool = False
     # Il revisore dei casi limite gira al massimo una volta per turno.
     revisione_fatta: bool = False
+    # "", "nessun_rilievo", "rilievi" o "non_conclusa".
+    revisione_esito: str = ""
     # I controlli di chiusura anticipati (piano chiuso e verde) girano una
     # volta sola: dopo, restano le reti a valle della risposta.
     controlli_chiusura_fatti: bool = False

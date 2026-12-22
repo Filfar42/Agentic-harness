@@ -31,6 +31,7 @@ Scelte di progetto
 
 from __future__ import annotations
 
+from . import esito_shell
 from .process import run_bounded, OutputLimitExceeded
 
 import hashlib
@@ -41,8 +42,9 @@ import shutil
 import subprocess
 import time
 import threading
+import uuid
 from functools import wraps
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -122,6 +124,9 @@ class CommandResult:
     stdout: str
     stderr: str
     timed_out: bool = False
+    # Gli esiti dei singoli runner, quando l'exit code della riga non basta
+    # (``core/esito_shell.py``).
+    verifiche: list[dict] = field(default_factory=list)
 
 
 def docker_available() -> tuple[bool, str]:
@@ -549,6 +554,21 @@ def run(
         f"timeout --signal=TERM --kill-after=5 {int(timeout_s)} "
         f"{shell} -c {shlex.quote(command)}"
     )
+    if not esito_shell.esito_attribuibile(command):
+        # ``pytest | tail; echo fine`` esce con l'esito di echo: la riga gira con
+        # funzioni che annotano quello di ogni runner. Senza bash resta il
+        # comando di prima, e uno zero non contera' come verde.
+        note = f"/tmp/.harness-verifiche-{uuid.uuid4().hex}"
+        bash = "/bin/bash -o pipefail" if pipeline_pytest(command) else "/bin/bash"
+        annotato = (
+            f"timeout --signal=TERM --kill-after=5 {int(timeout_s)} "
+            f"{bash} -c {shlex.quote(esito_shell.preludio(note) + command)}"
+        )
+        wrapped = (
+            f"if [ -x /bin/bash ]; then {annotato}; else {wrapped}; fi; rc=$?; "
+            f"if [ -s {note} ]; then printf '\\n\\036__HARNESS_VERIFICHE__' >&2; "
+            f"cat {note} >&2; rm -f {note}; fi; exit $rc"
+        )
     # La radice del workspace sul path di import. Senza, uno script eseguito da
     # una sottocartella -- il caso tipico e' una prova in `.analisi/` -- non
     # riesce a importare i moduli del progetto, perche' Python mette in testa a
@@ -567,11 +587,13 @@ def run(
         input_text=stdin_text,
     )
     # 124 e' la convenzione di coreutils per "scaduto il tempo".
+    stderr, verifiche = esito_shell.separa(proc.stderr)
     return CommandResult(
         returncode=proc.returncode,
         stdout=proc.stdout,
-        stderr=proc.stderr,
+        stderr=stderr,
         timed_out=proc.returncode == 124,
+        verifiche=verifiche,
     )
 
 
