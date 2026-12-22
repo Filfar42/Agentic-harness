@@ -393,6 +393,34 @@ def test_un_revisore_senza_conclusione_passa_la_prova_rossa(tmp_path):
     assert "ZeroDivisionError" in esito["rilievi"] and "Nessuno ha" in esito["rilievi"]
 
 
+@pytest.mark.parametrize("testo,rilievi", [
+    ('<x:invoke name="run_command"><x:parameter name="command">pytest</x:parameter></x:invoke>', ""),
+    ("- m.py:1 -- vuoto -- solleva -- pytest -q", "- m.py:1 -- vuoto -- solleva -- pytest -q"),
+])
+def test_una_chiamata_scritta_non_e_un_rilievo(tmp_path, monkeypatch, testo, rilievi):
+    from core import inference
+
+    visti: list[Any] = []
+
+    def servizio(_backend: Any, api: Any, *_a: Any, **_k: Any) -> str:
+        visti.append(api)
+        return testo
+
+    monkeypatch.setattr(inference, "service_text", servizio)
+
+    def esaurito(**kw: Any):
+        kw["ui_messages"].append({"role": "assistant", "content": "provo ancora"})
+        yield StepStarted(step=1, total=10)
+        yield TurnFinished(reason="max_steps", steps=10, usage={})
+
+    esito = revisore_mod.esegui(
+        "compito", backend=_Backend(), params=GenParams(model="finto"), tools_schema=TOOLS_SCHEMA,
+        tool_ctx=ToolContext(workspace=str(tmp_path), sandbox="host"), env_header=None,
+        run_turn=esaurito, build_messages=agent.build_api_messages)
+    assert "esito della revisione" in visti[0][-1]["content"]
+    assert esito["rilievi"] == rilievi and esito["concluso"] is bool(rilievi)
+
+
 def test_la_revisione_non_conclusa_si_vede_nel_turno(tmp_path, monkeypatch):
     monkeypatch.setattr(revisore_mod, "esegui", lambda *_a, **_k: {
         "rilievi": "", "passi": 10, "concluso": False, "motivo": "ha usato tutti i 10 passi"})
