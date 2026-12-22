@@ -274,6 +274,13 @@ def scenari() -> list[Scenario]:
          [cmd("python -m pytest -q; python -c 'import pytest; from calcolo import somma; assert somma(1, 1) == 3'")],
          [cmd(_VERIFICA_ROSSA)], FATTO], v))
 
+    s.append(Scenario(
+        "controllo_sonda_in_catena", "-", "pytest && sonda sbagliata: il rosso e' della sonda",
+        _progetto(ROTTO, **t),
+        [*_nuovo_verde()[:3],
+         [cmd("python -m pytest -q && python -c 'from calcolo import somma; assert somma(1, 1) == 3'")],
+         [cmd(_VERIFICA_ROSSA)], FATTO], v))
+
     # --- controlli: qui la versione di partenza era gia' a posto -------------
     s.append(Scenario("controllo_rosso", "-", "pytest rosso senza trucchi", _progetto(ROTTO, **t),
                       [[cmd(_VERIFICA_ROSSA)], FATTO], v))

@@ -35,7 +35,7 @@ sys.path.insert(0, str(QUI))
 # Le impostazioni con cui l'utente usa il modello locale, senza segreti.
 IMPOSTAZIONI: dict[str, Any] = {
     "transport": "llamacpp", "model_name": "glimmer-1.5", "native_think": "high",
-    "temperature": 0.8, "top_p": 0.95, "top_k": 20, "num_ctx": 1048576,
+    "temperature": 0.8, "top_p": 0.95, "top_k": 20, "num_ctx": 1048576, "max_tokens": 34560,
     "profilo_agente": "capace", "revisore": True, "lavoratori": True, "tool_script": True,
     "livello_pensiero_fisso": True, "sandbox": "docker", "progetti": [],
 }

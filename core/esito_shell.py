@@ -170,6 +170,17 @@ def esito_attribuibile(comando: str, *, pipefail: bool = True) -> bool:
     return True
 
 
+def sonda_accanto(comando: str) -> bool:
+    """Una verifica e una prova in linea sulla stessa riga (``pytest && python -c ...``).
+
+    Il non zero puo' essere della prova, e la riga intera diventerebbe un rosso
+    che nessuno rilancera' identico.
+    """
+    pezzi = [p for p, _ in segmenti(comando) or []]
+    return any(map(_verifica, pezzi)) and any(
+        _in_linea(*_nudo(p)) and not _verifica(p) for p in pezzi)
+
+
 def preludio(percorso: str) -> str:
     """Le funzioni bash che annotano in ``percorso`` l'esito di ogni runner.
 

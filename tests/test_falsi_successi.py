@@ -101,6 +101,17 @@ def test_una_sonda_accanto_a_un_verde_non_lascia_rossi():
     assert r.stato() == "verde"
 
 
+@pytest.mark.parametrize("comando,atteso", [
+    ("pytest -q && python -c 'assert 0'", True),
+    ("pytest -q && python - <<'EOF'\nassert 0\nEOF", True),
+    ("pytest -q", False),
+    ("ruff check . && pytest -q", False),
+    ("python -c 'assert 0'", False),
+])
+def test_sonda_accanto(comando, atteso):
+    assert esito_shell.sonda_accanto(comando) is atteso
+
+
 def _bash() -> str | None:
     if os.name != "nt":
         return shutil.which("bash")

@@ -554,7 +554,7 @@ def run(
         f"timeout --signal=TERM --kill-after=5 {int(timeout_s)} "
         f"{shell} -c {shlex.quote(command)}"
     )
-    if not esito_shell.esito_attribuibile(command):
+    if not esito_shell.esito_attribuibile(command) or esito_shell.sonda_accanto(command):
         # ``pytest | tail; echo fine`` esce con l'esito di echo: la riga gira con
         # funzioni che annotano quello di ogni runner. Senza bash resta il
         # comando di prima, e uno zero non contera' come verde.
