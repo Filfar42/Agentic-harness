@@ -116,9 +116,8 @@ def prove_rosse(registro: Any, messaggi: list[dict[str, Any]]) -> str:
                     + (f"\n{uscita[-MAX_USCITA_PROVA:]}" if uscita else ""))
     if not voci:
         return ""
-    return ("Il revisore ha lasciato queste prove rosse senza spiegarle. Nessuno ha "
-            "stabilito se sbaglia il codice o la prova: decidilo sulla richiesta "
-            "dell'utente prima di cambiare qualcosa.\n" + "\n".join(voci))
+    return ("Prove rosse lasciate senza spiegazione: nessuno ha stabilito se "
+            "sbaglia il codice o la prova.\n" + "\n".join(voci))
 
 
 def file_di_codice(percorsi: list[str]) -> list[str]:
@@ -258,8 +257,14 @@ def esegui(
         risposta = ""
     if len(risposta) > MAX_RILIEVI_CHARS:
         risposta = risposta[:MAX_RILIEVI_CHARS] + "\n[rilievi troncati]"
-    if not risposta:
-        risposta = prove_rosse(getattr(ctx_figlio, "verification", None), messaggi)
+    # Una prova rossa che il revisore non spiega non e' un rilievo: si mostra, ma
+    # non riapre il lavoro. Il 22/12/2026, passate all'autore in 10 turni reali,
+    # per l'autore erano sbagliate le prove o gia' risolte in 9, e nel decimo ha
+    # cambiato codice che passava i test nascosti. "NESSUN RILIEVO" con una prova
+    # rossa in mano, pero', non e' un si'.
+    prove = "" if risposta else prove_rosse(getattr(ctx_figlio, "verification", None), messaggi)
+    if prove and concluso:
+        concluso, errore = False, "ha lasciato prove rosse senza spiegarle"
     if toccati:
         risposta = (risposta + "\n\n" if risposta else "") + (
             "ATTENZIONE: durante la revisione sono cambiati questi file del progetto, "
@@ -267,10 +272,12 @@ def esegui(
             + ". Rileggili: se le prove ora passano puo' essere per questa modifica, "
             "non per il tuo codice. Decidi tu se tenerla.")
     esito: dict[str, Any] = {"rilievi": risposta, "passi": passi, "concluso": concluso}
+    if prove:
+        esito["prove"] = prove
     if not concluso:
-        esito["motivo"] = (
+        esito["motivo"] = errore or (
             f"ha usato tutti i {MAX_PASSI_REVISORE} passi" if fine == "max_steps"
-            else errore or fine or "nessuna risposta")
+            else fine or "nessuna risposta")
     if toccati:
         esito["file_toccati"] = toccati
     tracce.registra_sottoturno(tool_ctx, NOME, testo_compito, messaggi, esito, inizio, passi)

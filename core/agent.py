@@ -2220,8 +2220,9 @@ class _Turno:
             "non_conclusa" if not concluso else "rilievi" if rilievi else "nessun_rilievo")
         detto = rilievi or revisore_mod.NESSUN_RILIEVO
         if not concluso:
-            detto = f"{revisore_mod.NON_CONCLUSA}: {esito.get('motivo') or 'nessuna risposta'}" + (
-                f"\n{rilievi}" if rilievi else "")
+            detto = "\n".join(filter(None, (
+                f"{revisore_mod.NON_CONCLUSA}: {esito.get('motivo') or 'nessuna risposta'}",
+                rilievi, str(esito.get("prove") or ""))))
         yield ToolFinished(
             call_id=call_id, name=revisore_mod.NOME, args=args,
             result=json.dumps({"passi": esito.get("passi", 0), "rilievi": detto},

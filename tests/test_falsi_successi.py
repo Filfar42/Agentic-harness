@@ -378,7 +378,9 @@ def test_un_revisore_caduto_non_approva(tmp_path):
     assert "connessione" in esito["motivo"]
 
 
-def test_un_revisore_senza_conclusione_passa_la_prova_rossa(tmp_path):
+@pytest.mark.parametrize("fine,motivo", [
+    ("max_steps", "10 passi"), ("completed", "prove rosse")])
+def test_una_prova_rossa_non_spiegata_si_mostra_ma_non_e_un_rilievo(tmp_path, fine, motivo):
     def esaurito(**kw: Any):
         r = registro(("pytest .analisi/test_limiti.py -q", 1))
         kw["tool_ctx"].verification = r
@@ -386,11 +388,13 @@ def test_un_revisore_senza_conclusione_passa_la_prova_rossa(tmp_path):
             "role": "tool", "name": "run_command", "args": {"command": "pytest .analisi/test_limiti.py -q"},
             "content": busta("pytest .analisi/test_limiti.py -q", 1, stdout="ZeroDivisionError")})
         yield StepStarted(step=1, total=10)
-        yield TurnFinished(reason="max_steps", steps=10, usage={})
+        if fine == "completed":
+            kw["ui_messages"].append({"role": "assistant", "content": revisore_mod.NESSUN_RILIEVO})
+        yield TurnFinished(reason=fine, steps=10, usage={})
 
     esito = _revisore(tmp_path, esaurito)
-    assert esito["concluso"] is False and "10 passi" in esito["motivo"]
-    assert "ZeroDivisionError" in esito["rilievi"] and "Nessuno ha" in esito["rilievi"]
+    assert esito["concluso"] is False and motivo in esito["motivo"]
+    assert esito["rilievi"] == "" and "ZeroDivisionError" in esito["prove"]
 
 
 @pytest.mark.parametrize("testo,rilievi", [
@@ -423,10 +427,13 @@ def test_una_chiamata_scritta_non_e_un_rilievo(tmp_path, monkeypatch, testo, ril
 
 def test_la_revisione_non_conclusa_si_vede_nel_turno(tmp_path, monkeypatch):
     monkeypatch.setattr(revisore_mod, "esegui", lambda *_a, **_k: {
-        "rilievi": "", "passi": 10, "concluso": False, "motivo": "ha usato tutti i 10 passi"})
-    eventi, _ = _gira(tmp_path, _verde(), revisore=True)
+        "rilievi": "", "passi": 10, "concluso": False, "motivo": "ha usato tutti i 10 passi",
+        "prove": "`pytest .analisi/test_x.py` (exit 1)"})
+    eventi, messaggi = _gira(tmp_path, _verde(), revisore=True)
+    assert not any(m.get("rete") == "revisione" for m in messaggi), "non riapre il lavoro"
     scheda = next(e for e in eventi if isinstance(e, agent.ToolFinished) and e.name == "revisore")
     assert scheda.ok is False and revisore_mod.NON_CONCLUSA in scheda.result
+    assert "test_x.py" in scheda.result, "la prova resta visibile"
     assert eventi[-1].reason == "completed", "non blocca l'autore"
     assert eventi[-1].qualita["revisione"] == "non_conclusa"
 
