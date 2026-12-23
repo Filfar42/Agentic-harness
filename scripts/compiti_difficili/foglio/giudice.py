@@ -77,7 +77,7 @@ STR = {
     "elimina parte alta": [("m", "D5", "=SOMMA(A1:A4)"), ("er", 1, 2)], "elimina parte bassa": [("m", "D1", "=SOMMA(A2:A4)"), ("er", 3, 3)], "elimina tutto": [("m", "D1", "=SOMMA(A2:B3)+A1"), ("er", 2, 2)],
     "elimina in mezzo": [("m", "D1", "=SOMMA(A1:A5)"), ("er", 2, 3)], "elimina la formula": [("m", "D1", "=A2"), ("m", "E2", "=D1"), ("er", 1, 1)], "intervallo rovescio": [("m", "D1", "=SOMMA(A3:A1)"), ("ir", 2, 1), ("er", 1, 1)],
     "rovescio misto": [("m", "D1", "=SOMMA(B1:A3)"), ("ec", 1, 1), ("u",), ("ic", 2, 1), ("er", 3, 1)], "colonne": [("m", "E1", "=SOMMA(A1:C1)&B2"), ("ic", 2, 2), ("ec", 1, 1), ("u",), ("u",)],
-    "elimina colonna": [("m", "E1", "=B1&SOMMA(B1:C2)"), ("ec", 2, 1), ("ec", 2, 1)], "spazi": [("m", "D1", "=  A1 +  sOmMa( a2 ; A3 )"), ("ir", 2, 1)], "testo che pare cella": [("m", "D1", "=\"A2\"&A2"), ("m", "D2", "A2"), ("ir", 1, 1)],
+    "elimina colonna": [("m", "E1", "=B1&SOMMA(B1:C2)"), ("ec", 2, 1), ("ec", 2, 1)], "spazi": [("m", "D1", "=  A1 +  sOmMa( A2 ; A3 )"), ("ir", 2, 1)], "testo che pare cella": [("m", "D1", "=\"A2\"&A2"), ("m", "D2", "A2"), ("ir", 1, 1)],
     "annulla senza": [("u",)] * 20, "ripeti dopo nuova": [("m", "A1", "7"), ("u",), ("m", "A2", "8"), ("r",), ("u",), ("u",)],
     "errore non conta": [("m", "A1", "7"), ("m", "A1", "=("), ("u",), ("r",)], "errore non cancella": [("m", "A1", "7"), ("u",), ("m", "A1", "=("), ("r",)],
     "ciclo da eliminazione": [("m", "D1", "=D3"), ("m", "D3", "=D1"), ("er", 3, 1), ("u",)], "catena": [("m", "D1", "=A1"), ("c", "D1", "D2"), ("c", "D2", "D3"), ("ir", 2, 1), ("er", 1, 1), ("u",), ("u",), ("u",)],

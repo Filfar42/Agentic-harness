@@ -212,6 +212,8 @@ class Foglio:
         self._cambia(pos, testo, f)
 
     def _cambia(self, pos, testo, f=None):
+        if self.dati.get(pos, "") == testo:
+            return
         self._fatto(("una", pos, self.dati.get(pos, ""), testo))
         self._scrivi(pos, testo, f)
         self._invalida(pos)
@@ -317,6 +319,8 @@ class Foglio:
                         cambi.append((hi.inizio, hi.fine, con(hi, b)))
                 testo = self._riscrivi(testo, cambi)
             nuovi[(n, pos[1]) if asse == 0 else (pos[0], n)] = testo
+        if nuovi == self.dati:
+            return
         self._fatto(("tutto", self.dati, nuovi))
         self._tutto(nuovi)
 

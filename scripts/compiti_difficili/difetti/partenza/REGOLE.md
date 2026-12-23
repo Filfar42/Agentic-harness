@@ -37,6 +37,6 @@ Le date sono `datetime.date`, gli orari `datetime.datetime` senza fuso. Gli inte
 
 ## Durate
 
-- `leggi_durata(testo)`: da `"1:30"` (ore e minuti), `"90m"`, `"1h"`, `"1h30m"`, `"1.5h"` a `timedelta`. Spazi ai lati e maiuscole non contano. I minuti dopo i due punti sono due cifre fra 00 e 59. Un `-` davanti rende negativa **tutta** la durata. Il resto da' `ValueError`.
+- `leggi_durata(testo)`: da `"1:30"` (ore e minuti), `"90m"`, `"1h"`, `"1h30m"`, `"1.5h"`, `"1.5h30m"` a `timedelta`. Spazi ai lati e maiuscole non contano. I minuti dopo i due punti sono due cifre fra 00 e 59. Un `-` davanti rende negativa **tutta** la durata. Il resto da' `ValueError`.
 - `scrivi_durata(durata)`: come `"1:30"`, minuti sempre con due cifre, ore senza limite (`"26:05"`), `-` davanti se negativa. I secondi si arrotondano al minuto piu' vicino, il mezzo minuto si allontana da zero. Lo zero non ha segno.
 - `arrotonda(orario, minuti)`: al multiplo di `minuti` piu' vicino contando dalla mezzanotte; a meta' va avanti. Puo' passare al giorno dopo.
