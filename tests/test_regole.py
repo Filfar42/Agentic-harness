@@ -139,6 +139,12 @@ def test_confronto_fatto(sorgente, atteso):
     assert regole.confronto_fatto(regole.Riferimento("modulo", "sqlite3"), ["m"], [sorgente]) is atteso
 
 
+def test_se_il_modello_e_python_bastano_gli_ingressi_generati():
+    rif = regole.Riferimento("programma", "python3")
+    assert regole.confronto_fatto(rif, ["m"], ["import random, m\nassert m.f(x) == format(x)"])
+    assert not regole.confronto_fatto(rif, ["m"], ["import m\nassert m.f(1) == '1'"])
+
+
 # --- nel turno --------------------------------------------------------------
 
 

@@ -192,7 +192,9 @@ def confronto_fatto(rif: Riferimento, moduli: list[str], sorgenti: list[str]) ->
     if rif.tipo == "modulo":
         usa = re.compile(rf"\b(?:import|from)\s+(?:[\w.]+\s*,\s*)*{re.escape(rif.nome)}\b")
     elif re.fullmatch(r"python[\d.]*", rif.nome):
-        usa = re.compile(r"\b(?:exec|eval)\(|\bsubprocess\b")
+        # Le prove girano gia' in Python: ``format(v, s)`` e' il riferimento, e
+        # dal testo non si distingue. Bastano gli ingressi generati.
+        usa = re.compile("")
     else:
         usa = re.compile(rf"\bsubprocess\b[\s\S]*\b{re.escape(rif.nome)}\b")
     return any(usa.search(s) and _GENERATI.search(s) and any(m in s for m in moduli)

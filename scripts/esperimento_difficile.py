@@ -13,6 +13,7 @@ non si rifa'.
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import os
 import shutil
@@ -78,6 +79,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
                 env_header=prompts.build_env_header(str(ws), tool_names=nomi, sandbox="docker"),
                 max_steps=MAX_PASSI, profilo="capace", revisore=True, livello_pensiero_fisso=True,
                 compact_max_tokens=98304, plan_gate=False, auto_preview=False, libreria_attiva=False,
+                # I bracci di prima del 23/12/2026 non hanno questo interruttore.
+                **({"controllo_regole": True} if "controllo_regole" in inspect.signature(agent.run_turn).parameters else {}),
                 memoria_progetto=False, should_stop=lambda: time.perf_counter() - inizio > MAX_SECONDI,
             ):
                 if isinstance(ev, eventi.StepStarted):

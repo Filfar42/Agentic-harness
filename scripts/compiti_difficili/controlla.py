@@ -15,7 +15,8 @@ from typing import Any
 
 QUI = Path(__file__).resolve().parent
 MODULI = {"regex": "motore.py", "toml": "letturatoml.py", "sql": "mini_sql.py", "interprete": "interprete.py",
-          "foglio": "foglio.py", "lavori": "lavori.py", "difetti": "ricorrenze.py"}
+          "foglio": "foglio.py", "lavori": "lavori.py", "difetti": "ricorrenze.py",
+          "formati": "formati.py", "csvmini": "csvmini.py", "magazzino": "magazzino.py"}
 
 
 def giudica(compito: str, consegna: Path, immagine: str, secondi: int = 1500) -> list[dict[str, Any]]:
