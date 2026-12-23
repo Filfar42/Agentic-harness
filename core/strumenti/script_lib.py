@@ -55,6 +55,9 @@ _scritti = {}
 _prima = {}
 _nuovi = set()
 _letti = set()
+# Gli esiti di ``run()``, con quante scritture c'erano state fino a li'.
+_comandi = []
+_scritture = [0]
 
 Esito = _namedtuple("Esito", "rc out err")
 
@@ -112,6 +115,7 @@ def _puo_scrivere(relativo, esiste):
 
 
 def _scrivi(assoluto, relativo, testo, esiste):
+    _scritture[0] += 1
     if relativo not in _prima:
         if not esiste:
             _nuovi.add(relativo)
@@ -210,7 +214,9 @@ def run(cmd, timeout=120):
         proc = _subprocess.run(cmd, shell=True, cwd=_RADICE, capture_output=True,
                                text=True, errors="replace", timeout=timeout)
     except _subprocess.TimeoutExpired as exc:
+        _comandi.append((str(cmd), 124, _scritture[0]))
         return Esito(124, exc.stdout or "", f"timeout dopo {timeout}s")
+    _comandi.append((str(cmd), proc.returncode, _scritture[0]))
     return Esito(proc.returncode, proc.stdout, proc.stderr)
 
 
@@ -220,7 +226,7 @@ def _effetti():
     except Exception:  # noqa: BLE001 - stdout chiuso dal programma: si prova lo stesso
         pass
     dati = {"scritti": _scritti, "prima": _prima, "nuovi": sorted(_nuovi),
-            "letti": sorted(_letti)}
+            "letti": sorted(_letti), "comandi": _comandi[-50:], "scritture": _scritture[0]}
     _sys.__stdout__.write("\n" + _MARCATORE + _json.dumps(dati, ensure_ascii=False) + "\n")
     _sys.__stdout__.flush()
 

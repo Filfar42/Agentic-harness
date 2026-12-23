@@ -403,6 +403,9 @@ def user_expects_tool_use(text: str) -> bool:
 # Segnali nuovi (25/09/2026): canale sbagliato, chiusure senza prova, ripresa
 # ---------------------------------------------------------------------------
 
+# La stessa cosa in XML, con o senza prefisso: ``<x:invoke name="write_file">``.
+# Visto con glimmer-1.5 il 22/12/2026: due passi, nessun file, turno "completato".
+_TAG_INVOKE = re.compile(r"<(?:[\w-]+:)?invoke\s+name=[\"'](\w+)[\"']")
 _TAG_TOOL_CALL = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.S)
 
 
@@ -415,9 +418,11 @@ def nomi_chiamate_nel_testo(text: str) -> list[str]:
     argomento -- e guarda anche l'involucro ``<tool_call>`` dei template Qwen,
     che su Ollama senza grammatica finisce a volte nel testo tale e quale.
     """
-    if not text or "{" not in text:
+    if not text:
         return []
-    nomi: list[str] = []
+    nomi = [n for n in dict.fromkeys(_TAG_INVOKE.findall(text)) if n in TOOL_NAMES]
+    if "{" not in text:
+        return nomi
     candidati = [m.group(1) for m in _TAG_TOOL_CALL.finditer(text)]
     oggetti = [obj for _, _, obj in extract_json_objects(text)]
     for grezzo in candidati:

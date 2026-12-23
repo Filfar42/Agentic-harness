@@ -31,6 +31,7 @@ codice e ha una verifica verde. Solo nel profilo "capace", con l'interruttore
 
 from __future__ import annotations
 
+import json
 import time
 from dataclasses import replace
 from typing import Any
@@ -39,6 +40,8 @@ NOME = "revisore"
 MAX_PASSI_REVISORE = 10
 MAX_RILIEVI_CHARS = 2_000
 NESSUN_RILIEVO = "NESSUN RILIEVO"
+NON_CONCLUSA = "REVISIONE NON CONCLUSA"
+MAX_USCITA_PROVA = 1_200
 
 TOOL_REVISORE = ("list_files", "read_file", "read_files", "search_files",
                  "write_file", "edit_file", "run_command")
@@ -74,6 +77,49 @@ Niente suggerimenti di stile, niente rilievi che non hai visto fallire.
 """
 
 
+PROMPT_CHIUSURA_REVISORE = f"""\
+Hai finito i passi e non puoi piu' eseguire niente. Scrivi ORA l'esito della \
+revisione, usando solo le prove che hai eseguito qui sopra.
+
+Se una prova e' fallita per un difetto del codice, una riga per rilievo (al \
+massimo 5): file:riga -- il caso -- cosa succede invece di cosa dovrebbe -- \
+comando che lo riproduce.
+Se tutte le prove eseguite passano: {NESSUN_RILIEVO}
+Se non hai eseguito prove, o non sai se l'errore e' nel codice o nella prova: \
+{NON_CONCLUSA}
+"""
+
+
+def prove_rosse(registro: Any, messaggi: list[dict[str, Any]]) -> str:
+    """Le prove del revisore ancora rosse alla fine, con la loro uscita.
+
+    E' l'unica cosa del suo lavoro che non dipende da cosa ha scritto: nelle
+    sessioni salvate, tre revisioni finite senza una conclusione avevano una
+    prova fallita in mano, e all'autore arrivava "nessun rilievo".
+    """
+    voci = []
+    for v in list(getattr(registro, "pendenti", []) or [])[:3]:
+        uscita = ""
+        for m in reversed(messaggi):
+            if m.get("role") != "tool" or m.get("name") != "run_command":
+                continue
+            if (m.get("args") or {}).get("command") not in v.varianti and v.comando not in str(
+                    m.get("content")):
+                continue
+            try:
+                dati = json.loads(str(m.get("content") or ""))
+            except ValueError:
+                break
+            uscita = (str(dati.get("stdout") or "") + str(dati.get("stderr") or "")).strip()
+            break
+        voci.append(f"`{v.comando}` (exit {v.returncode})"
+                    + (f"\n{uscita[-MAX_USCITA_PROVA:]}" if uscita else ""))
+    if not voci:
+        return ""
+    return ("Prove rosse lasciate senza spiegazione: nessuno ha stabilito se "
+            "sbaglia il codice o la prova.\n" + "\n".join(voci))
+
+
 def file_di_codice(percorsi: list[str]) -> list[str]:
     return [p for p in percorsi if p.lower().endswith(ESTENSIONI_CODICE)
             and not p.startswith(".analisi/")]
@@ -102,15 +148,18 @@ def esegui(
     tool_ctx: Any,
     env_header: str | None,
     run_turn: Any,
+    build_messages: Any = None,
     should_stop: Any = None,
 ) -> dict[str, Any]:
-    """Esegue il sotto-turno del revisore. Torna ``{"rilievi": str, "passi": int}``.
+    """Esegue il sotto-turno del revisore.
 
-    ``rilievi`` vuoto vuol dire nessun rilievo (o nessuna risposta: un revisore
-    che non conclude non deve bloccare la chiusura dell'autore).
+    Torna ``rilievi``, ``passi`` e ``concluso``. ``rilievi`` vuoto vuol dire
+    "nessun rilievo" solo se ``concluso``: un revisore che finisce i passi o
+    cade non blocca l'autore, ma non ha approvato niente (``motivo`` dice
+    perche').
     """
     from . import delega as delega_mod
-    from .agent import StepStarted
+    from .agent import AgentError, StepStarted, TurnFinished
     from .ciclo.profilo import CAPACE, comando_di_sola_verifica
     from . import tracce
     from .strumenti import istantanea
@@ -146,6 +195,7 @@ def esegui(
               if (t.get("function") or {}).get("name") in TOOL_REVISORE]
     messaggi: list[dict[str, Any]] = [{"role": "user", "content": testo_compito}]
     passi = 0
+    fine, errore = "", ""
     inizio = time.time()
     prima = istantanea.fotografa(tool_ctx.base)
     for evento in run_turn(
@@ -175,6 +225,10 @@ def esegui(
     ):
         if isinstance(evento, StepStarted):
             passi += 1
+        elif isinstance(evento, AgentError):
+            errore = evento.message
+        elif isinstance(evento, TurnFinished):
+            fine = evento.reason
 
     risposta = ""
     for msg in reversed(messaggi):
@@ -182,6 +236,19 @@ def esegui(
             risposta = strip_think(str(msg.get("content") or "")).strip()
             if risposta:
                 break
+    if fine not in ("", "completed"):
+        # L'ultimo testo di un turno interrotto e' un errore registrato o una
+        # frase a meta', non una conclusione. Se sono solo finiti i passi le
+        # prove ci sono gia': si chiede l'esito, come fa ``esplora``.
+        risposta = ""
+        if fine == "max_steps" and build_messages is not None:
+            risposta = delega_mod.referto_di_chiusura(
+                messaggi, backend=backend, params=params_figlio, build_messages=build_messages,
+                budgets=budgets, should_stop=should_stop, prompt=PROMPT_CHIUSURA_REVISORE,
+            ).strip()
+    concluso = bool(risposta) and NON_CONCLUSA not in risposta.upper()
+    if not concluso:
+        risposta = ""
     # Il revisore non deve cambiare il progetto. Se e' successo (le prove che
     # esegue sono codice, e il codice puo' scrivere), l'autore deve saperlo:
     # il 15/12 ha visto le prove verdi e ha concluso che il revisore sbagliava.
@@ -190,13 +257,27 @@ def esegui(
         risposta = ""
     if len(risposta) > MAX_RILIEVI_CHARS:
         risposta = risposta[:MAX_RILIEVI_CHARS] + "\n[rilievi troncati]"
+    # Una prova rossa che il revisore non spiega non e' un rilievo: si mostra, ma
+    # non riapre il lavoro. Il 22/12/2026, passate all'autore in 10 turni reali,
+    # per l'autore erano sbagliate le prove o gia' risolte in 9, e nel decimo ha
+    # cambiato codice che passava i test nascosti. "NESSUN RILIEVO" con una prova
+    # rossa in mano, pero', non e' un si'.
+    prove = "" if risposta else prove_rosse(getattr(ctx_figlio, "verification", None), messaggi)
+    if prove and concluso:
+        concluso, errore = False, "ha lasciato prove rosse senza spiegarle"
     if toccati:
         risposta = (risposta + "\n\n" if risposta else "") + (
             "ATTENZIONE: durante la revisione sono cambiati questi file del progetto, "
             "che il revisore non doveva toccare: " + ", ".join(toccati[:12])
             + ". Rileggili: se le prove ora passano puo' essere per questa modifica, "
             "non per il tuo codice. Decidi tu se tenerla.")
-    esito: dict[str, Any] = {"rilievi": risposta, "passi": passi}
+    esito: dict[str, Any] = {"rilievi": risposta, "passi": passi, "concluso": concluso}
+    if prove:
+        esito["prove"] = prove
+    if not concluso:
+        esito["motivo"] = errore or (
+            f"ha usato tutti i {MAX_PASSI_REVISORE} passi" if fine == "max_steps"
+            else fine or "nessuna risposta")
     if toccati:
         esito["file_toccati"] = toccati
     tracce.registra_sottoturno(tool_ctx, NOME, testo_compito, messaggi, esito, inizio, passi)

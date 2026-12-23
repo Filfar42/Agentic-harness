@@ -303,7 +303,7 @@
       const fallito = ok === false || (codice != null && codice !== 0);
       dati.tono = fallito ? 'err' : 'ok';
       dati.meta = [
-        fallito ? (codice != null ? `exit ${codice}` : esito.toLowerCase() || 'fallito') : 'ok',
+        fallito ? (codice === 0 ? 'verifica fallita' : codice != null ? `exit ${codice}` : esito.toLowerCase() || 'fallito') : 'ok',
         durata(r.duration_s ?? secondi),
       ].filter(Boolean).join(' · ');
       return dati;
@@ -468,7 +468,7 @@
         tipo: 'terminale',
         testa: String(r.command || a.command || ''),
         codice: r.returncode != null ? `exit ${r.returncode}` : String(r.esito || ''),
-        ok: r.returncode === 0,
+        ok: r.returncode === 0 && r.esito !== 'FALLITO',
         uscita: uscita.replace(/\s+$/, '') || '(nessuna uscita)',
       };
     }

@@ -107,7 +107,7 @@ def esegui(
     should_stop: Any = None,
 ) -> dict[str, Any]:
     from . import delega as delega_mod
-    from .agent import StepStarted
+    from .agent import AgentError, StepStarted, TurnFinished
     from . import tracce
     from .strumenti import attesa as attesa_mod, istantanea
     from .textutils import strip_think
@@ -146,6 +146,7 @@ def esegui(
     messaggi: list[dict[str, Any]] = [
         {"role": "user", "content": compito_completo(compito, perimetro, fatto_quando)}]
     passi = 0
+    fine, errore = "", ""
     inizio = time.time()
     prima = istantanea.fotografa(tool_ctx.base)
     for evento in run_turn(
@@ -173,6 +174,10 @@ def esegui(
     ):
         if isinstance(evento, StepStarted):
             passi += 1
+        elif isinstance(evento, AgentError):
+            errore = evento.message
+        elif isinstance(evento, TurnFinished):
+            fine = evento.reason
 
     referto = ""
     for msg in reversed(messaggi):
@@ -206,7 +211,13 @@ def esegui(
     }
     if passi >= MAX_PASSI_LAVORATORE:
         esito["esaurito"] = f"ha usato tutti i {MAX_PASSI_LAVORATORE} passi"
-    if stato != "verde":
+    if fine not in ("", "completed", "max_steps"):
+        # Senza questo il padre leggeva un referto vuoto con ``verifica: verde``
+        # su un lavoro fermato a meta' da una connessione caduta.
+        esito["interrotto"] = f"{fine}: {errore}" if errore else fine
+        esito["nota"] = ("Il lavoratore si e' fermato prima di finire: il compito e' "
+                         "incompleto. Guarda file_cambiati e decidi se riaffidarlo.")
+    elif stato != "verde":
         esito["nota"] = ("Il lavoratore non chiude con una verifica verde: controlla tu "
                          "prima di considerare il compito fatto.")
     if fuori:

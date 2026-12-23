@@ -161,7 +161,7 @@ class Controprove:
                 or data.get("returncode") not in (0, 1)
             ):
                 return result
-            if data["returncode"]:
+            if data["returncode"] or data.get("esito") == "FALLITO":
                 self.failure = True
                 return result
         if self.pending and len(self.fragments) == self.pending["versione"]:

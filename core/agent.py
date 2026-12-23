@@ -42,6 +42,7 @@ from . import deposito as deposito_mod
 from . import libreria
 from . import pensiero
 from . import regia_pensiero as regia
+from .ciclo import specifica as specifica_mod
 from .ciclo import test_partenza as test_partenza_mod
 from . import spec_delega as spec_delega_mod
 from . import memoria_progetto as memoria_mod
@@ -986,6 +987,11 @@ class _Turno:
             filtro=profilo_mod.misura_il_progetto if self.profilo.solo_verifiche_vere else None
         )
         tool_ctx.verification = self.verification
+        self.specifica: specifica_mod.Specifica | None = None
+        if getattr(tool_ctx, "base", None):
+            self.verification.base = tool_ctx.base
+            if not tool_ctx.readonly_request and tool_ctx.perimetro is None:
+                self.specifica = specifica_mod.Specifica(tool_ctx.base)
         # Comandi in background (``core/strumenti/attesa.py``): lo stop del
         # turno interrompe anche l'attesa di un comando, e gli esiti finiti
         # aspettano qui il primo punto pulito della cronologia.
@@ -1006,8 +1012,7 @@ class _Turno:
         if ripresa_mod.va_ripreso(self.checkpoint_precedente, last_user_request(ui_messages)):
             self.ripreso = True
             ripresa_mod.ripristina_verifiche(self.verification, self.checkpoint_precedente)
-            red_now = self.verification.unresolved
-            tool_ctx.red_command = red_now[0] if red_now else None
+            self._dopo_verifica()
             aperti = [f"{p.id}. {p.text}" for p in (tool_ctx.plan.open_steps if tool_ctx.plan else [])]
             ui_messages.append({
                 "role": "user", "hidden": True, "kind": "ripresa",
@@ -1206,10 +1211,34 @@ class _Turno:
                 break
         self.traccia.clear()
 
+    def _dopo_verifica(self) -> None:
+        """Allinea al registro la guardia sui test e la loro fotografia."""
+        rosso = self.verification.unresolved
+        self.tool_ctx.red_command = rosso[0] if rosso else None
+        if self.specifica is not None:
+            self.verification.indeboliti = self.specifica.controlla(
+                bool(rosso), self.tool_ctx.authored_tests)
+
+    def _rinfresca_verifiche(self) -> None:
+        """Prima di decidere se si chiude: i verdi valgono per il disco di adesso?"""
+        self.verification.rinfresca()
+        self._dopo_verifica()
+
+    def _qualita(self) -> dict[str, Any]:
+        qualita = self.verification.riepilogo()
+        # Codice scritto e nessun verde: l'interfaccia lo deve dire, perche'
+        # "nessun rosso" si legge come "tutto a posto".
+        qualita["codice_cambiato"] = bool(
+            revisore_mod.file_di_codice(sorted(self.st.avanzamento.file_scritti())))
+        if self.st.revisione_esito:
+            qualita["revisione"] = self.st.revisione_esito
+        return qualita
+
     def fine(self, reason: str, passi: int) -> TurnFinished:
         """Chiude il turno. Passa da qui per non perdere la traccia dell'ultimo
         passo, che e' proprio quello dei turni che finiscono male."""
         self.marca_pensiero()
+        self._rinfresca_verifiche()
         backend = self.backend
         telemetry = backend.collector.snapshot(since=self.telemetry_offset)
         telemetry["turn_wall_ms"] = round((time.perf_counter() - self.turn_started) * 1000, 3)
@@ -1245,7 +1274,7 @@ class _Turno:
         usage["file_reads"] = telemetry["file_reads"]
         return TurnFinished(
             reason=reason, steps=passi, usage=usage, telemetry=telemetry,
-            qualita=self.verification.riepilogo(),
+            qualita=self._qualita(),
             checkpoint=self.st.istantanea(motivo=reason, passi=passi, verifiche=self.verification),
         )
 
@@ -1938,6 +1967,7 @@ class _Turno:
             return PROSSIMO
 
         # --- nessuna tool call: le reti di sicurezza, in ordine ---------------
+        self._rinfresca_verifiche()
         contesto = self._contesto_reti(step, gen, answer, reasoning)
         contesto.chiamate_nel_testo = nomi_chiamate_nel_testo(answer)
         contesto.risposta_inventata = faked_tool_output or ""
@@ -1984,6 +2014,9 @@ class _Turno:
             {"role": "assistant", "content": _wrap(reasoning, answer), "ts": time.time()}
         )
         yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False)
+        if gen.done_reason == "length":
+            yield AvvisoHarness("La risposta finale e' incompleta: il modello ha finito i token "
+                                "generabili prima di terminarla.")
         # Anche una generazione senza tool può ricevere una correzione.
         if step < self.max_steps and self.correzioni_in_attesa and self.correzioni_in_attesa():
             return PROSSIMO
@@ -2017,8 +2050,7 @@ class _Turno:
             riuscito = _comando_riuscito(result)
             if not (riuscito and '"da_rifare"' in result):
                 self.verification.record("run_command", result)
-                red_now = self.verification.unresolved
-                tool_ctx.red_command = red_now[0] if red_now else None
+                self._dopo_verifica()
             self.notifiche_comandi.append((c.id, c.comando, result))
 
     def _controprova(self, result: str | None) -> str | dict[str, Any] | None:
@@ -2075,6 +2107,7 @@ class _Turno:
             # Un comando ancora in corso puo' essere la verifica stessa: si
             # aspetta, e il suo esito decide se il verde c'e'.
             return True
+        self._rinfresca_verifiche()
         return self.verification.stato() == "verde"
 
     def _controlli_di_chiusura(self, step: int) -> Iterator[AgentEvent]:
@@ -2174,18 +2207,27 @@ class _Turno:
                 tool_ctx=tool_ctx,
                 env_header=self.env_header,
                 run_turn=run_turn,
+                build_messages=build_api_messages,
                 should_stop=self.should_stop,
             )
         except Exception as exc:  # noqa: BLE001 - il revisore non deve rompere il turno
             logger.warning("revisore fallito: %s", exc)
-            esito = {"rilievi": "", "passi": 0, "errore": str(exc)}
+            esito = {"rilievi": "", "passi": 0, "concluso": False, "motivo": str(exc)}
         rilievi = str(esito.get("rilievi") or "")
+        # Un revisore che non conclude non blocca l'autore, ma non e' un si'.
+        concluso = bool(esito.get("concluso", True))
+        self.st.revisione_esito = (
+            "non_conclusa" if not concluso else "rilievi" if rilievi else "nessun_rilievo")
+        detto = rilievi or revisore_mod.NESSUN_RILIEVO
+        if not concluso:
+            detto = "\n".join(filter(None, (
+                f"{revisore_mod.NON_CONCLUSA}: {esito.get('motivo') or 'nessuna risposta'}",
+                rilievi, str(esito.get("prove") or ""))))
         yield ToolFinished(
             call_id=call_id, name=revisore_mod.NOME, args=args,
-            result=json.dumps({"passi": esito.get("passi", 0),
-                               "rilievi": rilievi or revisore_mod.NESSUN_RILIEVO},
+            result=json.dumps({"passi": esito.get("passi", 0), "rilievi": detto},
                               ensure_ascii=False),
-            duration_s=round(time.monotonic() - inizio, 2), ok=True,
+            duration_s=round(time.monotonic() - inizio, 2), ok=concluso,
         )
         cambiati = bool(esito.get("file_toccati"))
         if cambiati:
@@ -2515,10 +2557,7 @@ class _Turno:
             # passo in ``_dopo_tool``.
             if not in_corso:
                 self.verification.record(call["name"], result)
-            # Il guard sui file di test ha bisogno di sapere se c'e' una
-            # verifica rossa aperta: qui e' l'unico punto che lo sa.
-            red_now = self.verification.unresolved
-            tool_ctx.red_command = red_now[0] if red_now else None
+            self._dopo_verifica()
             if call["name"] == "run_command" and not in_corso and not _comando_riuscito(result):
                 ok = False
             if not ok:

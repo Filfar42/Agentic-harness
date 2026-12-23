@@ -38,6 +38,7 @@ from typing import Any
 from collections.abc import Callable
 
 from . import sandbox as sandbox_mod
+from . import esito_shell
 from . import atomic
 from . import aggancio, sintassi
 from . import progetto as progetto_mod
@@ -2087,6 +2088,20 @@ def _hint_sandbox(exc: sandbox_mod.SandboxError) -> str:
     )
 
 
+def _scaduto(command: str, timeout: int, esiti: list[dict[str, Any]] | None = None) -> str:
+    """L'errore di timeout. ``scaduto`` porta il comando al registro: una suite
+    che non arriva in fondo non lascia valido il verde di prima."""
+    altro: dict[str, Any] = {"scaduto": command}
+    finite = esito_shell.verifiche(esiti or [])
+    if finite:
+        altro["verifiche"] = finite
+    return _err(
+        f"Comando interrotto dopo {timeout}s (timeout).",
+        hint="Esegui una variante piu' rapida o aumenta il timeout nelle impostazioni.",
+        **altro,
+    )
+
+
 def _esegui_comando(ctx: ToolContext, command: str, timeout: int,
                     annulla: Callable[[], bool] | None = None) -> Any:
     """Esegue e basta: un ``CompletedProcess``, o la stringa JSON di un errore.
@@ -2125,10 +2140,7 @@ def _esegui_comando(ctx: ToolContext, command: str, timeout: int,
                         "all'utente. Ricordati di legarlo a 0.0.0.0."
                     ),
                 )
-            return _err(
-                f"Comando interrotto dopo {timeout}s (timeout).",
-                hint="Esegui una variante piu' rapida o aumenta il timeout nelle impostazioni.",
-            )
+            return _scaduto(command, timeout, result.verifiche)
         proc = result
     else:
         tail = None
@@ -2166,10 +2178,7 @@ def _esegui_comando(ctx: ToolContext, command: str, timeout: int,
         except OutputLimitExceeded as exc:
             return _err(str(exc), hint="Riduci l'output e controlla gli effetti prima di ripetere il comando.")
         except subprocess.TimeoutExpired:
-            return _err(
-                f"Comando interrotto dopo {timeout}s (timeout).",
-                hint="Esegui una variante piu' rapida o aumenta il timeout nelle impostazioni.",
-            )
+            return _scaduto(command, timeout)
         except OSError as exc:
             return _err(f"Esecuzione fallita: {exc}")
     return proc
@@ -2181,7 +2190,10 @@ def _esito_comando(ctx: ToolContext, command: str, proc: Any, elapsed: float) ->
         return proc
     if isinstance(proc, BaseException):
         return _err(f"Esecuzione fallita: {proc}")
-    failed = proc.returncode != 0
+    # Gli esiti dei runner dentro una riga che da sola non li direbbe.
+    esiti = esito_shell.verifiche(getattr(proc, "verifiche", None) or [])
+    nascoste = [e for e in esiti if e["returncode"]] if proc.returncode == 0 else []
+    failed = proc.returncode != 0 or bool(nascoste)
     if failed:
         ctx.comandi_falliti[command] = ctx.comandi_falliti.get(command, 0) + 1
     else:
@@ -2194,7 +2206,16 @@ def _esito_comando(ctx: ToolContext, command: str, proc: Any, elapsed: float) ->
         "returncode": proc.returncode,
         "duration_s": round(elapsed, 2),
     }
-    if proc.returncode in (126, 127):
+    if esiti:
+        payload["verifiche"] = esiti
+    if nascoste:
+        elenco = ", ".join(f"`{e['comando'][:120]}` (exit {e['returncode']})" for e in nascoste[:4])
+        payload["next_step"] = (
+            f"La riga esce 0, ma dentro e' fallito: {elenco}. L'exit code 0 e' "
+            "dell'ultimo comando della riga, non della verifica. Leggi l'errore, "
+            "correggi e rilancia la verifica da sola, senza `;`, `||` o filtri dopo."
+        )
+    elif proc.returncode in (126, 127):
         # Non e' il progetto a essere rotto, e' il comando a non esistere.
         # Dirgli "correggi con edit_file e riesegui" lo manderebbe a cercare un
         # bug che non c'e'.
@@ -2396,6 +2417,16 @@ def tool_script(ctx: ToolContext, code: str, timeout_sec: int | None = None) -> 
             {"filepath": rel, "sha256": impronta} for rel, impronta in scritti
         ],
     }
+    esiti = esito_shell.verifiche(effetti.comandi)[-20:]
+    if esiti:
+        payload["verifiche"] = esiti
+        rosse = [e for e in esiti if e["returncode"]]
+        if rosse and not failed:
+            payload["next_step"] = (
+                "Dentro lo script sono fallite: "
+                + ", ".join(f"`{e['comando'][:120]}` (exit {e['returncode']})" for e in rosse[:4])
+                + ". Correggi, poi rilancia la verifica con run_command."
+            )
     if fuori_libreria:
         payload["scritti_senza_libreria"] = fuori_libreria
         payload["nota_scritture"] = (

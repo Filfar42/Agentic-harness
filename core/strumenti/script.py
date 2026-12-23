@@ -28,8 +28,10 @@ file toccati, simboli nuovi (per la rete di copertura).
 
 Cosa non fa
 -----------
-* Le verifiche dentro ``run()`` non entrano nel registro delle verifiche: per
-  quello c'e' ``run_command``, e lo schema lo dice.
+* Le verifiche dentro ``run()`` entrano nel registro con il loro exit code
+  (``Effetti.comandi``), ma un verde seguito da una scrittura dello stesso
+  programma no: non misura il codice che resta. Quelle lanciate con
+  ``subprocess`` non si vedono: per una verifica resta meglio ``run_command``.
 * Il guard-rail dei comandi si applica al **testo** del programma, come a un
   ``python -c`` passato a ``run_command``; la sandbox resta il recinto vero.
 * Il rifiuto di modificare le asserzioni dei test con una verifica rossa e il
@@ -84,6 +86,7 @@ class Effetti:
     prima: dict[str, str | None] = field(default_factory=dict)
     nuovi: list[str] = field(default_factory=list)
     letti: list[str] = field(default_factory=list)
+    comandi: list[dict[str, Any]] = field(default_factory=list)
     # False se la riga marcata non e' arrivata (timeout, processo ucciso):
     # gli effetti ci possono essere stati, ma l'harness non li conosce.
     noti: bool = True
@@ -112,4 +115,17 @@ def separa(stdout: str) -> tuple[str, Effetti]:
         prima={str(k): (v if isinstance(v, str) else None) for k, v in prima.items()},
         nuovi=[str(x) for x in nuovi],
         letti=[str(x) for x in letti],
+        comandi=_comandi(dati),
     )
+
+
+def _comandi(dati: dict[str, Any]) -> list[dict[str, Any]]:
+    finali = dati.get("scritture")
+    esiti = []
+    for voce in dati.get("comandi") or []:
+        if not (isinstance(voce, list) and len(voce) == 3 and isinstance(voce[1], int)):
+            continue
+        if voce[1] == 0 and voce[2] != finali:
+            continue
+        esiti.append({"comando": str(voce[0])[:2_000], "returncode": voce[1]})
+    return esiti

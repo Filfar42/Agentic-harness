@@ -236,6 +236,7 @@ def referto_di_chiusura(
     build_messages: Any,
     budgets: Any,
     should_stop: Any = None,
+    prompt: str = "",
 ) -> str:
     """Chiede al figlio il referto quando i passi sono finiti senza risposta.
 
@@ -249,9 +250,12 @@ def referto_di_chiusura(
     ragione di ``run_turn``: e' ``agent`` a conoscere questo file, non il
     contrario.
     """
+    # La richiesta sta anche in fondo: detta solo nel system prompt, glimmer-1.5
+    # continuava il giro di prove e scriveva la chiamata successiva come testo.
+    coda = [{"role": "user", "content": prompt}] if prompt else []
     api = build_messages(
-        messaggi,
-        system_prompt=PROMPT_CHIUSURA,
+        [*messaggi, *coda],
+        system_prompt=prompt or PROMPT_CHIUSURA,
         env_header=None,
         strip_thinking=True,
         compact_old_tools=False,
@@ -267,9 +271,12 @@ def referto_di_chiusura(
             int(getattr(params, "max_tokens", 2048) or 2048), MAX_TOKEN_CHIUSURA
         ),
     )
+    from .ciclo.segnali import nomi_chiamate_nel_testo
     from .inference import service_text
 
-    return service_text(backend, api, p, should_stop=should_stop)
+    testo = service_text(backend, api, p, should_stop=should_stop)
+    # Una chiamata scritta a mano non e' un referto: nessuno l'ha eseguita.
+    return "" if nomi_chiamate_nel_testo(testo) else testo
 
 
 def schema_ridotto(tools_schema: list[dict[str, Any]]) -> list[dict[str, Any]]:

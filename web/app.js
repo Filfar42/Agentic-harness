@@ -144,6 +144,38 @@ function renderQualita(qualita) {
   return box;
 }
 
+/**
+ * Codice cambiato e nessuna verifica valida: "nessun rosso" non e' "verde".
+ * Torna null quando non c'e' niente da dire.
+ */
+function avvisoNonVerificato(qualita) {
+  if (!qualita) return null;
+  if (qualita.stato === 'giustificata') {
+    const archiviate = Array.isArray(qualita.giustificate) ? qualita.giustificate : [];
+    if (!archiviate.length) return null;
+    const nota = el('div', 'notice');
+    nota.appendChild(el('div', '', '<strong>Verifica fallita, archiviata dal modello con un motivo:</strong>'));
+    nota.appendChild(el('ul', 'qualita-elenco', archiviate.map((v) =>
+      `<li><code>${esc(v.comando)}</code>: ${esc(v.motivo || 'senza motivo scritto')}</li>`).join('')));
+    return nota;
+  }
+  if (qualita.stato !== 'non_verificato') return null;
+  const indeboliti = Array.isArray(qualita.test_indeboliti) ? qualita.test_indeboliti : [];
+  const superate = Array.isArray(qualita.superate) ? qualita.superate : [];
+  if (!indeboliti.length && !superate.length && !qualita.codice_cambiato) return null;
+  const box = el('div', 'notice');
+  if (indeboliti.length) {
+    box.appendChild(el('div', '', '<strong>La suite e\' tornata verde, ma i test hanno perso asserzioni:</strong>'));
+    box.appendChild(el('ul', 'qualita-elenco', indeboliti.map((v) => `<li>${esc(v)}</li>`).join('')));
+    return box;
+  }
+  box.appendChild(el('div', '', '<strong>Codice non verificato.</strong> ' + (superate.length
+    ? `Da rilanciare: ${superate.map((v) => `<code>${esc(v.comando)}</code>`).join(', ')}`
+      + ' (il codice e\' cambiato dopo, o l\'ultimo lancio non e\' finito).'
+    : 'Nessun test, lint o build e\' arrivato in fondo in questo turno.')));
+  return box;
+}
+
 function toast(message) {
   const node = $('#toast');
   node.textContent = message;
@@ -1390,7 +1422,7 @@ function handleEvent(event, turn, status, setStatus) {
       if (event.type === 'done' && typeof window !== 'undefined' && !turn.companionSettled) {
         turn.companionSettled = true;
         window.HarnessCompanion?.setState(turn.companionFailed || event.reason === 'error' ? 'error'
-          : rosse.length ? 'idle'
+          : rosse.length || avvisoNonVerificato(qualita) ? 'idle'
           : event.reason === 'completed' && event.steps > 1 ? 'success' : 'idle');
       }
       // Le gocce chiudono il ciclo: su una pausa per domanda il ciclo non e'
@@ -1413,6 +1445,8 @@ function handleEvent(event, turn, status, setStatus) {
           'Scrivi "continua" per riprendere (le verifiche rimaste rosse restano aperte) o indica un\'altra strada.'));
       }
       if (rosse.length) turn.append(renderQualita(qualita));
+      const nonVerificato = event.reason === 'completed' ? avvisoNonVerificato(qualita) : null;
+      if (nonVerificato) turn.append(nonVerificato);
       // Il riassunto del turno (media, token, correzioni) lo disegna il
       // cruscotto, che ha gia' le righe di ogni passo.
       if (typeof window !== 'undefined') window.Cruscotto?.fine(event);
