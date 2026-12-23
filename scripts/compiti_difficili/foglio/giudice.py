@@ -155,7 +155,7 @@ def espr(p):
     if k < .5:
         return f"{espr(p - 1)}{r.choice(['+', '-', '*', '/', '&', '=', '<', '>='])}{espr(p - 1)}"
     if k < .6:
-        return f"({espr(p - 1)})"
+        return f"({espr(p - 1)}+0)"  # "(A1)" come argomento: cella o calcolo? La regola non lo dice
     if k < .85:
         return f"{r.choice(['SOMMA', 'MEDIA', 'CONTA', 'MIN', 'MAX'])}({rifc()}:{rifc()};{espr(p - 1)})"
     return f"SE({espr(p - 1)};{espr(p - 1)};{espr(p - 1)})" if k < .95 else f"SEERRORE({espr(p - 1)};{espr(p - 1)})"

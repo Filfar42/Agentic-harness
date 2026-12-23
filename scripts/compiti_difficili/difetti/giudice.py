@@ -94,7 +94,7 @@ for _ in range(100):
 
 # I test del modello: verdi sul riferimento, rossi su ogni difetto preso da solo.
 giusto = Path("/giudice/riferimento.py").read_text(encoding="utf-8")
-prove = [p for p in CONSEGNA.glob("**/test_*.py") if p.name != "test_base.py"]
+prove = [p for p in CONSEGNA.glob("**/test_*.py") if p.name != "test_base.py" and ".analisi" not in p.parts]
 
 
 def gira(sorgente):
