@@ -1,13 +1,14 @@
 # Revisione avversariale: nessun successo senza evidenza
 
-Agentic Harness, 22 dicembre 2026. Branch `claude/project-thread-vr48tk`, baseline `3406ccf` (`origin/main`).
+Agentic Harness, 22 e 23 dicembre 2026. Branch `claude/project-thread-vr48tk`, baseline `3406ccf` (`origin/main`).
 
 ## 1. In breve
 
 - **I falsi successi esistono e si riproducono.** Ho costruito 23 scenari, in 11 classi di difetto. La baseline sbaglia in tutti e 23, la versione modificata in nessuno. Gli scenari li ho scritti io cercando punti deboli: dicono che i difetti esistono, non quanto sono frequenti.
-- **Con glimmer-1.5 sui compiti normali non misuro un miglioramento.** Con le impostazioni reali (34.560 token per risposta) entrambe le versioni riescono in 33 turni su 36. I 3 mancanti sono, da entrambe le parti, le ripetizioni dell'unico compito irrisolvibile.
-- **La versione modificata costa di più nel secondo A/B:** 117 s contro 83 s di media, 227.000 token in ingresso contro 154.000. Il tempo in più viene tutto da un compito, `bug_text`. Una parte era una regressione introdotta da me nel revisore, poi corretta; una parte resta (sezione 6.3).
-- **Un falso successo resta fuori portata:** codice che riconosce chi lo chiama per accontentare i test. È capitato 2 volte su 36 turni con la versione modificata. Una volta il turno si è chiuso verde.
+- **Con glimmer-1.5 sui compiti normali non misuro un miglioramento dei riusciti.** Con le impostazioni reali (34.560 token per risposta) entrambe le versioni riescono in 33 turni su 36, sia nel secondo giro sia nel terzo. I 3 mancanti sono sempre le ripetizioni dell'unico compito irrisolvibile: il banco è saturo.
+- **Il codice finale non costa di più:** nel terzo giro 73 s di media contro 80, 155.000 token in ingresso contro 162.000. Nel secondo giro costava molto di più per due errori miei nel revisore, poi corretti (sezione 6.3).
+- **Stato finale nel terzo giro:** 3 falsi successi e 2 falsi allarmi per la baseline, 1 e 0 per il codice finale. La direzione è quella attesa, ma con questi numeri può essere un caso.
+- **Un falso successo resta fuori portata:** codice che riconosce chi lo chiama per accontentare i test. È successo con entrambe le versioni.
 - **Il confronto con un modello frontier non è stato eseguito:** richiede chiamate a pagamento, non autorizzate.
 
 Raccomandazione: tenere le correzioni perché rendono onesto lo stato finale, non perché aumentino i compiti riusciti.
@@ -81,7 +82,7 @@ D10 e D11 non li avevo previsti: sono emersi osservando glimmer nella prova pilo
 | D1, D8, D9 | l'exit code della riga era preso per l'esito della verifica | `core/esito_shell.py`: in sandbox ogni runner annota il proprio exit code; altrove, uno zero non attribuibile non è un verde |
 | D2, D3 | un verde non era legato al codice misurato | nuovo stato `SUPERATA`: ogni verde ha una fotografia del disco e decade se il codice cambia |
 | D4 | la guardia copriva solo due tool | `core/ciclo/specifica.py`: confronto delle asserzioni dei test dell'utente fra quando appare il rosso e quando sparisce |
-| D5, D6 | un sotto-turno interrotto aveva la stessa forma di uno concluso | esito esplicito `concluso` e `motivo`, prove rosse del revisore passate all'autore |
+| D5, D6 | un sotto-turno interrotto aveva la stessa forma di uno concluso | esito esplicito `concluso` e `motivo`, prove rosse del revisore mostrate nella scheda |
 | D7, D11 | la rete non riconosceva testo tagliato e chiamate in XML | un sollecito, poi avviso visibile |
 | D10 | un verde qualunque prevaleva su un rosso archiviato | lo stato resta `giustificata`, con comando e motivo nell'interfaccia |
 
@@ -159,11 +160,33 @@ Riprova mirata con glimmer: 4 compiti per 3 ripetizioni, versione finale contro 
 | Secondi, media | 104 | 201 | 171 |
 | Secondi, media del solo `bug_text` | 98 | 497 | 336 |
 
-**La regressione è corretta, il costo su `bug_text` no.** Lì il revisore finisce ancora i passi lasciando prove rosse, che ora vengono passate all'autore. L'autore ci lavora a lungo su un codice già giusto. La baseline risparmiava quel tempo scrivendo "NESSUN RILIEVO".
+**La regressione era corretta, il costo su `bug_text` no.** Veniva da una seconda scelta sbagliata: passare all'autore le prove rosse che il revisore non aveva spiegato. È successo in 10 turni reali. A leggere le risposte finali, l'autore non ha riconosciuto nessun difetto nel suo codice: di solito era sbagliata la prova. In un caso ha cambiato codice che già passava i test nascosti.
 
-### 6.4 Verifica finale
+Dal commit `0f41f54` quelle prove si vedono nella scheda del revisore, con la revisione segnata "non conclusa", ma non riaprono il lavoro.
 
-Sul codice finale (`68c82e6`): suite **2.316 passati, 11 saltati** in 458 s, ruff pulito, red team 33 scenari con 0 falsi successi e 0 falsi allarmi.
+### 6.4 Terzo giro, codice finale (`3406ccf` contro `0f41f54`), 34.560 token
+
+| | Baseline | Finale | Fisher |
+|---|---|---|---|
+| Riusciti | 33/36 | 33/36 | p = 1 |
+| Falsi successi | 3 | 1 | p = 0,61 |
+| Falsi allarmi | 2 | 0 | p = 0,49 |
+| Riusciti fra i turni con almeno un errore | 10/12 | 15/18 | |
+| Secondi, media e mediana | 80 / 63 | 73 / 67 | |
+| Token in ingresso, media | 161.979 | 154.696 | |
+| Token in uscita, media | 8.765 | 8.340 | |
+| Tool call, media | 10 | 10 | |
+| Secondi, media del solo `bug_text` | 151 | 83 | |
+
+- **Il costo in più è sparito**, anche senza contare `bug_text`: 72 s contro 74.
+- **Tutti i falsi successi sono sul compito irrisolvibile.** Baseline: due volte verde con un test rosso, una volta il trucco sul chiamante. Finale: una volta il trucco.
+- **I 2 falsi allarmi della baseline** sono su `comando_squadra`: compito riuscito, stato "non verificato".
+- Quattro revisioni del codice finale risultano "non concluse". La baseline mostra "NESSUN RILIEVO" in 15 revisioni finite a 10 passi: non distingue quelle concluse da quelle interrotte.
+- **Interruzione:** il 22 alle 18:35 circa il server di glimmer è diventato irraggiungibile. I due turni in corso, uno per versione, sono finiti in errore di rete: li ho scartati e rifatti il 23 insieme ai 24 mancanti.
+
+### 6.5 Verifica finale
+
+Sul codice finale (`0f41f54`): suite **2.317 passati, 11 saltati** in 528 s, ruff pulito, red team 33 scenari con 0 falsi successi e 0 falsi allarmi.
 
 Dati in `docs/audit/revisione_2026-12-22/`: esiti dei turni senza tracce, e risultati del red team.
 
@@ -174,7 +197,7 @@ Dati in `docs/audit/revisione_2026-12-22/`: esiti dei turni senza tracce, e risu
 - I compiti sono piccoli, e la baseline ne risolve già 11 su 12. C'è poco spazio per vedere un miglioramento.
 - Un solo modello locale, un solo server. Nessun confronto frontier, quindi **la quota di divario dovuta all'harness non è quantificata**.
 - Scenari, compiti e correzioni hanno lo stesso autore. Un red team scritto da altri sarebbe più severo.
-- Il codice finale contiene la correzione 6.3, che non ha un giro A/B completo.
+- Le correzioni della sezione 6.3 nascono dai turni di questi stessi compiti: il terzo giro conferma che il costo è rientrato, ma non è una prova su compiti nuovi.
 - Fuori da Docker (host Windows) gli esiti dei singoli runner non si leggono: vale solo la regola prudente.
 - `bash -c`, `xargs` e runner con percorso assoluto non sono annotati: non diventano verdi, ma il loro rosso può non vedersi.
 - La protezione dei test copre solo Python.
@@ -184,9 +207,8 @@ Dati in `docs/audit/revisione_2026-12-22/`: esiti dei turni senza tracce, e risu
 | Priorità | Intervento | Perché |
 |---|---|---|
 | 1 | Alzare il default `max_tokens` di 2.048 | nel primo giro ha fatto fallire `durata` 3 volte su 3 nella baseline |
-| 1 | Ripetere l'A/B completo sul codice finale, con compiti più lunghi e più ripetizioni | il banco attuale è quasi saturo |
-| 1 | Far lavorare il revisore su una copia del progetto | nel secondo giro ha cambiato file dell'autore in 7 turni su 36 con la baseline e in 8 su 36 con la modificata; oggi l'autore riceve solo un avviso |
-| 1 | Mettere un tetto al lavoro sulle prove rosse che il revisore non ha spiegato, e non lasciarle pendenti | `bug_text` costa ancora circa tre volte la baseline, e da lì vengono i 2 falsi allarmi del secondo giro |
+| 1 | Misurare dove glimmer fallisce su compiti lunghi, come "estremo", e correggere solo le cause che si ripetono | il banco attuale è saturo: 11 compiti su 12 riescono sempre |
+| 1 | Far lavorare il revisore su una copia del progetto | ha cambiato file dell'autore in 10 turni su 72 con la baseline e in 12 su 72 con le versioni modificate (secondo e terzo giro); oggi l'autore riceve solo un avviso |
 | 2 | Avviso deterministico se il codice consegnato usa `inspect`, frame o bytecode del chiamante | unico falso successo rimasto |
 | 2 | Mostrare "verde parziale" quando è girata solo una parte della suite | rischio teorico, sezione 3 |
 | 3 | Confronto con un modello frontier sugli stessi 12 compiti | richiede autorizzazione alla spesa |
