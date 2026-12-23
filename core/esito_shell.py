@@ -181,7 +181,34 @@ def sonda_accanto(comando: str) -> bool:
         _in_linea(*_nudo(p)) and not _verifica(p) for p in pezzi)
 
 
-def preludio(percorso: str) -> str:
+def filtro_che_mente(comando: str) -> bool:
+    """``pytest | grep FAILED`` esce 1 quando e' tutto verde, e ``| head`` puo' troncarlo.
+
+    Con ``pipefail`` la riga intera risultava rossa, e nessun ``pytest -q`` verde
+    la spegneva: il 23/12/2026 un turno con 302 test verdi si e' chiuso rosso.
+    ``tail`` legge tutto ed esce 0: li' l'exit code e' gia' quello del runner.
+    """
+    pezzi = segmenti(comando) or []
+    return any(op == "|" and _verifica(parole) and _nudo(pezzi[i + 1][0])[0] != "tail"
+               for i, (parole, op) in enumerate(pezzi[:-1]))
+
+
+def solo_pipe_dopo_la_verifica(comando: str) -> bool:
+    """Dopo la prima verifica ci sono soltanto filtri: l'exit code e' suo o loro."""
+    pezzi = segmenti(comando) or []
+    for i, (parole, _) in enumerate(pezzi):
+        if _verifica(parole):
+            return all(op == "|" for _, op in pezzi[i:-1]) and pezzi[-1][1] in ("", ";")
+    return False
+
+
+# ``head`` chiude la pipe appena ha finito, e pytest che sta ancora scrivendo esce
+# 1 come se un test fosse fallito. Qui legge anche il resto, fino a 50 MB.
+_HEAD = ("head() { local r=0; command head \"$@\" || r=$?; "
+         "command head -c 50000000 >/dev/null; return $r; }; ")
+
+
+def preludio(percorso: str, comando: str = "") -> str:
     """Le funzioni bash che annotano in ``percorso`` l'esito di ogni runner.
 
     Su una riga sola: i numeri di riga negli errori di bash restano quelli del
@@ -192,6 +219,8 @@ def preludio(percorso: str) -> str:
         "__hv() { local r=0 s; command \"$@\" || r=$?; printf -v s '\\037%s' \"$@\"; "
         f"printf '%s\\037%s%s\\036' \"$r\" \"$PWD\" \"$s\" >> {percorso}; return $r; }}; "
     )
+    if re.search(r"\|\s*head\b", comando) and not re.search(r"\b(?:while|for|until)\b", comando):
+        annota += _HEAD
     return annota + "".join(f'{n}() {{ __hv {n} "$@"; }}; ' for n in RUNNER)
 
 

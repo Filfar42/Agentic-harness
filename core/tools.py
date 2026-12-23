@@ -2193,7 +2193,10 @@ def _esito_comando(ctx: ToolContext, command: str, proc: Any, elapsed: float) ->
     # Gli esiti dei runner dentro una riga che da sola non li direbbe.
     esiti = esito_shell.verifiche(getattr(proc, "verifiche", None) or [])
     nascoste = [e for e in esiti if e["returncode"]] if proc.returncode == 0 else []
-    failed = proc.returncode != 0 or bool(nascoste)
+    # ``pytest | grep FAILED``: il non zero e' del filtro che non trova niente.
+    solo_filtro = bool(proc.returncode == 1 and esiti and not any(e["returncode"] for e in esiti)
+                       and esito_shell.solo_pipe_dopo_la_verifica(command))
+    failed = (proc.returncode != 0 or bool(nascoste)) and not solo_filtro
     if failed:
         ctx.comandi_falliti[command] = ctx.comandi_falliti.get(command, 0) + 1
     else:
@@ -2208,7 +2211,10 @@ def _esito_comando(ctx: ToolContext, command: str, proc: Any, elapsed: float) ->
     }
     if esiti:
         payload["verifiche"] = esiti
-    if nascoste:
+    if solo_filtro:
+        payload["next_step"] = ("La verifica e' verde (exit 0): l'exit code 1 e' del filtro, "
+                                "che non ha trovato righe.")
+    elif nascoste:
         elenco = ", ".join(f"`{e['comando'][:120]}` (exit {e['returncode']})" for e in nascoste[:4])
         payload["next_step"] = (
             f"La riga esce 0, ma dentro e' fallito: {elenco}. L'exit code 0 e' "

@@ -527,6 +527,11 @@ DEFAULTS: dict[str, Any] = {
     # cerca i casi che i test non coprono. Solo nel profilo "capace".
     # Vedi ``core/revisore.py``.
     "revisore": True,
+    # A chiusura, le regole della richiesta che nessun test prova tornano al
+    # modello; se la richiesta prende a modello un programma che nella sandbox
+    # c'e', i valori attesi si chiedono a lui. Solo nel profilo "capace" e per
+    # richieste lunghe. Vedi ``core/ciclo/regole.py``.
+    "controllo_regole": True,
     # ``processo`` (server e worker in background con un nome) e ``simboli``
     # (definizioni, usi, elenco). Vedi ``core/strumenti/processi.py`` e
     # ``core/strumenti/simboli.py``.
