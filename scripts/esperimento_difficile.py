@@ -13,6 +13,7 @@ non si rifa'.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import inspect
 import json
 import os
@@ -34,10 +35,27 @@ MAX_PASSI = 500
 MAX_SECONDI = int(os.environ.get("MAX_SECONDI", "3600"))
 
 
-def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None:
+# I bracci di E1 (docs/esperimenti/E1_REGOLE_E_PROGRAMMA_VERO.md). Stesso codice:
+# cambia solo quello che c'e' scritto qui. "C" e' il comportamento di sempre.
+FRASE = "Se esiste un programma di riferimento, confrontalo con ingressi generati; prova ogni regola scritta."
+BRACCI: dict[str, dict[str, Any]] = {
+    "A": {"regole": False}, "B": {"regole": False, "frase": FRASE}, "C": {"regole": True},
+    # A col difetto di prima: il revisore vede solo l'inizio della richiesta.
+    "A0": {"regole": False, "taglio_revisore": 2000},
+}
+
+
+def taglia_per_il_revisore(revisore: Any, caratteri: int) -> None:
+    """Rimette il taglio che c'era fino al 24/12/2026, per misurarne l'effetto."""
+    intero = revisore.compito
+    revisore.compito = lambda richiesta, *a, **k: intero(richiesta.strip()[:caratteri], *a, **k)
+
+
+def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path, braccio: str = "C") -> None:
+    scelta = BRACCI[braccio]
     sys.path.insert(0, str(repo))
     import core
-    from core import agent, prompts, sandbox, tools
+    from core import agent, prompts, revisore, sandbox, tools
     from core.ciclo import eventi, profilo
     from core.ciclo.segnali import dichiara_completamento
     from core.strumenti import attesa
@@ -48,6 +66,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
     state = AppState()
     state.memories = []
     state.settings.update(IMPOSTAZIONI, api_base=api, docker_image=immagine)
+    if scelta.get("taglio_revisore"):
+        taglia_per_il_revisore(revisore, scelta["taglio_revisore"])
     dest.mkdir(parents=True, exist_ok=True)
     diario = (dest / "eventi.jsonl").open("w", encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="dif-") as d:
@@ -64,6 +84,16 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
         )
         messaggi: list[dict[str, Any]] = [
             {"role": "user", "content": (origine / "richiesta.md").read_text(encoding="utf-8")}]
+        prompt = profilo.prompt_per_watchdog(state.system_prompt(), False)
+        # Quello che dev'essere uguale in tutti i turni: impostazioni (comprese
+        # quelle salvate dall'utente), prompt di partenza e strumenti.
+        impronta = hashlib.sha256(json.dumps(
+            [{k: v for k, v in state.settings.items() if k != "workspace_dir"}, prompt, schema],
+            sort_keys=True, ensure_ascii=False, default=str)
+            .replace(json.dumps(str(ws), ensure_ascii=False)[1:-1], "").encode()).hexdigest()
+        if scelta.get("frase"):
+            prompt += "\n\n" + scelta["frase"]
+        errori: list[dict[str, Any]] = []
         inizio, passo, copie, ultima, fine = time.perf_counter(), 0, 0, b"", None
 
         def segna(tipo: str, **k: Any) -> None:
@@ -75,12 +105,12 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
             for ev in agent.run_turn(
                 backend=state.backend(), params=state.gen_params(), tools_schema=schema, tool_ctx=ctx,
                 ui_messages=messaggi,
-                system_prompt=profilo.prompt_per_watchdog(state.system_prompt(), False),
+                system_prompt=prompt,
                 env_header=prompts.build_env_header(str(ws), tool_names=nomi, sandbox="docker"),
                 max_steps=MAX_PASSI, profilo="capace", revisore=True, livello_pensiero_fisso=True,
                 compact_max_tokens=98304, plan_gate=False, auto_preview=False, libreria_attiva=False,
                 # I bracci di prima del 23/12/2026 non hanno questo interruttore.
-                **({"controllo_regole": True} if "controllo_regole" in inspect.signature(agent.run_turn).parameters else {}),
+                **({"controllo_regole": scelta["regole"]} if "controllo_regole" in inspect.signature(agent.run_turn).parameters else {}),
                 memoria_progetto=False, should_stop=lambda: time.perf_counter() - inizio > MAX_SECONDI,
             ):
                 if isinstance(ev, eventi.StepStarted):
@@ -98,11 +128,13 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
                         c.mkdir(parents=True)
                         for p in ws.glob("*.py"):
                             shutil.copy(p, c)
+                        segna("copia", nome=c.name)
                 elif isinstance(ev, eventi.HistoryCompacted):
                     segna("compattata", prima=ev.tokens_before, dopo=ev.tokens_after, riassunto=ev.summary)
                 elif isinstance(ev, eventi.AvvisoHarness):
                     segna("avviso", testo=str(ev))
                 elif isinstance(ev, agent.AgentError):
+                    errori.append({"testo": ev.message[:300], "server": bool(getattr(ev, "guasto_backend", False))})
                     segna("errore", testo=ev.message)
                 elif isinstance(ev, agent.TurnFinished):
                     fine = ev
@@ -118,8 +150,11 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
         finale = next((str(m.get("content") or "") for m in reversed(messaggi)
                        if m.get("role") == "assistant" and not m.get("tool_calls")), "").rsplit("</think>", 1)[-1].strip()
         totali = fine.telemetry["totals"]
+        (dest / "telemetria.json").write_text(json.dumps(fine.telemetry, ensure_ascii=False, default=str), encoding="utf-8")
         (dest / "turno.json").write_text(json.dumps({
-            "compito": compito, "motivo": fine.reason, "passi": fine.steps, "secondi": round(secondi, 1),
+            "compito": compito, "braccio": braccio, "impronta": impronta, "errori": errori,
+            "guasto_server": fine.reason == "error" and bool(errori) and errori[-1]["server"],
+            "cache": totali.get("cached_tokens"), "motivo": fine.reason, "passi": fine.steps, "secondi": round(secondi, 1),
             "tempo_finito": secondi > MAX_SECONDI, "input": totali.get("usage_input_tokens"),
             "output": totali.get("usage_output_tokens"), "chiamate_modello": totali.get("calls"),
             "stato": fine.qualita.get("stato"), "qualita": fine.qualita,
@@ -153,9 +188,10 @@ def main() -> int:
     ap.add_argument("--compiti", nargs="+", default=list(controlla.MODULI))
     ap.add_argument("--riepilogo", action="store_true")
     ap.add_argument("--figlio", help=argparse.SUPPRESS)
+    ap.add_argument("--braccio", choices=list(BRACCI), default="C", help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.figlio:
-        turno(a.repo, a.figlio, a.api, a.image, a.out)
+        turno(a.repo, a.figlio, a.api, a.image, a.out, a.braccio)
         return 0
     if a.riepilogo:
         for d in sorted(a.out.glob("*_*")):
