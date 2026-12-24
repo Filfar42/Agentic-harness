@@ -76,6 +76,21 @@ def test_il_revisore_riapre_il_turno_coi_rilievi(tmp_path, monkeypatch):
     assert messaggi[-1]["role"] == "assistant" and "caso vuoto" in messaggi[-1]["content"]
 
 
+def test_il_revisore_riceve_anche_le_regole_in_fondo_alla_richiesta():
+    radice = Path(__file__).resolve().parents[1] / "scripts" / "compiti_difficili"
+    richieste = [p.read_text(encoding="utf-8").strip() for p in sorted(radice.glob("*/richiesta.md"))]
+    assert max(map(len, richieste)) > 2_000
+    for richiesta in richieste:
+        assert richiesta in revisore_mod.compito(richiesta, "", ["m.py"], [], [])
+
+
+def test_una_richiesta_enorme_tiene_inizio_e_fine_e_dichiara_il_taglio():
+    tetto = revisore_mod.MAX_RICHIESTA_CHARS
+    testo = revisore_mod.compito("INIZIO" + "x" * tetto + "FINE", "", ["m.py"], [], [])
+    assert "INIZIO" in testo and "FINE" in testo
+    assert "10 caratteri della richiesta tolti" in testo and len(testo) < tetto + 500
+
+
 def test_nessun_rilievo_chiude_subito(tmp_path, monkeypatch):
     chiamate: list[str] = []
     monkeypatch.setattr(revisore_mod, "esegui", _finto_esegui("", chiamate))
