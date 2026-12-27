@@ -41,9 +41,12 @@ BRACCI = ("A", "B", "C")
 # Da questi compiti e' nato il controllo: si guardano, non decidono.
 SVILUPPO = ("regex", "toml", "sql", "interprete", "foglio", "lavori", "difetti")
 # Mai mostrati al modello prima di E1. Ne servono ``MIN_CONFERMA``.
-CONFERMA = ("formati", "csvmini", "magazzino")
+CONFERMA = ("formati", "csvmini", "magazzino",
+            "parole", "acapo", "binari", "disponi", "decimali", "configura", "reti", "differenze",
+            "borsa", "classifica", "cassa", "parcheggio", "versioni", "permessi", "orari", "agenda", "prestito")
 MIN_CONFERMA = 12
-CON_RIFERIMENTO = frozenset({"regex", "toml", "sql", "interprete", "formati", "csvmini"})
+CON_RIFERIMENTO = frozenset({"regex", "toml", "sql", "interprete", "formati", "csvmini", "parole", "acapo", "binari",
+                             "disponi", "decimali", "configura", "reti", "differenze"})
 TAGLIO_DI_PRIMA = 2_000
 
 # La regola di decisione (protocollo, sezione 6). Non si tocca dopo il primo turno.
