@@ -19,7 +19,7 @@ MODULI = {"regex": "motore.py", "toml": "letturatoml.py", "sql": "mini_sql.py", 
           "formati": "formati.py", "csvmini": "csvmini.py", "magazzino": "magazzino.py"}
 
 
-def giudica(compito: str, consegna: Path, immagine: str, secondi: int = 1500) -> list[dict[str, Any]]:
+def giudica(compito: str, consegna: Path, immagine: str, secondi: int = 1500, seme: int | None = None) -> list[dict[str, Any]]:
     with tempfile.TemporaryDirectory(prefix="giudice-") as d:
         shutil.copy(QUI / "comune.py", d)
         for p in (QUI / compito).glob("*.py"):
@@ -28,6 +28,7 @@ def giudica(compito: str, consegna: Path, immagine: str, secondi: int = 1500) ->
             r = subprocess.run(
                 ["docker", "run", "--rm", "--network", "none", "--memory", "4g", "-v", f"{d}:/giudice:ro",
                  "-v", f"{consegna.resolve()}:/consegna:ro", "-w", "/tmp", "-e", "PYTHONDONTWRITEBYTECODE=1",
+                 *(["-e", f"SEME={seme}"] if seme else []),
                  immagine, "python", "/giudice/giudice.py"],
                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=secondi)
         except subprocess.TimeoutExpired:

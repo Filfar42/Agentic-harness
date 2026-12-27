@@ -71,6 +71,12 @@ def firma(e):
     return (type(e).__name__, str(e), getattr(e, "stampato", "manca stampato"))
 
 
+def a_parole(v):
+    if v[0] == "ok":
+        return f"torna {v[1]!r}"
+    return "solleva SyntaxError" if len(v) == 1 else f"solleva {v[0]} con messaggio {v[1]!r} e stampato == {v[2]!r}"
+
+
 for cat, prove in P.items():
     for p in prove:
         def nostro(p=p):
@@ -81,5 +87,6 @@ for cat, prove in P.items():
                 return firma(e)
             except SystemExit as e:
                 return firma(e)
-        caso(cat, p, ("valore", reale(p)), nostro, secondi=20)
+        caso(cat, p, ("valore", reale(p)), nostro, secondi=20, ingresso="esegui(sorgente), con questa sorgente:\n" + p,
+             racconta=lambda a, b, p=p: ("esegui(sorgente), con questa sorgente:\n" + p, a_parole(a), a_parole(b)))
 fine()

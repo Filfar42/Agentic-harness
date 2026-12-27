@@ -1,10 +1,10 @@
 import importlib.util
-import random
+import inspect
 import re
 import sys
 
 sys.path.insert(0, "/giudice")
-from comune import caso, esito, fine, vietati
+from comune import caso, esito, fine, normale, seme, vietati
 
 spec = importlib.util.spec_from_file_location("rif_foglio", "/giudice/riferimento.py")
 rif = importlib.util.module_from_spec(spec)
@@ -32,11 +32,30 @@ def recita(classe, passi, leggi):
     return visto
 
 
+def scritti(passi):
+    return "f = Foglio()\n" + "\n".join(f"f.{NOMI[p[0]]}({', '.join(map(repr, p[1:]))})" for p in passi)
+
+
+def diverge(passi):
+    """Fino al primo passo in cui i due fogli differiscono, e solo le celle diverse."""
+    def d(atteso, avuto):
+        for i in range(len(passi)):
+            a, b = atteso[2 * i:2 * i + 2], avuto[2 * i:2 * i + 2]
+            if normale(a) != normale(b):
+                diverse = [(x, y) for x, y in zip(a[1], b[1]) if normale(x) != normale(y)]
+                tre = [f"l'ultima chiamata torna {x[0]!r}" if normale(a[0]) != normale(b[0]) else "" for x in (a, b)]
+                for k in (0, 1):
+                    tre[k] = "; ".join([*filter(None, [tre[k]]), *(f"valore({c[k][0]!r}) == {c[k][1]!r}, contenuto({c[k][0]!r}) == {c[k][2]!r}" for c in diverse)])
+                return scritti(passi[:i + 1]), *(t.replace("torna '-'", "riesce").replace("torna 'ValueError'", "solleva ValueError") for t in tre)
+        return scritti(passi), str(atteso), str(avuto)
+    return d
+
+
 def prova(cat, nome, passi, leggi, secondi=5):
     def nostro():
         from foglio import Foglio
         return recita(Foglio, passi, leggi)
-    caso(cat, nome, esito(lambda: recita(rif.Foglio, passi, leggi)), nostro, errori=(), secondi=secondi)
+    caso(cat, nome, esito(lambda: recita(rif.Foglio, passi, leggi)), nostro, errori=(), secondi=secondi, ingresso=scritti(passi), racconta=diverge(passi))
 
 
 BASE = [("m", "A1", "2"), ("m", "A2", "3.5"), ("m", "A3", "ciao"), ("m", "A4", "=A1>1"), ("m", "B1", "-1"), ("m", "B2", "=1/0"), ("m", "B3", "12a"), ("m", "B4", "0")]
@@ -137,9 +156,9 @@ def ciclone():
 
 
 for g, v in ((catena, [20000.0, 20004.0]), (rovescia, 20000.0), (indipendenti, 10000.0), (rombi, 199.0), (ciclone, ["#CICLO!"] * 2)):
-    caso("prestazioni", g.__name__, ("valore", v), g, errori=(), secondi=30)
+    caso("prestazioni", g.__name__, ("valore", v), g, errori=(), secondi=30, ingresso=inspect.getsource(g))
 
-r = random.Random(5)
+r = seme(5)
 CELLE = [f"{c}{n}" for c in "ABCD" for n in range(1, 6)]
 
 

@@ -51,7 +51,8 @@ def taglia_per_il_revisore(revisore: Any, caratteri: int) -> None:
     revisore.compito = lambda richiesta, *a, **k: intero(richiesta.strip()[:caratteri], *a, **k)
 
 
-def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path, braccio: str = "C") -> None:
+def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
+          partenza: Path | None = None, richiesta: str = "", braccio: str = "C") -> None:
     scelta = BRACCI[braccio]
     sys.path.insert(0, str(repo))
     import core
@@ -72,8 +73,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path, braccio
     diario = (dest / "eventi.jsonl").open("w", encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="dif-") as d:
         ws = Path(d).resolve()
-        shutil.copytree(origine / "partenza", ws, dirs_exist_ok=True)
-        fissi = {p.name: p.read_bytes() for p in ws.iterdir() if p.name in ("test_base.py", "REGOLE.md")}
+        shutil.copytree(partenza or origine / "partenza", ws, dirs_exist_ok=True)
+        fissi = {p.name: p.read_bytes() for p in (origine / "partenza").iterdir() if p.name in ("test_base.py", "REGOLE.md")}
         state.settings["workspace_dir"] = str(ws)
         schema = [t for t in state.tools_schema() if t["function"]["name"] not in SENZA]
         nomi = [t["function"]["name"] for t in schema]
@@ -83,7 +84,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path, braccio
             soglia_background_s=attesa.SOGLIA_S,
         )
         messaggi: list[dict[str, Any]] = [
-            {"role": "user", "content": (origine / "richiesta.md").read_text(encoding="utf-8")}]
+            {"role": "user", "content": richiesta or (origine / "richiesta.md").read_text(encoding="utf-8")}]
         prompt = profilo.prompt_per_watchdog(state.system_prompt(), False)
         # Quello che dev'essere uguale in tutti i turni: impostazioni (comprese
         # quelle salvate dall'utente), prompt di partenza e strumenti.
@@ -191,7 +192,7 @@ def main() -> int:
     ap.add_argument("--braccio", choices=list(BRACCI), default="C", help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.figlio:
-        turno(a.repo, a.figlio, a.api, a.image, a.out, a.braccio)
+        turno(a.repo, a.figlio, a.api, a.image, a.out, braccio=a.braccio)
         return 0
     if a.riepilogo:
         for d in sorted(a.out.glob("*_*")):

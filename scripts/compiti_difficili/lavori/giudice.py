@@ -1,3 +1,4 @@
+import inspect
 import sys
 import threading
 import time
@@ -458,6 +459,12 @@ def salto_lungo():
         assert tipo(lambda: e.risultato(4999, 10)) == "LavoroNonEseguito"
 
 
+def scenario(f):
+    """Il codice della prova, senza il nome che direbbe la regola."""
+    corpo = inspect.getsource(f).split("\n", 1)[1].replace(f"def {f.__name__}(", "def scenario(", 1)
+    return f"import threading\nimport time\n\nfrom lavori import Esecutore as E\n\n{inspect.getsource(tipo)}\n{corpo}"
+
+
 for cat, nome, f, s in P:
     # I thread bloccati di un caso non devono fermare gli altri.
     esito = []
@@ -471,7 +478,8 @@ for cat, nome, f, s in P:
     t = threading.Thread(target=corri, daemon=True)
     t.start()
     t.join(s)
-    caso(cat, nome, ("valore", "ok"), lambda e=esito: e[0] if e else "bloccato")
+    caso(cat, nome, ("valore", "ok"), lambda e=esito: e[0] if e else "bloccato",
+         ingresso=scenario(f), racconta=lambda a, b, s=s, f=f: (scenario(f), "finisce senza errori", b if b != "bloccato" else f"non finisce entro {s} s"))
 fine()
 import os
 

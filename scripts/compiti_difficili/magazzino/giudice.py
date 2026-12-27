@@ -1,8 +1,7 @@
-import random
 import sys
 
 sys.path.insert(0, "/giudice")
-from comune import caso, esito, fine
+from comune import caso, esito, fine, seme
 from riferimento import Magazzino as Rif
 
 
@@ -57,7 +56,7 @@ P = {
 for cat, prove in P.items():
     for nome, mosse in prove:
         prova(cat, nome, mosse)
-r = random.Random(20261223)
+r = seme(20261223)
 for i in range(400):
     mosse, oggi, n = [], 0, 0
     for _ in range(r.randint(5, 30)):

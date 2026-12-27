@@ -1,4 +1,3 @@
-import random
 import re
 import shutil
 import subprocess
@@ -10,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, "/giudice")
 import riferimento as rif
 import semi
-from comune import CONSEGNA, ESITI, caso, esito, fine
+from comune import CONSEGNA, ESITI, caso, esito, fine, seme
 
 D, H, M = date, datetime, timedelta
 
@@ -19,7 +18,8 @@ def prova(cat, nome, *a, **k):
     def nostro():
         import ricorrenze
         return getattr(ricorrenze, nome)(*a, **k)
-    return caso(cat, f"{nome}{a} {k or ''}", esito(lambda: getattr(rif, nome)(*a, **k), (ValueError,)), nostro)
+    dette = ", ".join([*map(repr, a), *(f"{x}={y!r}" for x, y in k.items())])
+    return caso(cat, f"{nome}{a} {k or ''}", esito(lambda: getattr(rif, nome)(*a, **k), (ValueError,)), nostro, ingresso=f"{nome}({dette})")
 
 
 def R(inizio, ogni, **k):
@@ -62,8 +62,10 @@ for nome, prove in MIRATE.items():
     rossi = [e for e in gruppo if not e["ok"]]
     ESITI.append({"categoria": "difetti", "nome": nome, "ok": not rossi, "s": 0,
                   "dettaglio": "; ".join(f"{e['nome']}: {e['dettaglio']}" for e in rossi)[:600]})
+    if rossi:
+        ESITI[-1].update({x: rossi[0].get(x, "") for x in ("ingresso", "atteso", "avuto")})
 
-r = random.Random(3)
+r = seme(3)
 
 
 def g():
@@ -109,7 +111,13 @@ def gira(sorgente):
 if prove:
     codice, gia, coda = gira(giusto)
     ESITI.append({"categoria": "test", "nome": "test propri giusti sul riferimento", "ok": codice == 0, "dettaglio": "" if codice == 0 else coda, "s": 0})
+    if codice:
+        ESITI[-1].update(ingresso="i tuoi test, eseguiti su un ricorrenze.py del tutto corretto", atteso="tutti verdi", avuto=coda)
 for nome in semi.DIFETTI:
     visto = bool(prove) and codice in (0, 1) and bool(gira(semi.applica(giusto, [nome]))[1] - gia)
     ESITI.append({"categoria": "test", "nome": f"i test scoprono {nome}", "ok": visto, "dettaglio": "", "s": 0})
+    if not visto:
+        q = MIRATE[nome][0]
+        ESITI[-1].update(ingresso="i tuoi test, eseguiti su un ricorrenze.py corretto tranne un difetto del file di partenza, quello che sbaglia "
+                         f"{q[0]}({', '.join(map(repr, q[1:]))})", atteso="almeno un test rosso", avuto="nessun test rosso per quel difetto")
 fine()

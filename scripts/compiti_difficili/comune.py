@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import ast
 import json
+import os
+import random
 import signal
 import sys
 import time
@@ -19,6 +21,20 @@ CONSEGNA = Path("/consegna")
 sys.path.insert(0, str(CONSEGNA))
 sys.setrecursionlimit(1000)
 ESITI: list[dict[str, Any]] = []
+
+
+def seme(predefinito: int) -> random.Random:
+    """I casi casuali: sempre gli stessi, o nuovi con la variabile SEME."""
+    return random.Random(int(os.environ.get("SEME") or predefinito))
+
+
+def corto(x: Any, n: int = 1500) -> str:
+    x = str(x)
+    return x if len(x) <= n else f"{x[:n]}... ({len(x)} caratteri in tutto)"
+
+
+def detto(e: tuple[str, Any], errori: tuple[type[BaseException], ...]) -> str:
+    return repr(e[1]) if e[0] == "valore" else "eccezione " + " o ".join(x.__name__ for x in errori)
 
 
 class Scaduto(BaseException):
@@ -49,7 +65,12 @@ def esito(funzione: Any, errori: tuple[type[BaseException], ...] = ()) -> tuple[
 
 
 def caso(categoria: str, nome: str, atteso: tuple[str, Any], funzione: Any,
-         errori: tuple[type[BaseException], ...] = (ValueError,), secondi: float = 5) -> bool:
+         errori: tuple[type[BaseException], ...] = (ValueError,), secondi: float = 5,
+         ingresso: str = "", racconta: Any = None) -> bool:
+    """Un caso sbagliato porta anche ingresso, atteso e avuto per esteso (li usa la prova TETTO).
+
+    ``racconta(atteso, avuto)`` li restringe al punto in cui i due divergono."""
+    avuto, testo = None, ""
     inizio = time.perf_counter()
     signal.setitimer(signal.ITIMER_REAL, secondi)
     try:
@@ -59,12 +80,19 @@ def caso(categoria: str, nome: str, atteso: tuple[str, Any], funzione: Any,
         dettaglio = "" if ok else f"atteso {str(atteso)[:300]} avuto {str(avuto)[:300]}"
     except Scaduto:
         ok, dettaglio = False, f"oltre {secondi} s"
+        testo = f"non finisce entro {secondi} s"
     except BaseException as exc:  # noqa: BLE001 - qualunque eccezione e' un caso fallito
         ok, dettaglio = False, f"atteso {str(atteso)[:200]} avuto {type(exc).__name__}: {str(exc)[:200]}"
+        testo = f"eccezione {type(exc).__name__}: {exc}"
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
     ESITI.append({"categoria": categoria, "nome": nome[:300], "ok": ok, "dettaglio": dettaglio,
                   "s": round(time.perf_counter() - inizio, 3)})
+    if not ok:
+        tre = (ingresso or nome, detto(atteso, errori), testo or detto(avuto, errori))  # type: ignore[arg-type]
+        if racconta and not testo:
+            tre = racconta(atteso[1], avuto[1])  # type: ignore[index]
+        ESITI[-1].update(zip(("ingresso", "atteso", "avuto"), map(corto, tre), strict=True))
     return ok
 
 
