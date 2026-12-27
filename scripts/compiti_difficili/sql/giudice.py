@@ -1,9 +1,9 @@
 import importlib.util
-import random
+import re
 import sys
 
 sys.path.insert(0, "/giudice")
-from comune import caso, esito, fine, vietati
+from comune import caso, esito, fine, seme, vietati
 
 spec = importlib.util.spec_from_file_location("rif_sql", "/giudice/riferimento.py")
 rif = importlib.util.module_from_spec(spec)
@@ -62,17 +62,22 @@ def ordina(e, q):
     return e
 
 
+def ingresso(q):
+    usate = {k: v for k, v in T.items() if re.search(rf"\b{k}\b", q, re.I)}
+    return f"esegui(tabelle, query)\nquery = {q!r}\ntabelle = {usate!r}"
+
+
 def prova(cat, q, secondi=5):
     from mini_sql import esegui
     caso(cat, q, ordina(esito(lambda: rif.esegui(T, q), (ValueError,)), q),
-         lambda: ordina(("valore", [tuple(x) for x in esegui(T, q)]), q)[1], secondi=secondi)
+         lambda: ordina(("valore", [tuple(x) for x in esegui(T, q)]), q)[1], secondi=secondi, ingresso=ingresso(q))
 
 
 for cat, prove in Q.items():
     for q in prove:
         prova(cat, q)
 
-r = random.Random(11)
+r = seme(11)
 NUM, TXT = ["x.a", "x.b", "y.a", "y.b", "x.a", "1", "0", "2", "NULL", "3.0"], ["x.t", "y.t", "'x'", "'10'"]
 
 

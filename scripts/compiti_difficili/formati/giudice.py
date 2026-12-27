@@ -1,9 +1,8 @@
 import ast
-import random
 import sys
 
 sys.path.insert(0, "/giudice")
-from comune import CONSEGNA, ESITI, caso, esito, fine, vietati
+from comune import CONSEGNA, ESITI, caso, esito, fine, seme, vietati
 
 vietati("formati.py", {"decimal", "string", "locale"}, {"format", "round"})
 trovati = []
@@ -41,7 +40,7 @@ T = {
 for cat, prove in T.items():
     for v, s in prove:
         prova(cat, v, s)
-r = random.Random(20261223)
+r = seme(20261223)
 for _ in range(1500):
     t = r.choice("iiiffffffbs")
     v = {"i": lambda: r.choice([0, 1, -1, r.randint(-10**4, 10**4), r.randint(-10**12, 10**12)]),

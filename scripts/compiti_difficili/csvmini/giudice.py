@@ -1,9 +1,8 @@
-import random
 import sys
 
 sys.path.insert(0, "/giudice")
 import riferimento as rif
-from comune import caso, esito, fine, vietati
+from comune import caso, esito, fine, seme, vietati
 
 vietati("csvmini.py", {"csv", "_csv", "importlib", "pandas"})
 
@@ -34,7 +33,7 @@ S = [{}, {"quoting": 1}, {"quoting": 2}, {"quoting": 4}, {"quoting": 5}, {"quoti
 for op in S:
     for riga in V:
         prova("scrittura", "scrivi", [riga], op)
-r = random.Random(20261223)
+r = seme(20261223)
 for i in range(1600):
     op = {}
     if r.random() < .3:

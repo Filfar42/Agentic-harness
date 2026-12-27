@@ -1,10 +1,9 @@
-import random
 import re
 import sys
 import warnings
 
 sys.path.insert(0, "/giudice")
-from comune import caso, esito, fine, vietati
+from comune import caso, esito, fine, seme, vietati
 
 warnings.simplefilter("ignore")
 vietati("motore.py", {"re", "sre_parse", "sre_compile", "sre_constants", "_sre", "fnmatch", "importlib"})
@@ -17,7 +16,7 @@ def vero(s, t):
 
 def prova(cat, s, t, secondi=5):
     from motore import cerca
-    caso(cat, f"{s!r} su {t[:60]!r}", esito(lambda: vero(s, t), (re.error,)), lambda: cerca(s, t), secondi=secondi)
+    caso(cat, f"{s!r} su {t[:60]!r}", esito(lambda: vero(s, t), (re.error,)), lambda: cerca(s, t), secondi=secondi, ingresso=f"cerca({s!r}, {t!r})")
 
 
 FISSI = {
@@ -57,7 +56,7 @@ for s, t in [("a*b", "a" * 100_000 + "b"), ("(?:ab|c)+", "abc" * 33_000), ("(a|b
              ("a*?b", "a" * 100_000 + "b"), (r"(\w+\s)+", "ab " * 30_000), ("x", "y" * 100_000 + "x")]:
     prova("lunghi", s, t, secondi=20)
 
-r = random.Random(7)
+r = seme(7)
 
 
 def atomo(p, n):

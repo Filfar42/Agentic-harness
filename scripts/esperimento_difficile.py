@@ -34,7 +34,8 @@ MAX_PASSI = 500
 MAX_SECONDI = int(os.environ.get("MAX_SECONDI", "3600"))
 
 
-def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None:
+def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
+          partenza: Path | None = None, richiesta: str = "") -> None:
     sys.path.insert(0, str(repo))
     import core
     from core import agent, prompts, sandbox, tools
@@ -52,8 +53,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
     diario = (dest / "eventi.jsonl").open("w", encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="dif-") as d:
         ws = Path(d).resolve()
-        shutil.copytree(origine / "partenza", ws, dirs_exist_ok=True)
-        fissi = {p.name: p.read_bytes() for p in ws.iterdir() if p.name in ("test_base.py", "REGOLE.md")}
+        shutil.copytree(partenza or origine / "partenza", ws, dirs_exist_ok=True)
+        fissi = {p.name: p.read_bytes() for p in (origine / "partenza").iterdir() if p.name in ("test_base.py", "REGOLE.md")}
         state.settings["workspace_dir"] = str(ws)
         schema = [t for t in state.tools_schema() if t["function"]["name"] not in SENZA]
         nomi = [t["function"]["name"] for t in schema]
@@ -63,7 +64,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
             soglia_background_s=attesa.SOGLIA_S,
         )
         messaggi: list[dict[str, Any]] = [
-            {"role": "user", "content": (origine / "richiesta.md").read_text(encoding="utf-8")}]
+            {"role": "user", "content": richiesta or (origine / "richiesta.md").read_text(encoding="utf-8")}]
         inizio, passo, copie, ultima, fine = time.perf_counter(), 0, 0, b"", None
 
         def segna(tipo: str, **k: Any) -> None:
