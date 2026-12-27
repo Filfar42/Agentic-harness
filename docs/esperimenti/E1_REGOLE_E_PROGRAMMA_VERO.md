@@ -31,16 +31,23 @@ C è un pacchetto, e si misura intero:
 
 1. **Le due correzioni sono in A, B e C.** La differenza C − A quindi non le contiene.
 2. **I numeri di A non si confrontano con quelli del 23/12**, che venivano da codice senza le correzioni.
-3. **L'effetto del taglio si misura a parte** con `--con-a0`, che aggiunge A0 solo dove la richiesta supera 2.000 caratteri. Oggi sono `foglio`, `lavori` e `interprete` fra i compiti di sviluppo e `magazzino` fra quelli di conferma. Sugli altri il revisore riceve lo stesso testo di prima. Con così pochi compiti il confronto A0 − A è descrittivo.
+3. **L'effetto del taglio si misura a parte** con `--con-a0`, che aggiunge A0 solo dove la richiesta supera 2.000 caratteri. Oggi sono `foglio`, `lavori` e `interprete` fra i compiti di sviluppo; `magazzino`, `borsa`, `classifica`, `cassa`, `parcheggio`, `versioni`, `permessi`, `orari`, `agenda` e `prestito` fra quelli di conferma. Sugli altri il revisore riceve lo stesso testo di prima. Con così pochi compiti il confronto A0 − A è descrittivo.
 
 ## 3. Compiti
 
 | Fase | Compiti | Uso |
 |---|---|---|
 | Sviluppo | regex, toml, sql, interprete, foglio, lavori, difetti | Solo descrittivo: il controllo è nato da qui |
-| Conferma | formati, csvmini, magazzino, **più almeno 9 da scrivere** | Decide |
+| Conferma, con programma di riferimento (10) | formati, csvmini, parole, acapo, binari, disponi, decimali, configura, reti, differenze | Decide |
+| Conferma, solo regole scritte (10) | magazzino, borsa, classifica, cassa, parcheggio, versioni, permessi, orari, agenda, prestito | Decide |
 
-**Con i tre compiti di conferma che esistono la prova non può decidere.** L'unità è il compito, e con tre compiti il p più piccolo possibile è 0,25. `esegui --fase conferma` si rifiuta di partire sotto i 12.
+L'unità è il compito. `esegui --fase conferma` si rifiuta di partire sotto i 12.
+
+**I 17 compiti aggiunti il 27/12/2026** (tutti tranne formati, csvmini e magazzino) li ha scritti un thread che non ha sviluppato il controllo: conosceva questo protocollo, ma non ha letto `core/ciclo/regole.py`. Nella cartella di ognuno, oltre a richiesta, partenza, giudice e riferimento, ci sono:
+- `alternativa.py`: una seconda soluzione corretta, scritta in un altro modo, che rispetta anche i divieti;
+- `sbagliate.py`: da 9 a 13 soluzioni con una regola rotta per volta. Il giudice deve bocciarle tutte.
+
+`controlla.py` le prova tutte. **La saturazione di questi compiti non è ancora verificata**: servono i turni di prova del solo braccio A descritti qui sotto. Le due soluzioni corrette hanno lo stesso autore, quindi un'ambiguità della richiesta letta allo stesso modo due volte può essere sfuggita.
 
 Un compito nuovo entra se:
 - il riferimento prende il massimo e il codice di partenza no (`controlla.py`);
@@ -52,7 +59,7 @@ L'elenco si chiude prima del primo turno. Serve un equilibrio fra compiti con e 
 
 ## 4. Turni
 
-- 12 compiti × 3 ripetizioni × 3 bracci = **108 turni**. Alla media del 23/12 (20 minuti) sono circa 36 ore; al massimo 108, se tutti arrivano al limite di un'ora.
+- 20 compiti × 3 ripetizioni × 3 bracci = **180 turni**. Alla media del 23/12 (20 minuti) sono circa 60 ore; al massimo 180, se tutti arrivano al limite di un'ora.
 - Ogni blocco è un compito in una ripetizione, con i tre bracci di seguito in ordine casuale. Il seme è fisso (20261224).
 - Tempo massimo uguale per tutti: un'ora. Anche le letture di servizio di C consumano quell'ora.
 - `congelato.json` fissa commit, immagine Docker, impostazioni, compiti, giudici e quello che il server dice di sé. Se qualcosa cambia, la ripresa si ferma. Ogni turno salva anche un'impronta di impostazioni, prompt di partenza e strumenti.
@@ -79,7 +86,7 @@ L'elenco si chiude prima del primo turno. Serve un equilibrio fra compiti con e 
 | **NO-GO** | Nessuna riduzione, oppure sparisce contando come falsi successi i turni fermati dal tempo, oppure supera i limiti su punteggio o falsi allarmi |
 | **Incerto** | Tutto il resto. È ammessa **una sola** estensione, da 3 a 5 ripetizioni. Se resta incerto, il controllo rimane spento |
 
-Con 36 turni per braccio il limite del 5% ammette un solo falso allarme.
+Con 60 turni per braccio il limite del 5% ammette tre falsi allarmi.
 
 ### Quanto può vedere questa prova
 
@@ -103,7 +110,7 @@ Si leggono gli elenchi di regole prodotti in C. Se mancano regole scritte nella 
 | Parte di E0 | Stato | Blocca E1? |
 |---|---|---|
 | Correzione dei difetti certi (falso rosso, taglio) | Fatta su questo ramo | No |
-| 9 o più compiti di conferma | **Mancano** | **Sì** |
+| 9 o più compiti di conferma | Ci sono: 20 in tutto. **Manca** la prova di saturazione | **Sì**, finché manca |
 | Prova A/A (7 compiti × 3 × 2 = 42 turni) | **Manca**, e l'esecutore non ha ancora un braccio A′ | Va fatta prima: senza, non si conosce il rumore e un effetto d'ordine passerebbe per effetto del controllo |
 | Configurazione reale di Basalt | **In parte**: si salvano modello, percorso, slot, finestra e versione, se il server li espone. Vanno letti a mano opzioni di avvio, formato KV, drafter e limite di potenza della GPU | Sì, prima del primo turno |
 | Telemetria del modello | C'è: `telemetria.json` per ogni turno, con primo token, prefill, cache e token | No |

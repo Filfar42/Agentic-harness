@@ -1,0 +1,15 @@
+SBAGLIATE = [
+    ("zeri finali tolti dalle divisioni esatte fino in fondo", "alternativa", "while k and q % 10 == 0:", "while q % 10 == 0:"),
+    ("doppio arrotondamento nella divisione", "alternativa", "return Num(s, q * 10 + 1, ideale - k - 1)", "return Num(s, q, ideale - k)"),
+    ("segno dello zero senza ROUND_FLOOR", "alternativa", "(a.s and b.s or (a.s != b.s and modo == \"ROUND_FLOOR\"))", "(a.s and b.s)"),
+    ("il riporto lascia una cifra di troppo", "alternativa", "if _lunghe(c) > prec:\n            c, troppe", "if False:\n            c, troppe"),
+    ("05UP come UP", "alternativa", "return q % 5 == 0", "return True"),
+    ("CEILING senza guardare il segno", "alternativa", "return not segno", "return True"),
+    ("resto col segno del divisore", "alternativa", "Num(a.s, r, e)", "Num(b.s, r, e)"),
+    ("quoziente senza limite di cifre", "alternativa", "if q >= 10 ** prec:", "if False:"),
+    ("quantizza senza limite di cifre", "alternativa", "    if _lunghe(c) > prec:\n        raise", "    if False:\n        raise"),
+    ("soglia della forma con l'esponente", "alternativa", "prima > -6", "prima > -5"),
+    ("radice arrotondata come il contesto", "alternativa", "r, modo = _radice(a, prec), \"ROUND_HALF_EVEN\"", "r = _radice(a, prec)"),
+    ("normalizza prima di arrotondare", "alternativa", "r = _finito(a, prec, modo)\n", "r = a\n"),
+    ("meno zero resta con arrotonda", "alternativa", "Num(a.s and modo == \"ROUND_FLOOR\", 0, a.e)", "a"),
+]

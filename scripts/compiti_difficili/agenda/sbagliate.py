@@ -1,0 +1,15 @@
+SBAGLIATE = [
+    ("settimane contate dal giorno di inizio", "riferimento", "lunedi = o - o.weekday() * GIORNO", "lunedi = o"),
+    ("i mesi saltati contano per volte", "riferimento", "            n -= self._nella_regola(g)\n", "            n -= self._nella_regola(g) or (self.ogni == \"mese\" and g.day == 1 and self.origine.day > 28 and (g - GIORNO).day < self.origine.day and g > self.origine)\n"),
+    ("fino escluso", "riferimento", "(self.fino is None or g <= self.fino)", "(self.fino is None or g < self.fino or g == self.primo)"),
+    ("spostare di nuovo riprende la durata della serie", "riferimento", "dopo - prima if minuti is None", "s.durata if minuti is None"),
+    ("le volte spostate da lontano non si vedono", "riferimento", "candidati = {g for g, c in self.cambi.items() if c}", "candidati = set()"),
+    ("chi ha cominciato prima del periodo non si vede", "riferimento", "(da - self.durata).date()", "da.date()"),
+    ("il nuovo non finisce piu'", "riferimento", "s.giorni, None, s.fino)", "s.giorni, None, None)"),
+    ("dividendo si perdono gli spostamenti", "riferimento", "n.cambi = {g: c for g, c in s.cambi.items() if g >= giorno}", "n.cambi = {}"),
+    ("dividendo dal primo giorno resta il nome vecchio", "riferimento", "if giorno == s.primo:", "if False:"),
+    ("parte in comune tagliata al periodo", "riferimento", "fuori.append((x, y, *sorted", "fuori.append((max(x, da), min(y, a), *sorted"),
+    ("impegni uno dentro l'altro fra i liberi", "riferimento", "inizio = max(inizio, f)", "inizio = f"),
+    ("sabato lavorativo", "riferimento", "if g.weekday() < 5 and", "if g.weekday() < 6 and"),
+    ("la volta cancellata si puo' spostare", "riferimento", "and self._nella_regola(g) and self.cambi.get(g, 1) is not None", "and self._nella_regola(g)"),
+]

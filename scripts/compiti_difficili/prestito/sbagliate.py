@@ -1,0 +1,15 @@
+SBAGLIATE = [
+    ("arrotondamento alla pari", "riferimento", "    return (2 * sopra + sotto) // (2 * sotto)", "    q, r = divmod(sopra, sotto)\n    return q + (2 * r > sotto or (2 * r == sotto and q % 2))"),
+    ("scadenze che restano al 28", "riferimento", "g = _scadenza(prima, len(righe))", "g = _scadenza(righe[-1][1], 1) if righe else prima"),
+    ("il 31 conta come 31", "riferimento", "min(prima.day, 30) - min(erogato.day, 30)", "prima.day - erogato.day"),
+    ("primo periodo sempre di un mese", "riferimento", "residuo * tasso * giorni, ANNO", "residuo * tasso * 30, ANNO"),
+    ("quota negativa se gli interessi superano la rata", "riferimento", "return max(0, rata - interessi)", "return rata - interessi if rata else 0"),
+    ("tasso nuovo dal giorno stesso", "riferimento", "e[1] < g]\n        if nuovi", "e[1] <= g]\n        if nuovi"),
+    ("tassi nell'ordine della lista", "riferimento", "sorted((e for e in eventi if e[0] == \"tasso\"), key=lambda e: e[1])", "[e for e in eventi if e[0] == \"tasso\"]"),
+    ("il tasso non cambia la rata", "riferimento", "            rata = _rata(residuo, tasso, restano)\n        qui", "        qui"),
+    ("il salto consuma una rata", "riferimento", "pagato, quota = 0, -interessi\n", "pagato, quota, restano = 0, -interessi, max(1, restano - 1)\n"),
+    ("durata senza ricontare le rate", "riferimento", "restano = _quante(residuo, tasso, rata, restano)", "pass"),
+    ("rata e durata scambiate", "riferimento", "if residuo and e[3] == \"rata\":", "if residuo and e[3] == \"durata\":"),
+    ("extra prima della riga in ordine di giorno", "riferimento", "        for e in qui:\n", "        for e in sorted(qui, key=lambda e: e[1]):\n"),
+    ("chiusura anticipata mancata", "riferimento", "if restano == 1 or residuo + interessi <= rata:", "if restano == 1:"),
+]
