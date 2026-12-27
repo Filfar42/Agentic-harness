@@ -42,6 +42,10 @@ MAX_RILIEVI_CHARS = 2_000
 NESSUN_RILIEVO = "NESSUN RILIEVO"
 NON_CONCLUSA = "REVISIONE NON CONCLUSA"
 MAX_USCITA_PROVA = 1_200
+# Le regole stanno anche in fondo alla richiesta. Fino al 24/12/2026 il taglio
+# era a 2.000 caratteri: su una specifica di 5.082 il revisore non vedeva le
+# regole che il codice violava. Il tetto resta solo per un testo incollato enorme.
+MAX_RICHIESTA_CHARS = 40_000
 
 TOOL_REVISORE = ("list_files", "read_file", "read_files", "search_files",
                  "write_file", "edit_file", "run_command")
@@ -125,10 +129,22 @@ def file_di_codice(percorsi: list[str]) -> list[str]:
             and not p.startswith(".analisi/")]
 
 
+def _richiesta_per_il_revisore(richiesta: str) -> str:
+    """La richiesta intera; oltre il tetto, inizio e fine, e il taglio si dichiara."""
+    testo = richiesta.strip()
+    tolti = len(testo) - MAX_RICHIESTA_CHARS
+    if tolti <= 0:
+        return testo
+    coda = MAX_RICHIESTA_CHARS // 4
+    return (f"{testo[:MAX_RICHIESTA_CHARS - coda]}\n"
+            f"[... {tolti} caratteri della richiesta tolti qui: non dare per provato cio' che "
+            f"potrebbero chiedere ...]\n{testo[-coda:]}")
+
+
 def compito(richiesta: str, fatto_quando: str, file: list[str],
             simboli: list[str], verifiche: list[str], riferimento: str = "") -> str:
     """Il compito del revisore: cosa e' stato chiesto e cosa e' stato toccato."""
-    righe = [f"Richiesta dell'utente:\n{richiesta.strip()[:2000]}"]
+    righe = [f"Richiesta dell'utente:\n{_richiesta_per_il_revisore(richiesta)}"]
     if fatto_quando:
         righe.append(f"Fatto quando (scritto dall'autore):\n{fatto_quando.strip()[:600]}")
     righe.append("File scritti in questo turno:\n" + "\n".join(f"- {f}" for f in file[:30]))
