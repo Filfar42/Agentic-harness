@@ -12,8 +12,9 @@ import json
 import re
 import time
 import logging
+import os
 from dataclasses import dataclass, field, replace
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from typing import Any
 from collections.abc import Callable, Generator, Iterator, Sequence
 
@@ -37,12 +38,14 @@ from .limiti import MARGINE_FINESTRA, tetto_compattazione_effettivo
 
 from . import delega as delega_mod
 from . import revisore as revisore_mod
+from . import sandbox as sandbox_mod
 from . import lavoratore as lavoratore_mod
 from . import deposito as deposito_mod
 from . import libreria
 from . import pensiero
 from . import regia_pensiero as regia
 from .ciclo import specifica as specifica_mod
+from .ciclo import regole as regole_mod
 from .ciclo import test_partenza as test_partenza_mod
 from . import spec_delega as spec_delega_mod
 from . import memoria_progetto as memoria_mod
@@ -80,7 +83,9 @@ from .tools import (
     ToolContext,
     dispatch,
     esito_comando_finito,
+    is_scratch_path,
     looks_like_readonly_request,
+    looks_like_test_file,
     normalise_question,
     preview_kind,
     preview_root,
@@ -772,6 +777,9 @@ def run_turn(
     # all'inizio del turno: quelli che passano lo stesso non provano le
     # correzioni. Vedi ``core/ciclo/test_partenza.py``.
     test_sul_codice_di_partenza: bool = False,
+    # Le regole della richiesta senza un test, e i valori attesi chiesti al
+    # programma preso a modello (``core/ciclo/regole.py``). Solo nel "capace".
+    controllo_regole: bool = False,
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -808,6 +816,7 @@ def run_turn(
         inserisci_correzioni=inserisci_correzioni, correzioni_in_attesa=correzioni_in_attesa,
         livello_pensiero_fisso=livello_pensiero_fisso,
         test_sul_codice_di_partenza=test_sul_codice_di_partenza,
+        controllo_regole=controllo_regole,
     )
     yield from turno.esegui()
 
@@ -877,11 +886,13 @@ class _Turno:
         self.livello_pensiero_fisso = bool(kw.get("livello_pensiero_fisso"))
         self.test_sul_codice_di_partenza = bool(kw.get("test_sul_codice_di_partenza"))
         self.partenza: test_partenza_mod.Partenza | None = None
+        self.riferimento: regole_mod.Riferimento | None = None
         # Il profilo spegne alcune reti: qui si combinano con gli interruttori
         # delle impostazioni, cosi' il resto del ciclo legge un flag solo.
         self.profilo = profilo_mod.risolvi(kw.get("profilo"))
         self.think_watchdog = bool(self.think_watchdog and self.profilo.watchdog_pensiero)
         self.revisore = bool(kw.get("revisore")) and self.profilo.revisore
+        self.controllo_regole = bool(kw.get("controllo_regole")) and self.profilo.controllo_regole
         self.reti_senza_tool = tuple(
             r for r in reti_mod.RETI_SENZA_TOOL if r.__name__ not in self.profilo.reti_spente
         )
@@ -1312,6 +1323,7 @@ class _Turno:
             if partenza.fotografa(tool_ctx.base):
                 self.partenza = partenza
         try:
+            yield from self._cerca_riferimento()
             for evento in self._ciclo():
                 if isinstance(evento, TurnFinished):
                     # Un comando in background appartiene al turno: chi lo
@@ -1326,6 +1338,94 @@ class _Turno:
             attesa_mod.annulla_tutti(self.tool_ctx)
             if self.partenza is not None:
                 self.partenza.chiudi()
+
+    # ------------------------------------------------------------------
+    # REGOLE DELLA RICHIESTA (``core/ciclo/regole.py``)
+    # ------------------------------------------------------------------
+    def _cerca_riferimento(self) -> Iterator[AgentEvent]:
+        """Prima del primo passo: se c'e' un programma modello, si dice subito."""
+        ctx = self.tool_ctx
+        if (not self.controllo_regole or ctx.sandbox != "docker" or ctx.readonly_request
+                or ctx.perimetro is not None):
+            return
+
+        def disponibile(comando: str) -> bool:
+            try:
+                return sandbox_mod.run(
+                    comando, ctx.workspace, timeout_s=20, image=ctx.docker_image,
+                    network=ctx.sandbox_network, ports=ctx.preview_ports).returncode == 0
+            except sandbox_mod.SandboxError:
+                return False
+
+        rif = regole_mod.trova_riferimento(
+            last_user_request(self.ui_messages), backend=self.backend.scope("regole"),
+            params=self.params, disponibile=disponibile, should_stop=self.should_stop)
+        if rif is None:
+            return
+        self.riferimento = rif
+        self.conta("riferimento")
+        self.ui_messages.append({
+            "role": "user", "hidden": True, "rete": "riferimento",
+            "content": regole_mod.NOTA_RIFERIMENTO.format(nome=rif.nome, come=rif.come)})
+        yield AvvisoHarness(f"La richiesta prende a modello {rif.nome}, che nella sandbox c'e': "
+                            "i valori attesi si chiedono a lui.")
+
+    def _sorgenti_del_turno(self) -> list[str]:
+        """Prove e test su disco, piu' il codice passato ai tool in questo turno."""
+        sorgenti = [t for _, t in self._file_di_prova(anche_scratch=True)]
+        for m in reversed(self.ui_messages):
+            if m.get("role") == "user" and not m.get("hidden"):
+                break
+            if m.get("role") == "tool":
+                args = m.get("args") or {}
+                sorgenti += [str(args[k]) for k in ("command", "code", "content") if args.get(k)]
+        return sorgenti
+
+    def _file_di_prova(self, *, anche_scratch: bool = False) -> list[tuple[str, str]]:
+        base = self.tool_ctx.base
+        toccati = {str(p) for p in getattr(self.tool_ctx, "touched_files", set()) or set()}
+        trovati = []
+        for cartella, sotto, nomi in os.walk(base):
+            sotto[:] = sorted(d for d in sotto if d not in
+                              ("node_modules", ".git", ".venv", "venv", "__pycache__"))
+            for nome in sorted(nomi):
+                p = Path(cartella, nome)
+                rel = p.relative_to(base).as_posix()
+                scratch = is_scratch_path(rel)
+                if not rel.lower().endswith(revisore_mod.ESTENSIONI_CODICE) or not (
+                        anche_scratch if scratch else looks_like_test_file(rel)):
+                    continue
+                try:
+                    trovati.append((rel, p.read_text(encoding="utf-8", errors="replace")))
+                except OSError:
+                    continue
+        # Prima i test di questo turno: in un progetto grande il resto si taglia.
+        return sorted(trovati, key=lambda t: t[0] not in toccati)
+
+    def _voci_regole(self) -> tuple[list[str], list[str], bool]:
+        """Note e titoli per la chiusura, e se la lettura delle regole c'e' stata."""
+        st = self.st
+        if not self.controllo_regole or st.scattata("regole") or not self._file_di_codice_scritti():
+            return [], [], False
+        st.segna("regole")
+        richiesta, rif = last_user_request(self.ui_messages), self.riferimento
+        voci, brevi = [], []
+        if rif is not None:
+            moduli = [Path(f).stem for f in self._file_di_codice_scritti()
+                      if not looks_like_test_file(f)]
+            if not regole_mod.confronto_fatto(rif, moduli, self._sorgenti_del_turno()):
+                self.conta("confronto_mancante")
+                voci.append(regole_mod.NOTA_CONFRONTO_MANCANTE.format(nome=rif.nome, come=rif.come))
+                brevi.append(f"manca un confronto con {rif.nome} su ingressi generati")
+        test = "\n\n".join(f"# {n}\n{t}" for n, t in self._file_di_prova())
+        scoperte = regole_mod.regole_scoperte(
+            richiesta, test, documenti=regole_mod.documenti_nominati(richiesta, self.tool_ctx.base),
+            backend=self.backend.scope("regole"), params=self.params, should_stop=self.should_stop)
+        if scoperte:
+            self.conta("regole_scoperte")
+            voci.append(regole_mod.nota_regole(scoperte, rif))
+            brevi.append(f"{len(scoperte)} regole della richiesta senza un test")
+        return voci, brevi, scoperte is not None
 
     def _ciclo(self) -> Iterator[AgentEvent]:
         for step in range(1, self.max_steps + 1):
@@ -1995,6 +2095,19 @@ class _Turno:
                 self.conta("controprova")
                 return PROSSIMO
 
+        # Chi chiude senza un piano arriva qui e non ai controlli di chiusura.
+        voci = self._voci_regole()[0] if (
+            step < self.max_steps and self.verification.stato() == "verde") else []
+        if voci:
+            riaperta = _riaperta(answer, "regole")
+            _registra_il_detto(ui_messages, reasoning, answer, riaperta)
+            ui_messages.append({"role": "user", "hidden": True, "rete": "regole",
+                                "content": "\n\n".join(voci)
+                                + (RIAPERTA_SUFFISSO if riaperta else "")})
+            yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False,
+                                riaperta=riaperta)
+            return PROSSIMO
+
         if self._serve_revisione(step):
             rilievi, cambiati = yield from self._revisione()
             if rilievi:
@@ -2120,8 +2233,11 @@ class _Turno:
                 # quello il lavoro da fare, e i controlli si rifanno.
                 st.controlli_chiusura_fatti = self.stopped()
                 return
-        voci: list[str] = []
-        brevi: list[str] = []
+        voci, brevi, lette = self._voci_regole()
+        if lette:
+            # Prende il posto del controllo sui simboli: quello chiedeva test
+            # di funzioni interne, questo della regola che nessuno prova.
+            st.segna("copertura")
         if (
             self.enable_nudge
             and reti_mod.rete_copertura in self.reti_senza_tool
@@ -2193,6 +2309,7 @@ class _Turno:
         testo = revisore_mod.compito(
             last_user_request(self.ui_messages), str(contratto.get("fatto_quando") or ""),
             file, sorted(getattr(tool_ctx, "new_symbols", {}) or {}), verdi,
+            self.riferimento.nome if self.riferimento else "",
         )
         call_id = f"revisore-{int(time.time() * 1000)}"
         args = {"file": file}

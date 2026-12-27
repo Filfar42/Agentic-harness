@@ -554,7 +554,8 @@ def run(
         f"timeout --signal=TERM --kill-after=5 {int(timeout_s)} "
         f"{shell} -c {shlex.quote(command)}"
     )
-    if not esito_shell.esito_attribuibile(command) or esito_shell.sonda_accanto(command):
+    if (not esito_shell.esito_attribuibile(command) or esito_shell.sonda_accanto(command)
+            or esito_shell.filtro_che_mente(command)):
         # ``pytest | tail; echo fine`` esce con l'esito di echo: la riga gira con
         # funzioni che annotano quello di ogni runner. Senza bash resta il
         # comando di prima, e uno zero non contera' come verde.
@@ -562,7 +563,7 @@ def run(
         bash = "/bin/bash -o pipefail" if pipeline_pytest(command) else "/bin/bash"
         annotato = (
             f"timeout --signal=TERM --kill-after=5 {int(timeout_s)} "
-            f"{bash} -c {shlex.quote(esito_shell.preludio(note) + command)}"
+            f"{bash} -c {shlex.quote(esito_shell.preludio(note, command) + command)}"
         )
         wrapped = (
             f"if [ -x /bin/bash ]; then {annotato}; else {wrapped}; fi; rc=$?; "

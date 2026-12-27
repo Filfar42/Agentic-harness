@@ -339,6 +339,13 @@ const IMP_SEZIONI = [
             cerca: 'revisore revisione casi limite edge case test',
           },
           {
+            k: 'controllo_regole', tipo: 'interruttore', etichetta: 'Regole della richiesta senza test',
+            descr: 'Solo nel profilo capace. Prima di chiudere, una seconda lettura elenca le regole '
+              + 'della richiesta che nessun test prova e il modello le copre. Se la richiesta dice '
+              + '"identico a X" e X è nella sandbox, i valori attesi si chiedono a X.',
+            cerca: 'controllo_regole regole richiesta test copertura riferimento confronto',
+          },
+          {
             k: 'strumenti_ricchi', tipo: 'interruttore', etichetta: 'Processi in background e indice dei simboli',
             descr: 'Due tool in più: processo (server e worker con un nome, fino a 4, con il loro log) '
               + 'e simboli (dove è definita una funzione, chi la usa, cosa c\'è in un file).',

@@ -29,7 +29,7 @@ target-version = "py312"
 # sonde di ricerca: si leggono, non si eseguono col prodotto. Dopo lo
 # spostamento dell'archivio dentro docs/ il `ruff check .` della radice li
 # contava come errori del progetto.
-extend-exclude = ["docs"]
+extend-exclude = ["docs", "scripts/compiti_difficili"]
 
 [tool.ruff.lint]
 # RUF: prende fra l'altro la precedenza non parentesizzata fra `and` e `or`

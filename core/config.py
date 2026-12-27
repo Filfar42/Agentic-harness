@@ -527,6 +527,12 @@ DEFAULTS: dict[str, Any] = {
     # cerca i casi che i test non coprono. Solo nel profilo "capace".
     # Vedi ``core/revisore.py``.
     "revisore": True,
+    # A chiusura, le regole della richiesta che nessun test prova tornano al
+    # modello; se la richiesta prende a modello un programma che nella sandbox
+    # c'e', i valori attesi si chiedono a lui. Solo nel profilo "capace" e per
+    # richieste lunghe. Spento finche' E1 non dice se serve
+    # (docs/esperimenti/E1_REGOLE_E_PROGRAMMA_VERO.md). Vedi ``core/ciclo/regole.py``.
+    "controllo_regole": False,
     # ``processo`` (server e worker in background con un nome) e ``simboli``
     # (definizioni, usi, elenco). Vedi ``core/strumenti/processi.py`` e
     # ``core/strumenti/simboli.py``.

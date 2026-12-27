@@ -80,6 +80,8 @@ class ProfiloAgente:
     # nel guidato: costa un sotto-turno, e serve a modelli che chiudono con i
     # test verdi, non a quelli che faticano ad arrivarci.
     revisore: bool = False
+    # Le regole della richiesta senza un test (``core/ciclo/regole.py``).
+    controllo_regole: bool = False
 
     @property
     def reti_spente(self) -> frozenset[str]:
@@ -102,6 +104,7 @@ PROFILO_CAPACE = ProfiloAgente(
     watchdog_pensiero=False,
     solo_verifiche_vere=True,
     revisore=True,
+    controllo_regole=True,
 )
 
 _PER_NOME = {GUIDATO: PROFILO_GUIDATO, CAPACE: PROFILO_CAPACE}
