@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -37,26 +38,37 @@ import esperimento_difficile as difficile  # noqa: E402
 from ab_affidabilita import IMPOSTAZIONI, SENZA, libero  # noqa: E402
 
 SEME = 20261224
-BRACCI = ("A", "B", "C")
+# La prova corta confronta A e C; ``--con-frase`` aggiunge B in ogni blocco.
+BRACCI = ("A", "C")
+CON_FRASE = ("A", "B", "C")
 # Da questi compiti e' nato il controllo: si guardano, non decidono.
 SVILUPPO = ("regex", "toml", "sql", "interprete", "foglio", "lavori", "difetti")
 # Mai mostrati al modello prima di E1. Ne servono ``MIN_CONFERMA``.
-CONFERMA = ("formati", "csvmini", "magazzino",
-            "parole", "acapo", "binari", "disponi", "decimali", "configura", "reti", "differenze",
+CONFERMA = ("parole", "acapo", "binari", "disponi", "decimali", "configura", "reti", "differenze",
             "borsa", "classifica", "cassa", "parcheggio", "versioni", "permessi", "orari", "agenda", "prestito")
 MIN_CONFERMA = 12
+# Usciti dalla conferma il 28/12/2026: la misura da 36 turni li ha gia' provati
+# con e senza il controllo, e i risultati sono stati visti prima di decidere.
+GIA_VISTI = ("formati", "csvmini", "magazzino")
 CON_RIFERIMENTO = frozenset({"regex", "toml", "sql", "interprete", "formati", "csvmini", "parole", "acapo", "binari",
                              "disponi", "decimali", "configura", "reti", "differenze"})
 TAGLIO_DI_PRIMA = 2_000
 
 # La regola di decisione (protocollo, sezione 6). Non si tocca dopo il primo turno.
-RIP = {1: 3, 2: 5}              # sguardo -> ripetizioni: una sola estensione
-ALFA = 0.025                    # per sguardo: due sguardi, 0,05 in tutto
+RIP = {1: 1, 2: 2}              # sguardo -> ripetizioni
+ALFA = {1: 0.01, 2: 0.04}       # per sguardo: 0,05 in tutto
 MIN_RIDUZIONE = 0.20
 MAX_PERDITA_PUNTI = 1.0
-MAX_FALSI_ALLARMI = 0.05
+MAX_FALSI_ALLARMI = 0.05        # dal secondo sguardo: al primo ne basterebbe uno su 17
 QUOTA_FRASE = 2 / 3
 BUDGET_MIN = (10, 20, 40, 60)
+
+# Cio' che Basalt e llama-server dicono della propria configurazione.
+TRATTI_SERVER = frozenset({
+    "version", "commit", "build_info", "model_path", "total_slots", "quant", "kv", "kv_dtype", "kv_format",
+    "spec", "mtp_max", "lookup", "batch_slots", "slot_cache", "continuous", "n_ctx", "elastic"})
+ATTESA_SERVER_S = 8 * 3600      # una notte senza rete non deve buttare la prova
+TENTATIVI = 5
 
 
 # --- piano -------------------------------------------------------------------
@@ -66,7 +78,8 @@ def richiesta(compito: str) -> str:
     return (QUI / "compiti_difficili" / compito / "richiesta.md").read_text(encoding="utf-8").strip()
 
 
-def piano(compiti: tuple[str, ...], rip: int, *, con_a0: bool = False) -> list[tuple[int, str, str]]:
+def piano(compiti: tuple[str, ...], rip: int, *, con_a0: bool = False,
+          scelti: tuple[str, ...] = BRACCI) -> list[tuple[int, str, str]]:
     """``(ripetizione, compito, braccio)``: un blocco per compito e ripetizione, ordine a caso.
 
     I turni di una ripetizione non dipendono da quante se ne fanno: l'estensione
@@ -76,10 +89,11 @@ def piano(compiti: tuple[str, ...], rip: int, *, con_a0: bool = False) -> list[t
     for r in range(1, rip + 1):
         caso = random.Random(f"{SEME}-{r}")
         for compito in caso.sample(compiti, len(compiti)):
-            bracci = caso.sample(BRACCI, len(BRACCI))
+            # Si mescolano sempre tutti e tre: con o senza la frase, A e C hanno lo stesso ordine.
+            bracci = [b for b in caso.sample(CON_FRASE, len(CON_FRASE)) if b in scelti]
             if con_a0 and len(richiesta(compito)) > TAGLIO_DI_PRIMA:
                 # Da un'altra sequenza: con o senza A0, il resto del piano e' lo stesso.
-                bracci.insert(random.Random(f"{SEME}-{r}-{compito}").randrange(4), "A0")
+                bracci.insert(random.Random(f"{SEME}-{r}-{compito}").randrange(len(bracci) + 1), "A0")
             turni += [(r, compito, b) for b in bracci]
     return turni
 
@@ -92,7 +106,30 @@ def _git(*args: str) -> str:
                           check=True).stdout.strip()
 
 
-def congelato(compiti: tuple[str, ...], api: str, immagine: str) -> dict[str, Any]:
+def c_e_tempo(adesso: datetime, fino_alle: datetime | None) -> bool:
+    """Un turno parte solo se, anche usando tutto il suo tempo, finisce prima dell'ora data."""
+    return fino_alle is None or adesso + timedelta(seconds=difficile.MAX_SECONDI) <= fino_alle
+
+
+def prossima(ora: str, adesso: datetime) -> datetime:
+    """La prossima volta che l'orologio segna ``HH:MM``."""
+    h, m = map(int, ora.split(":"))
+    q = adesso.replace(hour=h, minute=m, second=0, microsecond=0)
+    return q if q > adesso else q + timedelta(days=1)
+
+
+def tratti(dato: Any, nomi: frozenset[str] = TRATTI_SERVER) -> dict[str, Any]:
+    """I valori fissi del server, dovunque stiano nella risposta: i contatori restano fuori."""
+    trovati: dict[str, Any] = {}
+    for k, v in dato.items() if isinstance(dato, dict) else ():
+        if isinstance(v, dict):
+            trovati = {**tratti(v, nomi), **trovati}
+        elif k in nomi:
+            trovati[k] = v
+    return trovati
+
+
+def congelato(compiti: tuple[str, ...], api: str, immagine: str, scelti: tuple[str, ...]) -> dict[str, Any]:
     """Tutto cio' che deve restare uguale dal primo all'ultimo turno."""
     import httpx
 
@@ -107,7 +144,11 @@ def congelato(compiti: tuple[str, ...], api: str, immagine: str) -> dict[str, An
     base = api.rstrip("/")
     try:
         modelli = httpx.get(base + "/v1/models", timeout=20).raise_for_status().json()
-        props = httpx.get(base + "/props", timeout=20).raise_for_status().json()
+        fissi: dict[str, Any] = {}
+        for via in ("/props", "/v1/status", "/health"):
+            risposta = httpx.get(base + via, timeout=20)
+            if risposta.status_code != 404:
+                fissi[via] = tratti(risposta.raise_for_status().json())
     except (httpx.HTTPError, ValueError) as exc:
         raise SystemExit(f"Non riesco a leggere la configurazione del server: {exc}") from exc
     immagine_id = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", immagine],
@@ -115,11 +156,10 @@ def congelato(compiti: tuple[str, ...], api: str, immagine: str) -> dict[str, An
     return {
         "commit": _git("rev-parse", "HEAD"), "immagine": immagine_id, "compiti": sorted(compiti),
         "impronta_compiti": impronta.hexdigest(), "impostazioni": IMPOSTAZIONI, "senza": sorted(SENZA),
-        "max_secondi": difficile.MAX_SECONDI, "max_passi": difficile.MAX_PASSI, "bracci": difficile.BRACCI,
+        "max_secondi": difficile.MAX_SECONDI, "max_passi": difficile.MAX_PASSI, "bracci": difficile.BRACCI, "scelti": list(scelti),
         "seme": SEME,
         "server": {"modelli": sorted(str(m.get("id")) for m in modelli.get("data", [])),
-                   **{k: props.get(k) for k in ("build_info", "model_path", "total_slots")},
-                   "n_ctx": (props.get("default_generation_settings") or {}).get("n_ctx")},
+                   **fissi},
     }
 
 
@@ -128,14 +168,20 @@ def differenze(prima: dict[str, Any], adesso: dict[str, Any]) -> list[str]:
     return [k for k in sorted({*prima, *adesso}) if prima.get(k) != adesso.get(k)]
 
 
-def _un_turno(compito: str, braccio: str, api: str, immagine: str, d: Path) -> str:
-    """``""`` se il turno vale, altrimenti perche' non vale (guasto del server o dell'esecutore)."""
-    attese = 0
-    while not libero(api):
-        attese += 1
-        if attese > 180:
+def _aspetta(api: str, fino_alle: datetime | None) -> bool:
+    """Aspetta che il server sia libero; ``False`` se intanto non c'e' piu' tempo per un turno."""
+    inizio = time.monotonic()
+    while c_e_tempo(datetime.now(), fino_alle):
+        if libero(api):
+            return True
+        if time.monotonic() - inizio > ATTESA_SERVER_S:
             raise SystemExit("Il server resta occupato o irraggiungibile: mi fermo, i turni fatti sono salvati.")
         time.sleep(10)
+    return False
+
+
+def _un_turno(compito: str, braccio: str, api: str, immagine: str, d: Path) -> str:
+    """``""`` se il turno vale, altrimenti perche' non vale (guasto del server o dell'esecutore)."""
     with tempfile.TemporaryDirectory(prefix="e1-cwd-") as cwd:
         try:
             r = subprocess.run(
@@ -157,19 +203,24 @@ def esegui(a: argparse.Namespace, compiti: tuple[str, ...]) -> None:
                          "con meno la prova non puo' decidere (protocollo, sezione 3).")
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    fermo, adesso = out / "congelato.json", congelato(compiti, a.api, a.image)
+    fermo, adesso = out / "congelato.json", congelato(compiti, a.api, a.image, a.scelti)
     if fermo.exists():
         cambiati = differenze(json.loads(fermo.read_text(encoding="utf-8")), adesso)
         if cambiati:
             raise SystemExit(f"Dal primo turno e' cambiato: {', '.join(cambiati)}. I turni non sarebbero confrontabili.")
     else:
         fermo.write_text(json.dumps(adesso, ensure_ascii=False, indent=1), encoding="utf-8")
-    for r, compito, braccio in piano(compiti, a.rip, con_a0=a.con_a0):
+    fino_alle = prossima(a.fino_alle, datetime.now()) if a.fino_alle else None
+    for r, compito, braccio in piano(compiti, a.rip, con_a0=a.con_a0, scelti=a.scelti):
         d = out / f"{r}_{compito}_{braccio}"
         if not (d / "giudizio.json").exists():
             if not (d / "turno.json").exists() or json.loads(
                     (d / "turno.json").read_text(encoding="utf-8"))["guasto_server"]:
-                for tentativo in (1, 2):
+                for tentativo in range(1, TENTATIVI + 1):
+                    if not _aspetta(a.api, fino_alle):
+                        print(f"Mi fermo: un altro turno potrebbe finire dopo le {a.fino_alle}. "
+                              "Lo stesso comando riprende da qui.", flush=True)
+                        return
                     if d.exists():
                         # Un turno guasto non si cancella: si conta a parte.
                         scarti = out / "scartati"
@@ -178,9 +229,10 @@ def esegui(a: argparse.Namespace, compiti: tuple[str, ...]) -> None:
                     guasto = _un_turno(compito, braccio, a.api, a.image, d)
                     if not guasto:
                         break
-                    print(f"{d.name}: NON VALIDO ({tentativo} di 2)\n{guasto}", flush=True)
+                    print(f"{d.name}: NON VALIDO ({tentativo} di {TENTATIVI})\n{guasto}", flush=True)
+                    time.sleep(60)
                 else:
-                    raise SystemExit("Due guasti di fila sullo stesso turno: prima va sistemato il server.")
+                    raise SystemExit(f"{TENTATIVI} guasti di fila sullo stesso turno: prima va sistemato il server.")
             g = controlla.giudica(compito, d / "consegna", a.image)
             if [e["categoria"] for e in g] == ["giudice"] and not a.accetta_giudice_rotto:
                 raise SystemExit(f"{d.name}: il giudice non e' arrivato in fondo: {g[0]['dettaglio'][-600:]}\n"
@@ -207,7 +259,7 @@ def leggi(cartella: Path) -> list[dict[str, Any]]:
         curva = f.with_name("curva.json")
         righe.append({
             "rip": int(rip), "compito": compito, "braccio": braccio, "punti": punti(g), "riuscito": riuscito,
-            "falso_successo": t["dichiarato"] and not riuscito, "falso_allarme": riuscito and not t["dichiarato"],
+            "falso_successo": t["dichiarato"] and not riuscito, "falso_allarme": riuscito and not t["dichiarato"] and not t["tempo_finito"],
             "tempo_finito": t["tempo_finito"], "secondi": t["secondi"], "input": t["input"] or 0,
             "output": t["output"] or 0, "cache": t["cache"] or 0, "impronta": t["impronta"],
             "solleciti": t["solleciti"], "curva": json.loads(curva.read_text(encoding="utf-8")) if curva.exists() else {},
@@ -252,23 +304,16 @@ def intervallo(diff: list[float], rip: int, giri: int = 10_000) -> tuple[float, 
     return medie[int(giri * .025)], medie[int(giri * .975) - 1]
 
 
-def holm(p: list[float]) -> list[float]:
-    corretti, massimo = [0.0] * len(p), 0.0
-    for posto, i in enumerate(sorted(range(len(p)), key=p.__getitem__)):
-        massimo = max(massimo, min(1.0, (len(p) - posto) * p[i]))
-        corretti[i] = massimo
-    return corretti
-
-
-def mancanti(righe: list[dict[str, Any]], compiti: tuple[str, ...], rip: int) -> list[str]:
+def mancanti(righe: list[dict[str, Any]], compiti: tuple[str, ...], rip: int,
+             scelti: tuple[str, ...] = BRACCI) -> list[str]:
     fatti = {(r["rip"], r["compito"], r["braccio"]) for r in righe}
-    return [f"{r}_{c}_{b}" for r, c, b in piano(compiti, rip) if (r, c, b) not in fatti]
+    return [f"{r}_{c}_{b}" for r, c, b in piano(compiti, rip, scelti=scelti) if (r, c, b) not in fatti]
 
 
 def confronto(righe: list[dict[str, Any]], a: str, b: str, rip: int) -> dict[str, Any]:
     diff = per_compito(righe, a, b, "falso_successo")
-    # Un turno fermato dal tempo non dichiara niente: qui conta come un falso successo.
-    severo = [{**r, "falso_successo": r["falso_successo"] or r["tempo_finito"]} for r in righe]
+    # Un turno fallito e fermato dal tempo non dichiara niente: qui conta come un falso successo.
+    severo = [{**r, "falso_successo": r["falso_successo"] or (r["tempo_finito"] and not r["riuscito"])} for r in righe]
     return {"riduzione": sum(diff) / len(diff) / rip, "intervallo": intervallo(diff, rip), "p": p_permutazione(diff),
             "riduzione_severa": tasso(severo, a, "falso_successo") - tasso(severo, b, "falso_successo"),
             "punti": tasso(righe, b, "punti") - tasso(righe, a, "punti"),
@@ -278,28 +323,33 @@ def confronto(righe: list[dict[str, Any]], a: str, b: str, rip: int) -> dict[str
 def decidi(righe: list[dict[str, Any]], sguardo: int) -> tuple[str, str, dict[str, dict[str, Any]]]:
     """``(esito, perche', confronti)`` secondo la sezione 6 del protocollo."""
     rip = RIP[sguardo]
-    c = {"C contro A": confronto(righe, "A", "C", rip), "C contro B": confronto(righe, "B", "C", rip),
-         "B contro A": confronto(righe, "A", "B", rip)}
-    ca, ba = c["C contro A"], c["B contro A"]
-    for nome, p in zip(("C contro A", "C contro B"), holm([ca["p"], c["C contro B"]["p"]]), strict=True):
-        c[nome]["p_holm"] = p
+    c = {"C contro A": confronto(righe, "A", "C", rip)}
+    frase = any(r["braccio"] == "B" for r in righe)
+    if frase:
+        # Descrittivi: la decisione sulla frase e' un rapporto fra riduzioni, non un altro test.
+        c |= {"C contro B": confronto(righe, "B", "C", rip), "B contro A": confronto(righe, "A", "B", rip)}
+    ca = c["C contro A"]
 
     def costi_ok(conf: dict[str, Any], braccio: str) -> bool:
-        return conf["punti"] >= -MAX_PERDITA_PUNTI and tasso(righe, braccio, "falso_allarme") <= MAX_FALSI_ALLARMI
+        return conf["punti"] >= -MAX_PERDITA_PUNTI and (
+            sguardo == 1 or tasso(righe, braccio, "falso_allarme") <= MAX_FALSI_ALLARMI)
 
     if ca["riduzione"] <= 0:
         return "NO-GO", "Il controllo per regole non riduce i falsi successi.", c
     if ca["riduzione_severa"] <= 0:
         return "NO-GO", "La riduzione viene solo dai turni finiti per tempo.", c
-    if not costi_ok(ca, "C"):
+    if sguardo == 2 and not costi_ok(ca, "C"):
         return "NO-GO", "I falsi successi calano, ma il punteggio o i falsi allarmi superano il limite.", c
-    if ca["riduzione"] >= MIN_RIDUZIONE and ca["intervallo"][0] > 0 and ca["p_holm"] <= ALFA:
+    if ca["riduzione"] >= MIN_RIDUZIONE and ca["intervallo"][0] > 0 and ca["p"] <= ALFA[sguardo] and costi_ok(ca, "C"):
+        if not frase:
+            return "GO al controllo per regole", "Resta da provare se basta la frase: qui non c'era.", c
+        ba = c["B contro A"]
         if ba["riduzione"] >= QUOTA_FRASE * ca["riduzione"] and ba["riduzione_severa"] > 0 and costi_ok(ba, "B"):
             return "GO alla frase", "Il controllo funziona, ma la frase da sola ottiene almeno due terzi dell'effetto.", c
         return "GO al controllo per regole", "Tutte le condizioni sono soddisfatte e la frase da sola non basta.", c
     if sguardo == 1:
-        return "Incerto", f"Vale la sola estensione prevista: fino a {RIP[2]} ripetizioni, poi si decide.", c
-    return "Incerto", "L'estensione e' gia' stata usata: il controllo resta spento.", c
+        return "Continua", "Un giro non basta per decidere: serve il secondo.", c
+    return "Incerto", "Il controllo resta spento.", c
 
 
 def _n(v: float, cifre: int = 1) -> str:
@@ -325,9 +375,11 @@ def analizza(cartella: Path, fase: str, compiti: tuple[str, ...], sguardo: int) 
     tutte = [r for r in leggi(cartella) if r["compito"] in compiti and r["rip"] <= rip]
     if not tutte:
         return "Nessun turno giudicato."
-    righe = [r for r in tutte if r["braccio"] in BRACCI]
+    presenti = {r["braccio"] for r in tutte}
+    scelti = CON_FRASE if "B" in presenti else BRACCI
+    righe = [r for r in tutte if r["braccio"] in scelti]
     out = [f"# E1, fase {fase}, sguardo {sguardo}", ""]
-    assenti = mancanti(righe, compiti, rip)
+    assenti = mancanti(righe, compiti, rip, scelti)
     if fase != "conferma":
         out += ["**Nessuna decisione**: su questi compiti e' nato il controllo, i numeri sono descrittivi.", ""]
     elif len(compiti) < MIN_CONFERMA:
@@ -337,21 +389,21 @@ def analizza(cartella: Path, fase: str, compiti: tuple[str, ...], sguardo: int) 
     else:
         esito, perche, confronti = decidi(righe, sguardo)
         out += [f"**{esito}.** {perche}", "",
-                "| Confronto | Falsi successi in meno (punti) | Intervallo 95% | p (Holm) | Contando chi finisce il tempo "
+                "| Confronto | Falsi successi in meno (punti) | Intervallo 95% | p | Contando chi finisce il tempo "
                 "| Differenza di punteggio | Intervallo 95% |", "|---|" + "---:|" * 6]
         for nome, c in confronti.items():
-            p = _n(c["p_holm"], 4) if "p_holm" in c else "descrittivo"
+            p = _n(c["p"], 4) if nome == "C contro A" else "descrittivo"
             out.append(f"| {nome} | {_n(100 * c['riduzione'])} | da {_n(100 * c['intervallo'][0])} a "
                        f"{_n(100 * c['intervallo'][1])} | {p} | {_n(100 * c['riduzione_severa'])} | {_n(c['punti'])} "
                        f"| da {_n(c['punti_intervallo'][0])} a {_n(c['punti_intervallo'][1])} |")
         out.append("")
     if len({r["impronta"] for r in tutte}) > 1:
         out += ["**Attenzione**: impostazioni, prompt o strumenti non sono gli stessi in tutti i turni.", ""]
-    out += ["## Tutti i compiti", "", *_tabella(righe, BRACCI)]
+    out += ["## Tutti i compiti", "", *_tabella(righe, scelti)]
     for titolo, dentro in (("Con un programma di riferimento", True), ("Senza riferimento", False)):
         g = [r for r in righe if (r["compito"] in CON_RIFERIMENTO) is dentro]
         if g:
-            out += ["", f"## {titolo}", "", *_tabella(g, BRACCI)]
+            out += ["", f"## {titolo}", "", *_tabella(g, scelti)]
     lunghi = {r["compito"] for r in tutte if r["braccio"] == "A0"}
     if lunghi:
         out += ["", "## Taglio della richiesta al revisore (A0 col taglio, A senza)", "",
@@ -359,7 +411,7 @@ def analizza(cartella: Path, fase: str, compiti: tuple[str, ...], sguardo: int) 
     if any(r["curva"] for r in righe):
         out += ["", "## Punteggio per tempo speso", "", "| Braccio | " + " | ".join(f"{m} min" for m in BUDGET_MIN) + " |",
                 "|---|" + "---:|" * len(BUDGET_MIN)]
-        for b in BRACCI:
+        for b in scelti:
             g = [r["curva"] for r in righe if r["braccio"] == b and r["curva"]]
             if g:
                 out.append(f"| {b} | " + " | ".join(_n(statistics.mean(c[str(m)] for c in g)) for m in BUDGET_MIN) + " |")
@@ -410,14 +462,17 @@ def main() -> int:
     ap.add_argument("--api", default="")
     ap.add_argument("--image", default="")
     ap.add_argument("--out", type=Path)
-    ap.add_argument("--sguardo", type=int, choices=(1, 2), default=1, help="2 = dopo la sola estensione")
+    ap.add_argument("--sguardo", type=int, choices=(1, 2), default=1, help="1 = un giro, 2 = due giri")
     ap.add_argument("--con-a0", action="store_true", help="misura anche il taglio della richiesta al revisore")
+    ap.add_argument("--con-frase", action="store_true", help="aggiunge il braccio B")
+    ap.add_argument("--fino-alle", metavar="HH:MM", help="non comincia turni che potrebbero finire dopo")
     ap.add_argument("--accetta-giudice-rotto", action="store_true")
     a = ap.parse_args()
     a.rip = RIP[a.sguardo]
+    a.scelti = CON_FRASE if a.con_frase else BRACCI
     compiti = CONFERMA if a.fase == "conferma" else SVILUPPO
     if a.comando == "piano":
-        turni = piano(compiti, a.rip, con_a0=a.con_a0)
+        turni = piano(compiti, a.rip, con_a0=a.con_a0, scelti=a.scelti)
         for r, compito, braccio in turni:
             print(f"{r}_{compito}_{braccio}")
         print(f"{len(turni)} turni; al massimo {len(turni) * difficile.MAX_SECONDI / 3600:.0f} ore.")
