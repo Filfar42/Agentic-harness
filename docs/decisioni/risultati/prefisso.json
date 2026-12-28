@@ -1,0 +1,57 @@
+{
+ "turni": 18,
+ "passi": 956,
+ "ore": 3.36,
+ "ms_per_token_letto": 0.212,
+ "passi_dopo_il_primo_con_cronologia_intatta": 0.919,
+ "coda_stimata_token_mediana": 5539.0,
+ "cache_oggi": {
+  "vuota": 208,
+  "solo testa": 730
+ },
+ "cache_vuota_quando_cambia_il_livello": 0.904,
+ "scenari": {
+  "oggi": {
+   "tempo_risparmiato": 0.0,
+   "ic95": [
+    -0.032,
+    0.022
+   ]
+  },
+  "punto_ma_livello_variabile": {
+   "tempo_risparmiato": 0.256,
+   "ic95": [
+    0.206,
+    0.298
+   ]
+  },
+  "punto_davanti_alla_coda": {
+   "tempo_risparmiato": 0.394,
+   "ic95": [
+    0.332,
+    0.451
+   ]
+  },
+  "griglia_4096_ultimi_quattro": {
+   "tempo_risparmiato": 0.327,
+   "ic95": [
+    0.271,
+    0.389
+   ]
+  },
+  "tutti_e_due": {
+   "tempo_risparmiato": 0.395,
+   "ic95": [
+    0.334,
+    0.453
+   ]
+  },
+  "perfetto": {
+   "tempo_risparmiato": 0.402,
+   "ic95": [
+    0.341,
+    0.459
+   ]
+  }
+ }
+}

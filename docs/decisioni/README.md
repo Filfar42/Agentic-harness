@@ -18,8 +18,8 @@ provato dal vivo con Glimmer** e nessun modello neurale piccolo e' stato eseguit
   il classificatore che sceglie quali letture tenere nel contesto: 89% contro 76% delle regole. Il suo
   vantaggio pero' non si era visto sui dati di sviluppo, e il tetto e' il 2-4% del tempo.
 - **Dove sta il tempo.** Il 53% del tempo di Glimmer e' lettura del prompt. Nel 66% dei passi in cache resta
-  solo la testa (circa 7.900 token) e nel 20% niente. Rileggere solo i token nuovi varrebbe fino al 53%
-  del tempo del modello principale [45-62]: piu' di tutte le decisioni messe insieme.
+  solo la testa (circa 7.900 token) e nel 20% niente. Rileggere solo i token nuovi farebbe risparmiare circa il
+  39% del tempo del modello [33-45], in simulazione: piu' di tutte le decisioni messe insieme.
 
 **Raccomandazione:** non introdurre oggi un modello decisionale. Lavorare prima sul riuso del prompt fra un
 passo e l'altro, e tenere la modalita' ombra per raccogliere dati.
@@ -35,6 +35,7 @@ passo e l'altro, e tenere la modalita' ombra per raccogliere dati.
 | Benchmark e come rifarlo | [05_BENCHMARK.md](05_BENCHMARK.md) |
 | Regressioni e modi di fallire | [06_FALLIMENTI.md](06_FALLIMENTI.md) |
 | GO/NO-GO, cosa resta al modello forte, roadmap | [07_RACCOMANDAZIONI.md](07_RACCOMANDAZIONI.md) |
+| Leggere solo la parte nuova del prompt | [08_RIUSO_PROMPT.md](08_RIUSO_PROMPT.md) |
 | Criteri scritti prima dell'holdout | [CRITERI.md](CRITERI.md) |
 | Numeri grezzi aggregati | [risultati/](risultati/) |
 

@@ -1,0 +1,76 @@
+# Far leggere a Glimmer solo la parte nuova del prompt
+
+Stato al 28/12/2026: analisi e prova pronte, **niente ancora misurato dal vivo**. Numeri in
+[risultati/prefisso.json](risultati/prefisso.json), da `scripts/decisioni/prefisso.py` su 18 turni e 956 passi.
+
+## Cosa succede oggi
+
+A ogni passo l'harness spedisce: prompt di sistema e strumenti (circa 7.900 token), cronologia, e in fondo una
+coda con piano, note e verifiche aperte.
+
+- **La cronologia non cambia quasi mai.** Nel 92% dei passi quella vecchia resta identica e si allunga soltanto.
+- **La coda invece si sposta.** Il server conserva lo stato *dopo* la coda; al passo seguente la coda non e' piu'
+  li', lo stato non vale e si torna alla fine del prompt di sistema.
+- **Il livello di pensiero peggiora le cose.** Sta nel prompt di sistema. Il 90% dei passi con cache vuota viene
+  subito dopo un cambio di livello.
+
+## La modifica piu' piccola
+
+Non tocca l'harness: chiede a Basalt di conservare lo stato **davanti** alla coda.
+
+| Rimedio | Dove | Tempo del modello risparmiato, stima |
+|---|---|---|
+| Punto davanti alla coda, `tail-role-token` | server | 39% [33-45] |
+| Lo stesso, con il livello di pensiero che varia | server | 26% [21-30] |
+| Punti fissi ogni 4.096 token, `prompt-cache-every` | server | 33% [27-39] |
+| Tutto perfetto | - | 40% [34-46] |
+
+Serve quindi anche `livello_pensiero_fisso`, gia' presente e gia' acceso negli esperimenti sui compiti difficili.
+Il 53% scritto in [05_BENCHMARK.md](05_BENCHMARK.md) era un tetto piu' largo; questa stima lo sostituisce.
+
+La stima e' ottimista su un punto: con uno slot solo, revisore e memoria possono buttare via lo stato, e ogni volta
+costa una rilettura intera.
+
+`tail-role-token` e' documentato in una riga sola. Non dice quanto puo' essere lunga la coda ("short"), ne' quali
+modelli lo supportano, ne' come trovare il numero del token. La nostra e' di circa 5.500 token (stima). Se non
+funziona si passa a `prompt-cache-every 4096`, che per Muse Glimmer e' documentato.
+
+## Perche' non e' la strada scartata il 20/12
+
+Allora le code vecchie restavano nella cronologia, quindi il prompt cresceva. Qui il prompt resta uguale, byte per
+byte, a quello di oggi. I dati di allora dicono anche che il riuso funziona:
+
+| Corsa del 20/12 con coda persistente | Prompt massimo | Dalla cache | Lettura sul tempo del modello |
+|---|---|---|---|
+| 34 passi | 95.000 token | 93% | 11% |
+| 144 passi | 235.000 token | 82% | 69% |
+| Le altre dello stesso giorno, sopra i 40 passi | 67.000-87.000 | 8-11% | 53-58% |
+
+Nella corsa lunga 22 riletture intere, con il prompt gonfiato, hanno preso 1.210 s su 1.362 di lettura.
+
+## Conseguenze
+
+- **Qualita':** Glimmer vede lo stesso testo, quindi in teoria decide allo stesso modo. Va controllato che lo stato
+  ripreso dia le stesse risposte di quello calcolato da capo. Il livello di pensiero fisso invece puo' cambiare
+  quanto ragiona.
+- **Memoria:** ogni punto occupa RAM del server. Per Glimmer la dimensione non e' documentata; il deposito e' di 4 GB.
+- **Server:** cambia la configurazione di PC91 e serve un riavvio. Lo decide Filfar. Per tornare indietro si toglie l'opzione.
+
+## La prova
+
+| Passo | Cosa | Glimmer |
+|---|---|---|
+| 1 | `prova_prefisso.py` con il server com'e' | 10 minuti |
+| 2 | riavvio con `tail-role-token`, stessa prova; se non cambia nulla, con `prompt-cache-every 4096` | 20 minuti |
+| 3 | 12 compiti facili prima e 12 dopo, livello fisso in tutti e due | 40 minuti |
+
+Circa un'ora e mezza con i riavvii.
+
+**Criteri, scritti prima.** Si adotta se, a 40.000 e a 80.000 token:
+1. la lettura mediana per passo scende almeno del 60%;
+2. la risposta a temperatura 0 e' la stessa a caldo e a freddo. Se differisce, si ripete due volte a freddo: se
+   anche il freddo varia da solo, il confronto passa ai compiti;
+3. nei 12 compiti non c'e' piu' di una riuscita in meno e nessun falso successo in piu'.
+
+Il passo 3 trova guasti grossolani; **non** dimostra che la qualita' e' identica. Il confronto e' prima contro dopo,
+non alternato, perche' la configurazione cambia solo con un riavvio.
