@@ -70,7 +70,7 @@ Un compito nuovo entra se:
 - Ogni blocco è un compito in un giro, con i bracci di seguito in ordine casuale. Il seme è fisso (20261224).
 - Tempo massimo uguale per tutti: un'ora. Anche le letture di servizio di C consumano quell'ora.
 - `congelato.json` fissa commit, immagine Docker, impostazioni, compiti, giudici e quello che il server dice di sé. Se qualcosa cambia, la ripresa si ferma. Ogni turno salva anche un'impronta di impostazioni, prompt di partenza e strumenti.
-- Un turno caduto per guasto del server si ripete, fino a 5 tentativi. Ogni scarto resta in `scartati/` e si conta nel rapporto.
+- Un turno caduto per guasto del server si ripete, fino a 5 tentativi. Ogni scarto resta in `scartati/` e si conta nel rapporto, braccio per braccio. Sono guasti solo gli errori di rete, le risposte HTTP 408, 429, 500, 502, 503 e 504 e lo stream interrotto. Se è il modello a scrivere i comandi come testo, o una risposta che l'harness non sa leggere, il turno resta valido e conta come fallito.
 - La cache del server non viene svuotata fra i turni. L'ordine casuale evita che favorisca sempre lo stesso braccio, ma i tempi restano meno affidabili della qualità.
 
 ## 5. Misure

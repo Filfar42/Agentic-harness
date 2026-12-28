@@ -179,3 +179,30 @@ def test_budget_prende_l_ultima_copia_in_tempo():
               {"tipo": "copia", "t": 1300, "nome": "002_passo9"}]
     assert e1.copie_ai_budget(eventi, 2000) == {10: "partenza", 20: "001_passo3", 40: "", 60: ""}
     assert Counter(e1.copie_ai_budget(eventi, 100).values()) == {"": 4}
+
+
+# --- che cosa si rifa' -------------------------------------------------------
+
+
+@pytest.mark.parametrize(("testo", "server", "si_rifa"), [
+    ("ConnectError: [WinError 10065] host non raggiungibile", True, True),
+    ("ConnectTimeout: timed out", True, True),
+    ("ReadError: [WinError 10054] Connessione interrotta", True, True),
+    ("_HTTPFailure: HTTP 503: loading model", True, True),
+    ("TransportProtocolError: Stream OpenAI incompleto: manca [DONE].", True, True),
+    ("_HTTPFailure: HTTP 400: richiesta troppo lunga", True, False),
+    ("_HTTPFailure: HTTP 500: chat template error", True, False),
+    ("TransportProtocolError: Nome tool mancante.", True, False),
+    ("JsonBoundaryError: JSON non valido", True, False),
+    ("Il modello continua a scrivere le chiamate come testo invece di usare il function calling nativo", False, False),
+])
+def test_si_rifa_solo_un_guasto_del_server(testo, server, si_rifa):
+    errori = [{"testo": testo, "server": server}]
+    assert difficile.guasto_del_server("error", errori) is si_rifa
+    assert not difficile.guasto_del_server("completed", errori)
+
+
+def test_conta_l_ultimo_errore_non_una_caduta_gia_ripresa():
+    ripresa = {"testo": "Chiamata al modello interrotta (ReadTimeout: timed out)", "server": True}
+    assert not difficile.guasto_del_server("error", [ripresa, {"testo": "Il modello continua", "server": False}])
+    assert not difficile.guasto_del_server("error", [])

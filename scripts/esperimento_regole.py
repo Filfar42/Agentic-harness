@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -425,8 +426,9 @@ def analizza(cartella: Path, fase: str, compiti: tuple[str, ...], sguardo: int) 
     g = [r for r in righe if r["braccio"] == "C"]
     out += ["", "Interventi nel braccio C: " + ", ".join(
         f"{n} in {sum(bool(r['solleciti'].get(n)) for r in g)} turni su {len(g)}" for n in reti) + "."]
-    scarti = len(list((cartella / "scartati").glob("*")))
-    out.append(f"Turni scartati per guasto del server o dell'esecutore: {scarti}.")
+    scarti = Counter(p.name.rsplit("_", 2)[1] for p in (cartella / "scartati").glob("*"))
+    out.append(f"Turni scartati per guasto del server o dell'esecutore: {scarti.total()}"
+               + (f" ({', '.join(f'{b} {n}' for b, n in sorted(scarti.items()))})." if scarti else "."))
     return "\n".join(out)
 
 
