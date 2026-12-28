@@ -32,8 +32,9 @@ La stima e' ottimista su un punto: con uno slot solo, revisore e memoria possono
 costa una rilettura intera.
 
 `tail-role-token` e' documentato in una riga sola. Non dice quanto puo' essere lunga la coda ("short"), ne' quali
-modelli lo supportano, ne' come trovare il numero del token. La nostra e' di circa 5.500 token (stima). Se non
-funziona si passa a `prompt-cache-every 4096`, che per Muse Glimmer e' documentato.
+modelli lo supportano, ne' come trovare il numero del token. La nostra e' di circa 5.500 token (stima). Per questo
+la prova comincia da `prompt-cache-every 4096`, documentato per Muse Glimmer e senza numeri da cercare.
+`tail-role-token` resta un secondo tentativo, solo se il primo lascia molto da guadagnare.
 
 ## Perche' non e' la strada scartata il 20/12
 
@@ -61,10 +62,10 @@ Nella corsa lunga 22 riletture intere, con il prompt gonfiato, hanno preso 1.210
 | Passo | Cosa | Glimmer |
 |---|---|---|
 | 1 | `prova_prefisso.py` con il server com'e' | 10 minuti |
-| 2 | riavvio con `tail-role-token`, stessa prova; se non cambia nulla, con `prompt-cache-every 4096` | 20 minuti |
+| 2 | riavvio con `prompt-cache-every 4096`, stessa prova | 10 minuti |
 | 3 | 12 compiti facili prima e 12 dopo, livello fisso in tutti e due | 40 minuti |
 
-Circa un'ora e mezza con i riavvii.
+Circa un'ora e un quarto con il riavvio.
 
 **Criteri, scritti prima.** Si adotta se, a 40.000 e a 80.000 token:
 1. la lettura mediana per passo scende almeno del 60%;
@@ -74,3 +75,28 @@ Circa un'ora e mezza con i riavvii.
 
 Il passo 3 trova guasti grossolani; **non** dimostra che la qualita' e' identica. Il confronto e' prima contro dopo,
 non alternato, perche' la configurazione cambia solo con un riavvio.
+
+## Accendere e spegnere l'opzione su PC91
+
+Lo fa Filfar, su PC91 e **solo a Glimmer libero**: fermare Basalt interrompe E1. La documentazione di Basalt non
+prevede un riavvio via rete e dice che la configurazione si legge solo all'avvio. Secondo una nota del 15/12 da
+Hysybook91 non c'e' accesso remoto a PC91; non e' stato ricontrollato.
+
+Un'opzione sulla riga di comando vince sul file, quindi il file di configurazione non si tocca. La cartella e il nome
+del file su PC91 non sono noti da qui: gli esempi usano quelli della guida di installazione. Se Basalt parte con un
+altro comando, basta aggiungere `--prompt-cache-every 4096` in fondo a quello.
+
+1. Nel terminale di Basalt, Ctrl+C.
+2. Avvio con l'opzione:
+
+```powershell
+.\bin\basalt.exe serve --config basalt_config.json --prompt-cache-every 4096
+```
+
+3. Per tornare indietro: Ctrl+C, poi il comando di sempre:
+
+```powershell
+.\bin\basalt.exe serve --config basalt_config.json
+```
+
+Se Basalt rifiuta l'opzione, si ferma all'avvio con un messaggio: basta ripartire con il comando di sempre.
