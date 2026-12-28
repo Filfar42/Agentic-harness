@@ -23,6 +23,7 @@ from core import revisore as revisore_mod
 from core.agent import AgentError, StepStarted, TurnFinished
 from core.backend import StreamEvent
 from core.ciclo.profilo import misura_il_progetto
+from core.ciclo import segnali
 from core.ciclo.segnali import nomi_chiamate_nel_testo
 from core.ciclo.specifica import Specifica
 from core.config import GenParams
@@ -351,6 +352,41 @@ def test_chiamata_xml_nel_testo():
     testo = '<ns:function_calls><ns:invoke name="write_file"></ns:invoke></ns:function_calls>'
     assert nomi_chiamate_nel_testo(testo) == ["write_file"]
     assert nomi_chiamate_nel_testo('<invoke name="altro">') == []
+
+
+_APERTA = '<ns:function_calls>\n<ns:invoke name="run_command">\n<ns:parameter name="command">python3 - << 1\n'
+
+
+def test_chiamata_tagliata_non_e_una_chiamata_scritta_come_testo():
+    giro = _APERTA + "(1234567,'05,d')," * 3000
+    assert segnali.chiamata_tagliata(giro) == "run_command"
+    assert segnali.pezzo_ripetuto(giro)
+    assert segnali.chiamata_tagliata('<ns:invoke name="run_command"></ns:invoke>') == ""
+    assert segnali.chiamata_tagliata("Fatto.") == segnali.pezzo_ripetuto("Fatto.") == ""
+    # Un file lungo e vario e' tagliato, ma non gira a vuoto.
+    lungo = _APERTA + "\n".join(f"riga_{i} = {i * i}" for i in range(2000))
+    assert segnali.chiamata_tagliata(lungo) and not segnali.pezzo_ripetuto(lungo)
+
+
+def test_le_chiamate_tagliate_si_riprendono_e_non_riempiono_la_cronologia(tmp_path):
+    tagliata = [StreamEvent("content", text=_APERTA + "(1234567,'05,d')," * 3000),
+                StreamEvent("usage", usage={"done_reason": "length"})]
+    buona = [StreamEvent("tool_call", tool_call={
+        "id": "c1", "name": "list_files", "arguments": "{}"})]
+    fine = [StreamEvent("content", text="Ecco l'elenco.")]
+    # Cinque in tutto, ma mai piu' di quattro di fila.
+    eventi, messaggi = _gira(tmp_path, [tagliata] * 3 + [buona] + [tagliata] * 2 + [fine])
+    assert eventi[-1].reason == "completed"
+    note = [m["content"] for m in messaggi if m.get("rete") == "tagliata"]
+    assert len(note) == 5 and all("run_command" in n and "giro" in n for n in note)
+    assert max(len(m.get("content") or "") for m in messaggi) < 2_000
+
+
+def test_cinque_chiamate_tagliate_di_fila_chiudono_con_la_causa_vera(tmp_path):
+    tagliata = [StreamEvent("content", text=_APERTA + "x = 1\n" * 3000)]
+    eventi, messaggi = _gira(tmp_path, [tagliata] * 8)
+    assert eventi[-1].reason == "error"
+    assert "limite di token" in messaggi[-1]["content"]
 
 
 # --- sotto-turni ------------------------------------------------------------------

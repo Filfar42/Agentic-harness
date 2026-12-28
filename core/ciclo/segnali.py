@@ -438,6 +438,37 @@ def nomi_chiamate_nel_testo(text: str) -> list[str]:
     return nomi
 
 
+_TAG_CHIUSURA = re.compile(r"</(?:[\w-]+:)?invoke>")
+# Un giro si riconosce da questa coda, tutta fatta dello stesso pezzo.
+_CODA_GIRO = 3_000
+_MAX_PEZZO = 400
+
+
+def chiamata_tagliata(text: str) -> str:
+    """Il tool di una chiamata aperta e mai chiusa: il testo e' finito prima.
+
+    Non e' una chiamata scritta nel posto sbagliato. Nei turni registrati fra
+    il 23 e il 28/12/2026 lo erano tutte e 32 quelle arrivate come testo: il
+    modello le aveva allungate fino al tetto dei token, e il server restituisce
+    come testo cio' che non riesce a leggere.
+    """
+    aperte = list(_TAG_INVOKE.finditer(text or ""))
+    if not aperte or aperte[-1][1] not in TOOL_NAMES or _TAG_CHIUSURA.search(text, aperte[-1].end()):
+        return ""
+    return aperte[-1][1]
+
+
+def pezzo_ripetuto(text: str) -> str:
+    """Il pezzo che riempie da solo tutta la coda del testo, o vuoto."""
+    coda = (text or "")[-_CODA_GIRO:]
+    if len(coda) < _CODA_GIRO:
+        return ""
+    for n in range(1, _MAX_PEZZO + 1):
+        if coda[n:] == coda[:-n]:
+            return coda[-n:]
+    return ""
+
+
 # "Fatto", "completato", "ho aggiunto/creato/modificato..." -- la forma in cui
 # un modello dichiara chiuso un lavoro. In italiano e in inglese perche' Qwen
 # risponde nella lingua della richiesta ma a volte scivola.

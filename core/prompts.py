@@ -666,6 +666,21 @@ CANALE_NUDGE = (
     "stessi argomenti e senza testo attorno."
 )
 
+# La chiamata e' stata tagliata dal tetto dei token prima di chiudersi. Fino al
+# 28/12/2026 passava per una chiamata "scritta come testo": il modello la
+# rifaceva uguale, si ritagliava allo stesso punto e il turno finiva in errore.
+TAGLIATA_NUDGE = (
+    "La chiamata a `{tool}` non e' stata eseguita: era troppo lunga ({caratteri} "
+    "caratteri) e il limite di token l'ha tagliata prima della fine.{giro}\n"
+    "Non riscriverla uguale: si taglierebbe di nuovo. Falla molto piu' corta. Se ti "
+    "servono molti casi o dati, non elencarli: generali con cicli, "
+    "`itertools.product` o `random`. Se e' un file lungo, scrivine adesso solo la "
+    "prima parte, completa e funzionante, e aggiungi il resto con chiamate successive."
+)
+TAGLIATA_GIRO = (
+    " Eri finito in un giro: la parte finale ripete sempre `{pezzo}`."
+)
+
 # Il modello ha scritto da se' un <tool_response>. Sono i risultati che
 # l'harness scrive dopo l'esecuzione: inventarli vuol dire ragionare su un
 # esito che non esiste.

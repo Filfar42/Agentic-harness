@@ -69,15 +69,19 @@ from ..prompts import (
     THINK_WATCHDOG_NUDGE,
     TOOL_NUDGE,
     TOOL_RESPONSE_NUDGE,
+    TAGLIATA_GIRO,
+    TAGLIATA_NUDGE,
     TRUNCATED_NUDGE,
     VERIFY_NUDGE,
 )
 from ..tools import looks_like_verification, uncovered_symbols
 from .segnali import (
+    chiamata_tagliata,
     chiede_modifiche,
     dichiara_completamento,
     looks_like_clarifying_question,
     looks_like_unexecuted_action,
+    pezzo_ripetuto,
     user_expects_tool_use,
 )
 from .avanzamento import comando_muto
@@ -96,6 +100,11 @@ LOOP_THRESHOLD = 3
 # Chiamate scritte come testo: due solleciti, poi il turno si chiude con un
 # errore di protocollo invece di passare il JSON per una risposta.
 MAX_CANALE = 2
+# Chiamate tagliate dal tetto, di fila: una chiamata eseguita azzera il conto.
+MAX_TAGLIATE = 4
+# Di una chiamata tagliata in cronologia resta l'inizio: rimetterla intera
+# costerebbe decine di migliaia di token e inviterebbe a rifarla.
+INIZIO_TAGLIATA = 600
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +125,8 @@ class Intervento:
     errore_prima: str = ""
     errore_dopo: str = ""
     servizio: bool = True
+    # Cosa resta in cronologia al posto della risposta, se non va tenuta intera.
+    detto: str = ""
     # Se valorizzato, il turno si chiude con questo motivo invece di continuare.
     chiudi: str = ""
 
@@ -176,6 +187,41 @@ def rete_pensiero(c: Contesto) -> Intervento | None:
             f"Ragionamento interrotto a ~{c.pensiero_token} token senza azione: "
             "l'agente e' stato riportato sul piano."
         ),
+    )
+
+
+def rete_tagliata(c: Contesto) -> Intervento | None:
+    """Una chiamata aperta e mai chiusa: il tetto dei token l'ha tagliata.
+
+    Prima di ``troncato`` e di ``canale``, che ne darebbero una lettura
+    sbagliata ("rispondi piu' corto", "usa il function calling nativo").
+    """
+    tool = chiamata_tagliata(c.risposta)
+    if not tool:
+        return None
+    lunga = f"{len(c.risposta):,}".replace(",", ".")
+    detto = c.risposta
+    if len(detto) > INIZIO_TAGLIATA:
+        detto = f"{detto[:INIZIO_TAGLIATA]}\n[... chiamata tagliata a {lunga} caratteri, non eseguita ...]"
+    if (
+        c.stato.scattata("tagliata") >= MAX_TAGLIATE
+        or not c.stato.servizio_disponibile
+        or not c.c_e_ancora_un_passo
+    ):
+        return Intervento(
+            rete="tagliata", conteggio="tagliata_esaurita", detto=detto, servizio=False,
+            chiudi="error",
+            errore_dopo=(
+                f"Il modello continua ad allungare le chiamate a {tool} fino al limite di "
+                "token: vengono tagliate prima della fine e non si possono eseguire."
+            ),
+        )
+    pezzo = " ".join(pezzo_ripetuto(c.risposta)[:80].split())
+    return Intervento(
+        rete="tagliata", conteggio="tagliata", detto=detto,
+        sollecito=TAGLIATA_NUDGE.format(
+            tool=tool, caratteri=lunga,
+            giro=TAGLIATA_GIRO.format(pezzo=pezzo) if pezzo else ""),
     )
 
 
@@ -425,6 +471,7 @@ MOTIVI_RIAPERTURA = {
     "senza_prova": "dice fatto ma non ha modificato nessun file",
     "canale": "ha scritto una chiamata a tool come testo",
     "troncato": "la risposta e' stata tagliata",
+    "tagliata": "una chiamata a tool e' stata tagliata prima della fine",
     "pensiero": "il ragionamento e' stato interrotto",
     "revisione": "il revisore ha trovato casi limite che falliscono",
     "controprova": "una controprova isolata ha trovato un possibile caso limite",
@@ -438,6 +485,7 @@ def motivo_riapertura(rete: str) -> str:
 
 RETI_SENZA_TOOL: tuple[Callable[[Contesto], Intervento | None], ...] = (
     rete_pensiero,
+    rete_tagliata,
     rete_troncato,
     rete_canale,
     rete_verifica,

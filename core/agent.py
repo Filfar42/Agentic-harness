@@ -2374,6 +2374,7 @@ class _Turno:
         """Il punto unico in cui una rete diventa messaggi ed eventi."""
         st = self.st
         ui_messages = self.ui_messages
+        answer = iv.detto or answer
         # Una risposta con del testo che non chiude il turno: l'utente l'ha
         # appena letta come finale, quindi va detto che non lo e' e perche'.
         riaperta = (
@@ -2420,6 +2421,7 @@ class _Turno:
         ui_messages = self.ui_messages
         tool_calls = gen.tool_calls
         answer, reasoning, recovered = gen.answer, gen.reasoning, gen.recovered
+        st.scatti.pop("tagliata", None)      # contano solo quelle di fila
         self.chiamate_eseguite: list[Chiamata] = []
         # Validate envelopes as a batch before any effect; duplicate ids make
         # results ambiguous and malformed envelopes must never reach indexing.
