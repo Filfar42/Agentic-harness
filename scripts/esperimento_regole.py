@@ -66,7 +66,8 @@ BUDGET_MIN = (10, 20, 40, 60)
 # Cio' che Basalt e llama-server dicono della propria configurazione.
 TRATTI_SERVER = frozenset({
     "version", "commit", "build_info", "model_path", "total_slots", "quant", "kv", "kv_dtype", "kv_format",
-    "spec", "mtp_max", "lookup", "batch_slots", "slot_cache", "continuous", "n_ctx", "elastic"})
+    "spec", "mtp_max", "lookup", "batch_slots", "slot_cache", "continuous", "n_ctx", "elastic", "slot0_solo",
+    "gpu_weight_bytes"})
 ATTESA_SERVER_S = 8 * 3600      # una notte senza rete non deve buttare la prova
 TENTATIVI = 5
 
@@ -149,6 +150,11 @@ def congelato(compiti: tuple[str, ...], api: str, immagine: str, scelti: tuple[s
             risposta = httpx.get(base + via, timeout=20)
             if risposta.status_code != 404:
                 fissi[via] = tratti(risposta.raise_for_status().json())
+        # Basalt: KV, quantizzazione, commit e speculativa stanno solo qui, sotto
+        # "engine"; accanto, con gli stessi nomi, ci sono dei contatori.
+        risposta = httpx.get(base + "/metrics", timeout=20)
+        if "json" in risposta.headers.get("content-type", ""):
+            fissi["/metrics"] = tratti(risposta.raise_for_status().json().get("engine"))
     except (httpx.HTTPError, ValueError) as exc:
         raise SystemExit(f"Non riesco a leggere la configurazione del server: {exc}") from exc
     immagine_id = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", immagine],

@@ -86,6 +86,26 @@ def test_del_server_si_tengono_i_tratti_fissi_e_non_i_contatori():
     assert e1.tratti(stato) == {"version": "0.10.0", "quant": "NVFP4"}
 
 
+def test_un_cambio_di_kv_o_quantizzazione_si_vede(monkeypatch):
+    import httpx
+
+    motore = {"kv": "int8", "quant": "NVFP4", "commit": "a4c", "spec": 16}
+    corpi = {"/v1/models": {"data": [{"id": "glimmer-1.5"}]}, "/props": {"version": "0.10.0"}}
+
+    def get(url: str, **_: Any) -> httpx.Response:
+        via = url.removeprefix("http://x")
+        corpo = {"engine": motore, "live": {"kv": {"spec": 99}}} if via == "/metrics" else corpi.get(via)
+        return httpx.Response(200 if corpo else 404, json=corpo or {}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", get)
+    monkeypatch.setattr(e1, "_git", lambda *a: "")
+    monkeypatch.setattr(e1.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout="sha256:x"))
+    prima = e1.congelato(("reti",), "http://x", "img", e1.BRACCI)
+    assert prima["server"]["/metrics"] == motore
+    motore["kv"] = "fp16"
+    assert e1.differenze(prima, e1.congelato(("reti",), "http://x", "img", e1.BRACCI)) == ["server"]
+
+
 def test_se_manca_il_tempo_non_si_aspetta_il_server(monkeypatch):
     monkeypatch.setattr(e1, "libero", lambda api: pytest.fail("non va interrogato"))
     assert e1._aspetta("x", datetime.fromisoformat("2026-01-01T00:00")) is False
