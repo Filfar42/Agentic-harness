@@ -1,0 +1,13 @@
+{
+ "parte": "holdout",
+ "quota_del_prompt_in_letture_che_non_servono_piu": 0.0744,
+ "ic95": [
+  0.021,
+  0.1171
+ ],
+ "tetto_sul_tempo_totale": 0.0396,
+ "tetto_ic95": [
+  0.0112,
+  0.0623
+ ]
+}

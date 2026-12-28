@@ -1,0 +1,58 @@
+{
+ "parte": "holdout",
+ "file_successivo": {
+  "scelte": 669,
+  "file_mai_toccato_prima": 170,
+  "piu_recente": {
+   "richiamo@1": 0.48,
+   "richiamo@2": 0.652,
+   "richiamo@3": 0.746,
+   "ic95@1": [
+    0.35940409683426444,
+    0.7094594594594594
+   ]
+  },
+  "piu_toccato": {
+   "richiamo@1": 0.469,
+   "richiamo@2": 0.644,
+   "richiamo@3": 0.767,
+   "ic95@1": [
+    0.3407821229050279,
+    0.7331460674157303
+   ]
+  },
+  "nominato_nell_ultimo_esito": {
+   "richiamo@1": 0.501,
+   "richiamo@2": 0.682,
+   "richiamo@3": 0.762,
+   "ic95@1": [
+    0.3935018050541516,
+    0.7027027027027027
+   ]
+  }
+ },
+ "argomenti": {
+  "quota_dei_caratteri_generati": {
+   "pensiero": 0.7816,
+   "argomenti_di_scrittura": 0.1735,
+   "altri_argomenti": 0.0368,
+   "risposta": 0.0082
+  },
+  "argomenti_rifiutati_dallo_schema": 0,
+  "chiamate": 2462,
+  "verifiche": 623,
+  "verifiche_gia_lanciate_uguali_nel_turno": 0.18
+ },
+ "cache_glimmer_tutte_le_sessioni": {
+  "chiamate": 1148,
+  "ms_per_token_letto": 0.229,
+  "passi_con_cache_vuota": 0.2,
+  "passi_con_in_cache_solo_la_testa": 0.664,
+  "tetto_se_si_rileggesse_solo_il_nuovo": 0.531,
+  "ic95": [
+   0.453947399615431,
+   0.6218509003146354
+  ],
+  "quota_risparmiata_ogni_1000_token_di_schema_tolti": 0.00361
+ }
+}

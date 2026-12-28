@@ -1,0 +1,55 @@
+{
+ "holdout": true,
+ "triage_errori": {
+  "classi": {
+   "cambia": 99,
+   "correggi": 29
+  },
+  "famiglie": 4,
+  "piu_frequente": {
+   "n": 128,
+   "accuratezza": 0.7734,
+   "ic95": [
+    0.6762,
+    0.8468
+   ],
+   "richiamo@2": 1.0,
+   "richiamo@3": 1.0,
+   "ece": 0.0476,
+   "copertura_a_precisione_0.8": 0.9141,
+   "copertura_a_precisione_0.9": 0.2578,
+   "copertura_a_precisione_0.95": 0.0,
+   "microsecondi": 0.0383
+  },
+  "regole": {
+   "n": 128,
+   "accuratezza": 0.2812,
+   "ic95": [
+    0.2097,
+    0.3719
+   ],
+   "richiamo@2": 0.9453,
+   "richiamo@3": 1.0,
+   "ece": 0.4531,
+   "copertura_a_precisione_0.8": 0.1562,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "microsecondi": 13.1125
+  },
+  "lineare": {
+   "n": 128,
+   "accuratezza": 0.8125,
+   "ic95": [
+    0.7204,
+    0.8797
+   ],
+   "richiamo@2": 0.9766,
+   "richiamo@3": 1.0,
+   "ece": 0.0848,
+   "copertura_a_precisione_0.8": 1.0,
+   "copertura_a_precisione_0.9": 0.2891,
+   "copertura_a_precisione_0.95": 0.2266,
+   "microsecondi": 9.3133
+  }
+ }
+}

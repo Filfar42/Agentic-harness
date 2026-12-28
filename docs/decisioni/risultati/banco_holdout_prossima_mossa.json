@@ -1,0 +1,76 @@
+{
+ "holdout": true,
+ "prossima_mossa": {
+  "classi": {
+   "scrivi": 623,
+   "leggi": 622,
+   "verifica": 615,
+   "piano": 129,
+   "cerca": 82,
+   "esegui": 43,
+   "chiudi": 40,
+   "altro": 23
+  },
+  "famiglie": 4,
+  "piu_frequente": {
+   "n": 2177,
+   "accuratezza": 0.2862,
+   "ic95": [
+    0.1865,
+    0.398
+   ],
+   "richiamo@2": 0.5687,
+   "richiamo@3": 0.8544,
+   "ece": 0.0047,
+   "copertura_a_precisione_0.8": 0.0,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "microsecondi": 0.0537
+  },
+  "regole": {
+   "n": 2177,
+   "accuratezza": 0.4699,
+   "ic95": [
+    0.3892,
+    0.5561
+   ],
+   "richiamo@2": 0.6803,
+   "richiamo@3": 0.8558,
+   "ece": 0.1043,
+   "copertura_a_precisione_0.8": 0.0184,
+   "copertura_a_precisione_0.9": 0.0138,
+   "copertura_a_precisione_0.95": 0.0,
+   "microsecondi": 1.7899
+  },
+  "lineare": {
+   "n": 2177,
+   "accuratezza": 0.4938,
+   "ic95": [
+    0.4309,
+    0.5793
+   ],
+   "richiamo@2": 0.7051,
+   "richiamo@3": 0.8218,
+   "ece": 0.0352,
+   "copertura_a_precisione_0.8": 0.1272,
+   "copertura_a_precisione_0.9": 0.0096,
+   "copertura_a_precisione_0.95": 0.0,
+   "microsecondi": 13.0034
+  },
+  "bigramma": {
+   "n": 2177,
+   "accuratezza": 0.5131,
+   "ic95": [
+    0.4386,
+    0.5716
+   ],
+   "richiamo@2": 0.7474,
+   "richiamo@3": 0.8613,
+   "ece": 0.0638,
+   "copertura_a_precisione_0.8": 0.1562,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "microsecondi": 1.1919
+  }
+ }
+}
