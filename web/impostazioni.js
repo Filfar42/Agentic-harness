@@ -346,6 +346,13 @@ const IMP_SEZIONI = [
             cerca: 'controllo_regole regole richiesta test copertura riferimento confronto',
           },
           {
+            k: 'confronto_automatico', tipo: 'interruttore', etichetta: 'Confronto automatico col programma vero',
+            descr: 'Solo nel profilo capace, in Docker. Se la richiesta dice "identico a X" e X è nella '
+              + 'sandbox, prima di chiudere l\'harness genera migliaia di casi, li passa al codice e a X, '
+              + 'e il modello riceve le differenze. Non ancora misurato: costa una o più letture.',
+            cerca: 'confronto_automatico confronto differenze casi generati riferimento programma vero',
+          },
+          {
             k: 'strumenti_ricchi', tipo: 'interruttore', etichetta: 'Processi in background e indice dei simboli',
             descr: 'Due tool in più: processo (server e worker con un nome, fino a 4, con il loro log) '
               + 'e simboli (dove è definita una funzione, chi la usa, cosa c\'è in un file).',

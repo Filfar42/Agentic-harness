@@ -8,6 +8,7 @@ secco senza un browser.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -45,6 +46,7 @@ from . import libreria
 from . import pensiero
 from . import regia_pensiero as regia
 from .ciclo import specifica as specifica_mod
+from .ciclo import confronto as confronto_mod
 from .ciclo import regole as regole_mod
 from .ciclo import test_partenza as test_partenza_mod
 from . import spec_delega as spec_delega_mod
@@ -780,6 +782,9 @@ def run_turn(
     # Le regole della richiesta senza un test, e i valori attesi chiesti al
     # programma preso a modello (``core/ciclo/regole.py``). Solo nel "capace".
     controllo_regole: bool = False,
+    # Il confronto con quel programma lo scrive e lo gioca l'harness
+    # (``core/ciclo/confronto.py``). Solo nel "capace".
+    confronto_automatico: bool = False,
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -817,6 +822,7 @@ def run_turn(
         livello_pensiero_fisso=livello_pensiero_fisso,
         test_sul_codice_di_partenza=test_sul_codice_di_partenza,
         controllo_regole=controllo_regole,
+        confronto_automatico=confronto_automatico,
     )
     yield from turno.esegui()
 
@@ -887,6 +893,10 @@ class _Turno:
         self.test_sul_codice_di_partenza = bool(kw.get("test_sul_codice_di_partenza"))
         self.partenza: test_partenza_mod.Partenza | None = None
         self.riferimento: regole_mod.Riferimento | None = None
+        self.confronto_automatico = (
+            bool(kw.get("confronto_automatico")) and self.profilo.confronto_automatico)
+        self.confronto: confronto_mod.Confronto | None = None
+        self.confronto_visto = ""      # l'impronta del codice gia' confrontato
         # Il profilo spegne alcune reti: qui si combinano con gli interruttori
         # delle impostazioni, cosi' il resto del ciclo legge un flag solo.
         self.profilo = profilo_mod.risolvi(kw.get("profilo"))
@@ -1345,8 +1355,8 @@ class _Turno:
     def _cerca_riferimento(self) -> Iterator[AgentEvent]:
         """Prima del primo passo: se c'e' un programma modello, si dice subito."""
         ctx = self.tool_ctx
-        if (not self.controllo_regole or ctx.sandbox != "docker" or ctx.readonly_request
-                or ctx.perimetro is not None):
+        if (not (self.controllo_regole or self.confronto_automatico) or ctx.sandbox != "docker"
+                or ctx.readonly_request or ctx.perimetro is not None):
             return
 
         def disponibile(comando: str) -> bool:
@@ -1364,11 +1374,59 @@ class _Turno:
             return
         self.riferimento = rif
         self.conta("riferimento")
+        if not self.controllo_regole:
+            return
         self.ui_messages.append({
             "role": "user", "hidden": True, "rete": "riferimento",
             "content": regole_mod.NOTA_RIFERIMENTO.format(nome=rif.nome, come=rif.come)})
         yield AvvisoHarness(f"La richiesta prende a modello {rif.nome}, che nella sandbox c'e': "
                             "i valori attesi si chiedono a lui.")
+
+    def _confronta(self) -> str:
+        """La nota con le differenze dal programma vero, o vuoto se non c'e' niente da dire."""
+        rif, base = self.riferimento, self.tool_ctx.base
+        if not self.confronto_automatico or rif is None:
+            return ""
+        sorgenti = {}
+        for f in self._file_di_codice_scritti():
+            if f.endswith(".py") and not looks_like_test_file(f) and (base / f).is_file():
+                sorgenti[f] = (base / f).read_text(encoding="utf-8", errors="replace")
+        impronta = hashlib.sha256(json.dumps(sorgenti, sort_keys=True).encode()).hexdigest()
+        if not sorgenti or impronta == self.confronto_visto:
+            return ""
+        ctx, prima = self.tool_ctx, self.confronto_visto
+        self.confronto_visto = impronta
+
+        def scrivi(testo: str) -> None:
+            (base / confronto_mod.FILE).parent.mkdir(parents=True, exist_ok=True)
+            (base / confronto_mod.FILE).write_text(testo, encoding="utf-8", newline="\n")
+
+        def esegui(argomenti: str) -> tuple[int, str]:
+            r = sandbox_mod.run(
+                f"python3 {confronto_mod.FILE} {argomenti}", ctx.workspace,
+                timeout_s=confronto_mod.MAX_SECONDI + 30, image=ctx.docker_image,
+                network=ctx.sandbox_network, ports=ctx.preview_ports)
+            return r.returncode, f"{r.stdout}\n{r.stderr}"
+
+        try:
+            if self.confronto is None and not prima:
+                self.confronto = confronto_mod.prepara(
+                    last_user_request(self.ui_messages), rif, sorgenti,
+                    backend=self.backend.scope("confronto"), params=self.params,
+                    scrivi=scrivi, esegui=esegui, should_stop=self.should_stop)
+                if self.confronto is None:
+                    self.conta("confronto_inutilizzabile")
+            c = self.confronto
+            if c is None or c.giri >= confronto_mod.MAX_GIRI or self.stopped():
+                return ""
+            esito = confronto_mod.gioca(c, scrivi=scrivi, esegui=esegui)
+        except (OSError, sandbox_mod.SandboxError):
+            logger.exception("Confronto automatico non riuscito")
+            return ""
+        if not esito or not esito.get("diversi"):
+            return ""
+        self.conta("confronto_diverso")
+        return confronto_mod.nota(c, esito)
 
     def _sorgenti_del_turno(self) -> list[str]:
         """Prove e test su disco, piu' il codice passato ai tool in questo turno."""
@@ -2094,6 +2152,17 @@ class _Turno:
                                     riaperta=riaperta)
                 self.conta("controprova")
                 return PROSSIMO
+
+        differenze = self._confronta() if (
+            step < self.max_steps and self.verification.stato() == "verde") else ""
+        if differenze:
+            riaperta = _riaperta(answer, "confronto")
+            _registra_il_detto(ui_messages, reasoning, answer, riaperta)
+            ui_messages.append({"role": "user", "hidden": True, "rete": "confronto",
+                                "content": differenze + (RIAPERTA_SUFFISSO if riaperta else "")})
+            yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False,
+                                riaperta=riaperta)
+            return PROSSIMO
 
         # Chi chiude senza un piano arriva qui e non ai controlli di chiusura.
         voci = self._voci_regole()[0] if (

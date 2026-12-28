@@ -533,6 +533,11 @@ DEFAULTS: dict[str, Any] = {
     # richieste lunghe. Spento finche' E1 non dice se serve
     # (docs/esperimenti/E1_REGOLE_E_PROGRAMMA_VERO.md). Vedi ``core/ciclo/regole.py``.
     "controllo_regole": False,
+    # Se la richiesta prende a modello un programma che nella sandbox c'e', a
+    # chiusura l'harness genera i casi, li passa al codice e al programma e torna
+    # al modello le differenze. Solo nel profilo "capace". Spento finche' non e'
+    # stato misurato con un modello vero. Vedi ``core/ciclo/confronto.py``.
+    "confronto_automatico": False,
     # ``processo`` (server e worker in background con un nome) e ``simboli``
     # (definizioni, usi, elenco). Vedi ``core/strumenti/processi.py`` e
     # ``core/strumenti/simboli.py``.

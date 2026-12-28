@@ -65,7 +65,15 @@ Il modello aveva pensato "Reader ignores quoting", senza provarlo. Poi ha costru
 
 ## Raccomandazione
 
-1. **Tenere A e C**, già su `main`.
-2. **Lasciare B spento** finché non finisce l'esperimento dedicato, che lo prova da solo.
-3. **Far generare all'harness i casi del confronto**, combinando tutte le opzioni nominate nella richiesta, invece di lasciarli scegliere al modello. È il passo che attacca direttamente l'errore visto qui e in TETTO.
-4. **Non arrendersi quando i comandi arrivano come testo**: è costato 3 tentativi, tutti persi per intero.
+1. **Tenere A**, attiva su `main`.
+2. **B e C sono su `main` ma spente**, perché dipendono dallo stesso interruttore (`controllo_regole`). Vanno lasciate così finché non finisce E1, che le prova insieme contro la versione senza. Se E1 è positivo si accendono tutte e due.
+3. **Far generare all'harness i casi del confronto**, invece di lasciarli scegliere al modello. È il passo che attacca direttamente l'errore visto qui e in TETTO.
+4. **Riconoscere le chiamate tagliate.** I comandi "scritti come testo" erano in realtà comandi troppo lunghi, tagliati dal limite di token: 32 su 32 nei turni registrati, 14 dei quali perché glimmer ripeteva lo stesso pezzo all'infinito. L'harness ne dava una causa sbagliata e dopo due solleciti chiudeva il turno.
+
+## Che cosa è pronto (28 dicembre, sera)
+
+I punti 3 e 4 sono sul ramo `claude/project-thread-vr48tk`, non su `main`, e **non sono ancora stati provati con glimmer**.
+
+- **Confronto automatico** (`core/ciclo/confronto.py`, interruttore `confronto_automatico`, spento). Una lettura che non vede il codice scrive il generatore; l'harness misura quali opzioni nominate nella richiesta non compaiono mai, anche per singola funzione, e le richiede; poi confronta 4.000 casi e torna al modello i più corti fra i diversi, al massimo tre volte.
+- **Prova sui 6 lavori `csvmini` registrati**, con un generatore scritto da me e volutamente cieco su `quoting` in lettura: l'harness si accorge che manca. Trova differenze nei 4 lavori con risultati sbagliati e nessuna negli altri 2, dei quali uno è al pieno e l'altro è solo troppo lento.
+- **Da misurare:** se glimmer sa scrivere un generatore usabile, e se vedere le differenze lo porta al pieno.

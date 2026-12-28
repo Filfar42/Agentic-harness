@@ -475,6 +475,7 @@ MOTIVI_RIAPERTURA = {
     "pensiero": "il ragionamento e' stato interrotto",
     "revisione": "il revisore ha trovato casi limite che falliscono",
     "controprova": "una controprova isolata ha trovato un possibile caso limite",
+    "confronto": "il risultato e' diverso da quello del programma preso a modello",
     "attesa_comandi": "ci sono comandi ancora in corso in background",
 }
 

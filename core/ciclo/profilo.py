@@ -82,6 +82,8 @@ class ProfiloAgente:
     revisore: bool = False
     # Le regole della richiesta senza un test (``core/ciclo/regole.py``).
     controllo_regole: bool = False
+    # Il confronto col programma vero scritto dall'harness (``core/ciclo/confronto.py``).
+    confronto_automatico: bool = False
 
     @property
     def reti_spente(self) -> frozenset[str]:
@@ -105,6 +107,7 @@ PROFILO_CAPACE = ProfiloAgente(
     solo_verifiche_vere=True,
     revisore=True,
     controllo_regole=True,
+    confronto_automatico=True,
 )
 
 _PER_NOME = {GUIDATO: PROFILO_GUIDATO, CAPACE: PROFILO_CAPACE}
