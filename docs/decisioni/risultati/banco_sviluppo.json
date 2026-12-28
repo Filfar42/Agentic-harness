@@ -1,0 +1,255 @@
+{
+ "holdout": false,
+ "prossima_mossa": {
+  "classi": {
+   "scrivi": 1070,
+   "verifica": 871,
+   "leggi": 857,
+   "piano": 360,
+   "esegui": 182,
+   "cerca": 173,
+   "chiudi": 134,
+   "altro": 31
+  },
+  "famiglie": 19,
+  "piu_frequente": {
+   "n": 3678,
+   "accuratezza": 0.2909,
+   "ic95": [
+    0.2497,
+    0.3352
+   ],
+   "richiamo@2": 0.4562,
+   "richiamo@3": 0.7607,
+   "ece": 0.0821,
+   "copertura_a_precisione_0.8": 0.0,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "microsecondi": 0.6799
+  },
+  "regole": {
+   "n": 3678,
+   "accuratezza": 0.3771,
+   "ic95": [
+    0.3349,
+    0.4221
+   ],
+   "richiamo@2": 0.6351,
+   "richiamo@3": 0.7722,
+   "ece": 0.1149,
+   "copertura_a_precisione_0.8": 0.0,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "microsecondi": 2.5165
+  },
+  "lineare": {
+   "n": 3678,
+   "accuratezza": 0.4263,
+   "ic95": [
+    0.3975,
+    0.4589
+   ],
+   "richiamo@2": 0.6275,
+   "richiamo@3": 0.7583,
+   "ece": 0.0472,
+   "copertura_a_precisione_0.8": 0.0,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "microsecondi": 16.0729
+  },
+  "bigramma": {
+   "n": 3678,
+   "accuratezza": 0.3692,
+   "ic95": [
+    0.3228,
+    0.4139
+   ],
+   "richiamo@2": 0.6446,
+   "richiamo@3": 0.7762,
+   "ece": 0.0772,
+   "copertura_a_precisione_0.8": 0.0,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "microsecondi": 2.2498
+  }
+ },
+ "passo_leggero": {
+  "classi": {
+   "pesante": 1961,
+   "leggero": 1717
+  },
+  "famiglie": 19,
+  "piu_frequente": {
+   "n": 3678,
+   "accuratezza": 0.5332,
+   "ic95": [
+    0.4759,
+    0.5891
+   ],
+   "richiamo@2": 1.0,
+   "richiamo@3": 1.0,
+   "ece": 0.1421,
+   "copertura_a_precisione_0.8": 0.0,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "auc": 0.3617,
+   "microsecondi": 0.7081
+  },
+  "regole": {
+   "n": 3678,
+   "accuratezza": 0.5601,
+   "ic95": [
+    0.5302,
+    0.5911
+   ],
+   "richiamo@2": 1.0,
+   "richiamo@3": 1.0,
+   "ece": 0.0707,
+   "copertura_a_precisione_0.8": 0.0,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "auc": 0.5475,
+   "microsecondi": 2.7114
+  },
+  "lineare": {
+   "n": 3678,
+   "accuratezza": 0.5843,
+   "ic95": [
+    0.5528,
+    0.6142
+   ],
+   "richiamo@2": 1.0,
+   "richiamo@3": 1.0,
+   "ece": 0.0491,
+   "copertura_a_precisione_0.8": 0.0,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "auc": 0.5908,
+   "microsecondi": 8.345
+  },
+  "bigramma": {
+   "n": 3678,
+   "accuratezza": 0.5413,
+   "ic95": [
+    0.4901,
+    0.5933
+   ],
+   "richiamo@2": 1.0,
+   "richiamo@3": 1.0,
+   "ece": 0.1337,
+   "copertura_a_precisione_0.8": 0.0,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "auc": 0.4545,
+   "microsecondi": 1.8004
+  }
+ },
+ "contesto_da_tenere": {
+  "classi": {
+   "serve": 649,
+   "non serve": 322
+  },
+  "famiglie": 17,
+  "piu_frequente": {
+   "n": 971,
+   "accuratezza": 0.6684,
+   "ic95": [
+    0.5441,
+    0.7653
+   ],
+   "richiamo@2": 1.0,
+   "richiamo@3": 1.0,
+   "ece": 0.247,
+   "copertura_a_precisione_0.8": 0.0,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "auc": 0.2864,
+   "microsecondi": 0.5176
+  },
+  "regole": {
+   "n": 971,
+   "accuratezza": 0.7848,
+   "ic95": [
+    0.7139,
+    0.833
+   ],
+   "richiamo@2": 1.0,
+   "richiamo@3": 1.0,
+   "ece": 0.1191,
+   "copertura_a_precisione_0.8": 0.9217,
+   "copertura_a_precisione_0.9": 0.0556,
+   "copertura_a_precisione_0.95": 0.0525,
+   "auc": 0.7829,
+   "microsecondi": 0.6601
+  },
+  "lineare": {
+   "n": 971,
+   "accuratezza": 0.7405,
+   "ic95": [
+    0.6812,
+    0.7989
+   ],
+   "richiamo@2": 1.0,
+   "richiamo@3": 1.0,
+   "ece": 0.1154,
+   "copertura_a_precisione_0.8": 0.1565,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "auc": 0.772,
+   "microsecondi": 5.3295
+  }
+ },
+ "triage_errori": {
+  "classi": {
+   "cambia": 234,
+   "correggi": 50,
+   "riprova": 1
+  },
+  "famiglie": 16,
+  "piu_frequente": {
+   "n": 285,
+   "accuratezza": 0.8211,
+   "ic95": [
+    0.7546,
+    0.8792
+   ],
+   "richiamo@2": 0.9965,
+   "richiamo@3": 0.9965,
+   "ece": 0.0741,
+   "copertura_a_precisione_0.8": 1.0,
+   "copertura_a_precisione_0.9": 0.0,
+   "copertura_a_precisione_0.95": 0.0,
+   "microsecondi": 0.4368
+  },
+  "regole": {
+   "n": 285,
+   "accuratezza": 0.2421,
+   "ic95": [
+    0.1751,
+    0.3208
+   ],
+   "richiamo@2": 0.993,
+   "richiamo@3": 1.0,
+   "ece": 0.4684,
+   "copertura_a_precisione_0.8": 0.0912,
+   "copertura_a_precisione_0.9": 0.0807,
+   "copertura_a_precisione_0.95": 0.0772,
+   "microsecondi": 10.5632
+  },
+  "lineare": {
+   "n": 285,
+   "accuratezza": 0.8035,
+   "ic95": [
+    0.7347,
+    0.866
+   ],
+   "richiamo@2": 0.993,
+   "richiamo@3": 0.9965,
+   "ece": 0.0303,
+   "copertura_a_precisione_0.8": 1.0,
+   "copertura_a_precisione_0.9": 0.6877,
+   "copertura_a_precisione_0.95": 0.4035,
+   "microsecondi": 10.3004
+  }
+ }
+}

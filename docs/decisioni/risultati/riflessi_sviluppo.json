@@ -1,0 +1,50 @@
+{
+ "parte": "sviluppo",
+ "verifica_automatica": {
+  "scatti": 741,
+  "passo_dopo_e_una_verifica": 0.5398110661268556,
+  "passo_dopo_e_la_stessa_verifica": 0.1417004048582996,
+  "secondi_spesi": 1626.1,
+  "secondi_risparmiati_se_identica": 1216.87958065033,
+  "netto_se_basta_la_stessa": {
+   "quota": -0.004995788574176562,
+   "ic95": [
+    -0.014285211490469076,
+    0.0023483189484451027
+   ]
+  },
+  "netto_se_bastasse_qualunque_verifica": {
+   "quota": 0.03902828310399428,
+   "ic95": [
+    0.02636487716893602,
+    0.05178766111524357
+   ]
+  }
+ },
+ "prelettura": {
+  "turni_che_iniziano_leggendo": 61,
+  "file_letti_all_inizio": 325,
+  "di_cui_nominati_nella_richiesta": 0.3476923076923077,
+  "passi_iniziali_mediana": 1,
+  "passi_tolti": 41,
+  "quota": 8.925832930105595e-05,
+  "ic95": [
+   0.0,
+   0.00025327599526726657
+  ]
+ },
+ "spunta_insieme": {
+  "passi": 246,
+  "passi_senza_pensiero": 52,
+  "quota_massima": 0.06526396908726749,
+  "ic95": [
+   0.05181921446001833,
+   0.08011664735066643
+  ],
+  "quota_prudente": 0.004795031229724035,
+  "ic95_prudente": [
+   0.003138872674871131,
+   0.006939608605094143
+  ]
+ }
+}

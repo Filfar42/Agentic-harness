@@ -27,3 +27,6 @@ ziln0aV3
 
 # Uscite consegnate dall'app di Claude: file di lavoro, non sorgenti.
 Claude outputs/
+
+# Tracce estratte per la campagna sulle decisioni: contengono conversazioni vere.
+dati_decisioni/

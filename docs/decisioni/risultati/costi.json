@@ -1,0 +1,162 @@
+{
+ "inferenza": {
+  "gguf-ollama": {
+   "chiamate": 461,
+   "ore": 1.41,
+   "quota_per_scopo": {
+    "compaction": 0.0363,
+    "final_summary": 0.0102,
+    "main": 0.9238,
+    "memory_extract": 0.0297
+   },
+   "main_prefill": 0.2142,
+   "main_scrittura": 0.6995,
+   "token_prompt_dalla_cache": 0.772,
+   "schemi_token_mediana": 4089,
+   "prompt_token_mediana": 25179,
+   "passi_leggeri": {
+    "definizione": "meno di 200 token generati",
+    "quota_passi": 0.301,
+    "quota_tempo": 0.0828,
+    "ic95": [
+     0.054,
+     0.1167
+    ],
+    "di_cui_prefill": 0.0484,
+    "di_cui_scrittura": 0.0314
+   }
+  },
+  "glimmer-1.5": {
+   "chiamate": 1287,
+   "ore": 4.3,
+   "quota_per_scopo": {
+    "compaction": 0.0165,
+    "main": 0.9411,
+    "memory_extract": 0.0159,
+    "revisore": 0.0265
+   },
+   "main_prefill": 0.532,
+   "main_scrittura": 0.3247,
+   "token_prompt_dalla_cache": 0.403,
+   "schemi_token_mediana": 5389.0,
+   "prompt_token_mediana": 37360.0,
+   "passi_leggeri": {
+    "definizione": "meno di 200 token generati",
+    "quota_passi": 0.512,
+    "quota_tempo": 0.2886,
+    "ic95": [
+     0.2258,
+     0.3712
+    ],
+    "di_cui_prefill": 0.2201,
+    "di_cui_scrittura": 0.0236
+   }
+  },
+  "qwen4": {
+   "chiamate": 1041,
+   "ore": 0.96,
+   "quota_per_scopo": {
+    "compaction": 0.0271,
+    "delegate": 0.0008,
+    "lavoratore": 0.0075,
+    "main": 0.9376,
+    "memory_extract": 0.0141,
+    "revisore": 0.013
+   },
+   "main_prefill": 0.3856,
+   "main_scrittura": 0.534,
+   "token_prompt_dalla_cache": 0.248,
+   "schemi_token_mediana": 5364,
+   "prompt_token_mediana": 27372,
+   "passi_leggeri": {
+    "definizione": "meno di 200 token generati",
+    "quota_passi": 0.27,
+    "quota_tempo": 0.136,
+    "ic95": [
+     0.1063,
+     0.1766
+    ],
+    "di_cui_prefill": 0.1044,
+    "di_cui_scrittura": 0.0276
+   }
+  },
+  "qwen4:latest": {
+   "chiamate": 1,
+   "ore": 0.0,
+   "quota_per_scopo": {
+    "main": 1.0
+   },
+   "main_prefill": 0.1868,
+   "main_scrittura": 0.3941,
+   "token_prompt_dalla_cache": 0.0,
+   "schemi_token_mediana": 4089,
+   "prompt_token_mediana": 12434,
+   "passi_leggeri": {
+    "definizione": "meno di 200 token generati",
+    "quota_passi": 0.0,
+    "quota_tempo": 0.0,
+    "ic95": [
+     0.0,
+     0.0
+    ],
+    "di_cui_prefill": 0.0,
+    "di_cui_scrittura": 0.0
+   }
+  }
+ },
+ "turni_che_usano_il_tool": {
+  "run_command": 115,
+  "manage_plan": 108,
+  "read_file": 99,
+  "write_file": 94,
+  "edit_file": 88,
+  "read_files": 74,
+  "edit_files": 72,
+  "search_files": 50,
+  "list_files": 27,
+  "script": 12,
+  "processo": 6,
+  "preview": 5,
+  "ask_user_question": 4,
+  "manage_notes": 4,
+  "sculta": 3,
+  "lavoratore": 2,
+  "esplora": 1,
+  "web_search": 1
+ },
+ "turni": 136,
+ "chiusura": {
+  "corse_giudicate": 55,
+  "riuscite": 12,
+  "dichiarate_verdi": 41,
+  "dichiarate_verdi_ma_sbagliate": 31,
+  "quota_tempo_dopo_il_primo_verde_mediana": 0.6541988369647949,
+  "auc": {
+   "verde": {
+    "fra_compiti": 0.5813953488372093,
+    "dentro_il_compito": 0.5862068965517241,
+    "coppie": 29
+   },
+   "finito": {
+    "fra_compiti": 0.5562015503875969,
+    "dentro_il_compito": 0.4482758620689655,
+    "coppie": 29
+   },
+   "passi": {
+    "fra_compiti": 0.34011627906976744,
+    "dentro_il_compito": 0.8275862068965517,
+    "coppie": 29
+   },
+   "secondi": {
+    "fra_compiti": 0.35658914728682173,
+    "dentro_il_compito": 0.7586206896551724,
+    "coppie": 29
+   },
+   "verifiche": {
+    "fra_compiti": 0.2441860465116279,
+    "dentro_il_compito": 0.5172413793103449,
+    "coppie": 29
+   }
+  }
+ }
+}

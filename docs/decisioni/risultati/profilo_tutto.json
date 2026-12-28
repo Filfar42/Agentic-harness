@@ -1,0 +1,210 @@
+{
+ "parte": "tutto",
+ "turni": 136,
+ "passi": 5855,
+ "chiamate_per_passo": {
+  "0": 174,
+  "1": 5296,
+  "2": 347,
+  "3": 20,
+  "4": 18
+ },
+ "tool": {
+  "run_command": 2600,
+  "read_file": 915,
+  "edit_file": 503,
+  "manage_plan": 497,
+  "read_files": 469,
+  "write_file": 394,
+  "edit_files": 345,
+  "search_files": 271,
+  "script": 46,
+  "list_files": 34,
+  "processo": 22,
+  "sculta": 15,
+  "manage_notes": 12,
+  "ask_user_question": 5,
+  "preview": 5,
+  "lavoratore": 2,
+  "esplora": 1,
+  "web_search": 1
+ },
+ "mosse": {
+  "leggi": 1783,
+  "scrivi": 1752,
+  "verifica": 1507,
+  "piano": 497,
+  "cerca": 305,
+  "esegui": 230,
+  "altro": 58,
+  "domanda": 5
+ },
+ "tempi": {
+  "tempo_modello_s": 118098,
+  "tempo_tool_s": 6691,
+  "tool_s_per_categoria": {
+   "verifica": 3640,
+   "esegui": 1892,
+   "scrivi": 767,
+   "leggi": 272,
+   "altro": 108,
+   "cerca": 11,
+   "piano": 0,
+   "domanda": 0
+  },
+  "per_categoria": {
+   "scrivi": {
+    "passi": 1680,
+    "quota_tempo": 0.4853,
+    "p50_s": 20.9,
+    "p95_s": 110.2
+   },
+   "verifica": {
+    "passi": 1456,
+    "quota_tempo": 0.148,
+    "p50_s": 9.1,
+    "p95_s": 28.9
+   },
+   "leggi": {
+    "passi": 1379,
+    "quota_tempo": 0.1227,
+    "p50_s": 5.3,
+    "p95_s": 37.7
+   },
+   "piano": {
+    "passi": 433,
+    "quota_tempo": 0.1047,
+    "p50_s": 11.8,
+    "p95_s": 128.8
+   },
+   "nessun tool": {
+    "passi": 171,
+    "quota_tempo": 0.0564,
+    "p50_s": 14.7,
+    "p95_s": 224.3
+   },
+   "cerca": {
+    "passi": 239,
+    "quota_tempo": 0.0365,
+    "p50_s": 11.7,
+    "p95_s": 65.8
+   },
+   "esegui": {
+    "passi": 224,
+    "quota_tempo": 0.0352,
+    "p50_s": 12.3,
+    "p95_s": 66.1
+   },
+   "altro": {
+    "passi": 39,
+    "quota_tempo": 0.0037,
+    "p50_s": 4.7,
+    "p95_s": 44.1
+   },
+   "piano+verifica": {
+    "passi": 13,
+    "quota_tempo": 0.0016,
+    "p50_s": 11.0,
+    "p95_s": 34.8
+   },
+   "piano+scrivi": {
+    "passi": 10,
+    "quota_tempo": 0.0012,
+    "p50_s": 11.6,
+    "p95_s": 27.1
+   },
+   "cerca+leggi": {
+    "passi": 23,
+    "quota_tempo": 0.0009,
+    "p50_s": 3.7,
+    "p95_s": 10.3
+   },
+   "leggi+piano": {
+    "passi": 8,
+    "quota_tempo": 0.0007,
+    "p50_s": 10.6,
+    "p95_s": 18.3
+   },
+   "leggi+verifica": {
+    "passi": 16,
+    "quota_tempo": 0.0006,
+    "p50_s": 3.4,
+    "p95_s": 12.1
+   },
+   "domanda": {
+    "passi": 4,
+    "quota_tempo": 0.0005,
+    "p50_s": 14.6,
+    "p95_s": 24.3
+   }
+  }
+ },
+ "concentrazione": {
+  "quota_tempo_10pct_passi_piu_lunghi": 0.467,
+  "quota_tempo_meta_piu_corta": 0.134,
+  "testo_generato": {
+   "pensiero": 0.74,
+   "risposta": 0.029,
+   "argomenti": 0.231
+  }
+ },
+ "tetti": {
+  "letture_accorpabili": {
+   "passi": 667,
+   "quota_tempo_modello": 0.04874349781360137,
+   "ic95": [
+    0.034911431087440575,
+    0.06461788698226868
+   ]
+  },
+  "verifica_ripetuta_identica": {
+   "passi": 114,
+   "quota_tempo_modello": 0.00875245405671982,
+   "ic95": [
+    0.006429370541694801,
+    0.011296396300998084
+   ]
+  },
+  "verifica_dopo_scrittura": {
+   "passi": 832,
+   "quota_tempo_modello": 0.07396638618212283,
+   "ic95": [
+    0.06339009304271197,
+    0.0844744808642661
+   ]
+  },
+  "piano_scritto": {
+   "passi": 87,
+   "quota_tempo_modello": 0.04510738704248485,
+   "ic95": [
+    0.032468920161649144,
+    0.06052504590353175
+   ]
+  },
+  "piano_spuntato": {
+   "passi": 353,
+   "quota_tempo_modello": 0.05960153756416131,
+   "ic95": [
+    0.04819584792086699,
+    0.07139122034403597
+   ]
+  },
+  "piano_spuntato_senza_pensare": {
+   "passi": 77,
+   "quota_tempo_modello": 0.005283564545895698,
+   "ic95": [
+    0.0038643104103033205,
+    0.007010136307280512
+   ]
+  },
+  "lettura_ripetuta": {
+   "passi": 70,
+   "quota_tempo_modello": 0.006289392989063501,
+   "ic95": [
+    0.0031695386672789213,
+    0.0099010053711701
+   ]
+  },
+  "passi_solo_verifica": 1470
+ }
+}
