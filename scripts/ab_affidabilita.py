@@ -45,7 +45,7 @@ MAX_SECONDI = 900
 SENZA = {"manage_memory", "preview", "processo", "sculta", "ask_user_question", "wiki_search"}
 
 
-def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None:
+def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path, scelte: str = "") -> None:
     """Un turno solo, dentro il processo figlio."""
     sys.path.insert(0, str(repo))
     import core
@@ -70,6 +70,15 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
             p.write_text(contenuto, encoding="utf-8", newline="\n")
         state.settings["workspace_dir"] = str(ws)
         schema = [t for t in state.tools_schema() if t["function"]["name"] not in SENZA]
+        extra: dict[str, Any] = {}
+        registro = None
+        if scelte:      # lo strato decisionale (docs/decisioni/): "ombra,verifica,strumenti"
+            from core.decisioni import turno as decisioni
+
+            if "strumenti" in scelte:
+                schema = decisioni.strumenti_del_turno(schema, c.richiesta)
+            strato = decisioni.DecisioniTurno(ombra="ombra" in scelte, verifica_automatica="verifica" in scelte)
+            registro, extra = strato.registro, {"decisioni": strato}
         nomi = [t["function"]["name"] for t in schema]
         ctx = tools.ToolContext(
             workspace=str(ws), sandbox="docker", docker_image=immagine, sandbox_network=False,
@@ -88,7 +97,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
                 system_prompt=profilo.prompt_per_watchdog(state.system_prompt(), False),
                 env_header=prompts.build_env_header(str(ws), tool_names=nomi, sandbox="docker"),
                 max_steps=MAX_PASSI, profilo="capace", revisore=True, livello_pensiero_fisso=True,
-                plan_gate=False, auto_preview=False, libreria_attiva=False, memoria_progetto=False,
+                plan_gate=False, auto_preview=False, libreria_attiva=False, memoria_progetto=False, **extra,
                 should_stop=lambda: time.perf_counter() - inizio > MAX_SECONDI,
             ):
                 if isinstance(ev, agent.ToolFinished):
@@ -129,6 +138,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
             "dice_fatto": bool(dichiara_completamento(risposta)),
             "riuscito": bool(giudizio["riuscito"]) and intatti, "test_intatti": intatti,
             "giudizio": giudizio["coda"], "solleciti": fine.usage.get("nudges", {}),
+            "decisioni": registro.righe if registro else [],
             "errori": errori, "traccia": traccia, "risposta": risposta[:3000],
             "consegna": (ws / c.modulo).read_text(encoding="utf-8", errors="replace")[:20000]
             if (ws / c.modulo).is_file() else "",
@@ -169,7 +179,7 @@ def lancia(args: argparse.Namespace) -> None:
                     proc = subprocess.run(
                         [sys.executable, str(QUI / "ab_affidabilita.py"), "--figlio", nome,
                          "--repo", str(bracci[braccio]), "--api", args.api, "--image", args.image,
-                         "--out", str(prova)],
+                         "--out", str(prova), "--scelte", args.scelte_b if braccio == "B" else args.scelte_a],
                         cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                         env={**os.environ, "PYTHONUTF8": "1"}, timeout=MAX_SECONDI + 600)
                 if proc.returncode or not prova.exists():
@@ -219,11 +229,14 @@ def main() -> int:
     ap.add_argument("--rip", type=int, default=3)
     ap.add_argument("--compiti", nargs="+")
     ap.add_argument("--riepilogo", action="store_true")
+    ap.add_argument("--scelte-a", default="", help="strato decisionale nel braccio A: ombra,verifica,strumenti")
+    ap.add_argument("--scelte-b", default="", help="lo stesso nel braccio B; --base e --mod possono coincidere")
+    ap.add_argument("--scelte", default="", help=argparse.SUPPRESS)
     ap.add_argument("--figlio", help=argparse.SUPPRESS)
     ap.add_argument("--repo", type=Path, help=argparse.SUPPRESS)
     args = ap.parse_args()
     if args.figlio:
-        turno(args.repo, args.figlio, args.api, args.image, args.out)
+        turno(args.repo, args.figlio, args.api, args.image, args.out, args.scelte)
     elif args.riepilogo:
         print(riepilogo(args.out))
     else:
