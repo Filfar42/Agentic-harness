@@ -51,6 +51,7 @@ from core import agent as agent_mod
 from core import cruscotto as cruscotto_mod
 from core.ciclo import ripresa as ripresa_mod
 from core.ciclo import profilo as profilo_mod
+from core.decisioni import turno as decisioni_mod
 from core import memory as memory_mod
 from core import ombra as ombra_mod
 from core import profiles
@@ -589,10 +590,14 @@ def start_turn(
                 if scatto is not None:
                     runner.emit(sse("ombra", {"passo": ombra_passo, **scatto.come_dict()}))
 
+            schema_turno = turn_state.tools_schema(web_search)
+            if turn_state.settings["strumenti_essenziali"]:
+                schema_turno = decisioni_mod.strumenti_del_turno(
+                    schema_turno, ultima_richiesta(messages), messages)
             events = agent_mod.run_turn(
                 backend=turn_state.backend(),
                 params=params_turno,
-                tools_schema=turn_state.tools_schema(web_search),
+                tools_schema=schema_turno,
                 tool_ctx=tool_ctx_turno,
                 ui_messages=messages,
                 system_prompt=profilo_mod.prompt_per_watchdog(
@@ -640,6 +645,8 @@ def start_turn(
                 profilo=str(turn_state.settings["profilo_agente"]),
                 revisore=bool(turn_state.settings["revisore"]),
                 controllo_regole=bool(turn_state.settings["controllo_regole"]),
+                decisioni=decisioni_mod.dalle_impostazioni(
+                    turn_state.settings, session_mod.DATA_DIR / ".decisioni" / f"{session_id}.jsonl"),
             )
             # Le righe della timeline, dagli stessi eventi che vanno al
             # browser: a fine turno si salvano con la telemetria, e chi

@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from profila import SOLA_LETTURA, bootstrap, carica, per_turno
 
 from core.decisioni.modello import Lineare
+from core.decisioni.mosse import mossa, regola_mossa, tratti_storia
 
 Esempio = dict[str, Any]
 Distribuzione = dict[str, float]
@@ -38,23 +39,16 @@ _PAROLE = re.compile(r"[A-Za-z_]{4,24}")
 
 
 def _mossa(p: dict[str, Any]) -> str:
-    c = p["chiamate"]
-    if not c:
-        return "chiudi"
-    return "altro" if c[0]["categoria"] == "domanda" else c[0]["categoria"]
+    return mossa([c["categoria"] for c in p["chiamate"]])
 
 
 def tratti_stato(passi: list[dict[str, Any]], i: int) -> list[str]:
     """Solo cio' che l'harness sa **prima** del passo ``i``."""
     prima = passi[:i]
     mosse = [_mossa(p) for p in prima]
-    t = ["b", "m1=" + (mosse[-1] if mosse else "inizio"),
-         "m12=" + "|".join(mosse[-2:]), "m123=" + "|".join(mosse[-3:]),
-         "pos=" + ("0" if i == 0 else "1-3" if i < 4 else "4-15" if i < 16 else "16+")]
+    t = tratti_storia(mosse, [all(c["ok"] for c in p["chiamate"]) for p in prima])
     if prima:
         ultima = prima[-1]["chiamate"]
-        ok = all(c["ok"] for c in ultima)
-        t += [f"ok={ok}", f"m1ok={mosse[-1]}|{ok}"]
         if ultima:
             u = ultima[-1]
             t.append("tool=" + u["tool"])
@@ -157,21 +151,6 @@ def compito_errori(turni: dict[Any, list[dict[str, Any]]]) -> list[Esempio]:
 # --------------------------------------------------------------------------- regole
 
 
-def regola_mossa(e: Esempio) -> Distribuzione:
-    x = set(e["x"])
-    if "pos=0" in x:
-        return {"leggi": .8, "cerca": .1, "scrivi": .1}
-    if "m1=scrivi" in x:
-        return {"verifica": .5, "scrivi": .4, "leggi": .1}
-    if "m1ok=verifica|False" in x:
-        return {"scrivi": .5, "leggi": .3, "verifica": .2}
-    if "m1ok=verifica|True" in x:
-        return {"piano": .4, "verifica": .3, "scrivi": .3}
-    if "m1=piano" in x:
-        return {"scrivi": .5, "leggi": .3, "verifica": .2}
-    return {"leggi": .5, "scrivi": .4, "verifica": .1}
-
-
 def regola_leggero(e: Esempio) -> Distribuzione:
     p = .7 if {"m1=leggi", "m1=cerca", "pos=0"} & set(e["x"]) else .4
     return {"leggero": p, "pesante": 1 - p}
@@ -196,6 +175,11 @@ def regola_errori(e: Esempio) -> Distribuzione:
 def _frequenze(es: Sequence[Esempio]) -> Distribuzione:
     c = Counter(e["y"] for e in es)
     return {k: v / len(es) for k, v in c.items()}
+
+
+def _costante(es: Sequence[Esempio]) -> Callable[[Esempio], Distribuzione]:
+    f = _frequenze(es)
+    return lambda _e: f
 
 
 def _bigramma(es: Sequence[Esempio]) -> Callable[[Esempio], Distribuzione]:
@@ -274,7 +258,7 @@ def misura(es: Sequence[Esempio], pred: Sequence[Distribuzione], positivo: str =
 
 
 COMPITI: dict[str, tuple[Callable[..., list[Esempio]], Callable[[Esempio], Distribuzione], str]] = {
-    "prossima_mossa": (compito_mossa, regola_mossa, ""),
+    "prossima_mossa": (compito_mossa, lambda e: regola_mossa(e["x"]), ""),
     "passo_leggero": (compito_leggero, regola_leggero, "leggero"),
     "contesto_da_tenere": (compito_contesto, regola_contesto, "serve"),
     "triage_errori": (compito_errori, regola_errori, ""),
@@ -284,7 +268,7 @@ COMPITI: dict[str, tuple[Callable[..., list[Esempio]], Callable[[Esempio], Distr
 def valuta(nome: str, sviluppo: list[Esempio], prova: list[Esempio] | None) -> dict[str, Any]:
     _, regola, positivo = COMPITI[nome]
     metodi: dict[str, Callable[[Sequence[Esempio]], Callable[[Esempio], Distribuzione]]] = {
-        "piu_frequente": lambda es: (lambda _e, f=_frequenze(es): f),
+        "piu_frequente": _costante,
         "regole": lambda _es: regola, "lineare": _lineare}
     if nome in ("prossima_mossa", "passo_leggero"):
         metodi["bigramma"] = _bigramma
@@ -322,13 +306,14 @@ def _arrotonda(o: Any) -> Any:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("dati", type=Path)
-    ap.add_argument("--holdout", action="store_true")
+    ap.add_argument("--holdout", action="store_true", help="una volta sola, a scelte fatte")
+    ap.add_argument("--compito", choices=tuple(COMPITI), help="uno solo: si possono lanciare in parallelo")
     ap.add_argument("--json", type=Path)
     a = ap.parse_args()
     sviluppo = per_turno(carica(a.dati, "sviluppo")[1])
     prova = per_turno(carica(a.dati, "holdout")[1]) if a.holdout else None
     fuori = {nome: valuta(nome, c[0](sviluppo), c[0](prova) if prova is not None else None)
-             for nome, c in COMPITI.items()}
+             for nome, c in COMPITI.items() if a.compito in (None, nome)}
     testo = json.dumps(_arrotonda({"holdout": a.holdout, **fuori}), ensure_ascii=False, indent=1)
     if a.json:
         a.json.write_text(testo + "\n", encoding="utf-8")

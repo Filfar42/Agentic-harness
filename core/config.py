@@ -533,6 +533,17 @@ DEFAULTS: dict[str, Any] = {
     # richieste lunghe. Spento finche' E1 non dice se serve
     # (docs/esperimenti/E1_REGOLE_E_PROGRAMMA_VERO.md). Vedi ``core/ciclo/regole.py``.
     "controllo_regole": False,
+    # Lo strato decisionale sperimentale (``core/decisioni/``, referti in
+    # ``docs/decisioni/``). Tre interruttori separati, tutti spenti:
+    # - ombra: prevede la mossa successiva e registra se il modello la fa
+    #   davvero, senza cambiare il turno. Solo categorie, mai testo;
+    # - verifica automatica: dopo una scrittura rilancia l'ultimo test, lint o
+    #   controllo di sintassi lanciato dal modello in questo turno;
+    # - strumenti essenziali: i tool di nicchia che la richiesta non nomina
+    #   restano fuori dallo schema per tutto il turno.
+    "decisioni_ombra": False,
+    "verifica_automatica": False,
+    "strumenti_essenziali": False,
     # ``processo`` (server e worker in background con un nome) e ``simboli``
     # (definizioni, usi, elenco). Vedi ``core/strumenti/processi.py`` e
     # ``core/strumenti/simboli.py``.

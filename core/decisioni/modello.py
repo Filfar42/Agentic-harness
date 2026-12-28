@@ -52,7 +52,7 @@ class Lineare:
             for t in set(tratti):
                 conta[t] = conta.get(t, 0) + 1
         self.pesi = {t: [0.0] * len(self.classi) for t, n in conta.items() if n >= minimo}
-        accumulo = {t: 1e-6 for t in self.pesi}
+        accumulo = dict.fromkeys(self.pesi, 1e-6)
         indice = {c: i for i, c in enumerate(self.classi)}
         ordine = list(range(len(x)))
         r = random.Random(seme)

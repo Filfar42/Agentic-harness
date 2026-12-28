@@ -44,6 +44,7 @@ from . import deposito as deposito_mod
 from . import libreria
 from . import pensiero
 from . import regia_pensiero as regia
+from .decisioni import turno as decisioni_turno
 from .ciclo import specifica as specifica_mod
 from .ciclo import regole as regole_mod
 from .ciclo import test_partenza as test_partenza_mod
@@ -780,6 +781,9 @@ def run_turn(
     # Le regole della richiesta senza un test, e i valori attesi chiesti al
     # programma preso a modello (``core/ciclo/regole.py``). Solo nel "capace".
     controllo_regole: bool = False,
+    # Lo strato decisionale sperimentale (``core/decisioni/turno.DecisioniTurno``):
+    # modalita' ombra e verifica automatica. ``None`` = il ciclo di sempre.
+    decisioni: Any = None,
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -816,7 +820,7 @@ def run_turn(
         inserisci_correzioni=inserisci_correzioni, correzioni_in_attesa=correzioni_in_attesa,
         livello_pensiero_fisso=livello_pensiero_fisso,
         test_sul_codice_di_partenza=test_sul_codice_di_partenza,
-        controllo_regole=controllo_regole,
+        controllo_regole=controllo_regole, decisioni=decisioni,
     )
     yield from turno.esegui()
 
@@ -884,6 +888,8 @@ class _Turno:
     def __init__(self, **kw: Any) -> None:
         self.__dict__.update(kw)
         self.livello_pensiero_fisso = bool(kw.get("livello_pensiero_fisso"))
+        self.decisioni = kw.get("decisioni")
+        self.chiamate_decise: list[tuple[str, dict[str, Any], bool, float]] = []
         self.test_sul_codice_di_partenza = bool(kw.get("test_sul_codice_di_partenza"))
         self.partenza: test_partenza_mod.Partenza | None = None
         self.riferimento: regole_mod.Riferimento | None = None
@@ -1249,6 +1255,8 @@ class _Turno:
         """Chiude il turno. Passa da qui per non perdere la traccia dell'ultimo
         passo, che e' proprio quello dei turni che finiscono male."""
         self.marca_pensiero()
+        if self.decisioni is not None and reason == "completed":
+            self.decisioni.osserva(passi, [])
         self._rinfresca_verifiche()
         backend = self.backend
         telemetry = backend.collector.snapshot(since=self.telemetry_offset)
@@ -1447,6 +1455,8 @@ class _Turno:
             prep = yield from self._prepara(step)
             if prep is None:
                 return
+            if self.decisioni is not None:
+                self.decisioni.prevedi()
             gen = yield from self._genera(step, prep)
             transizione = yield from self._valuta(step, gen)
             if transizione == FINE:
@@ -2421,6 +2431,7 @@ class _Turno:
         tool_calls = gen.tool_calls
         answer, reasoning, recovered = gen.answer, gen.reasoning, gen.recovered
         self.chiamate_eseguite: list[Chiamata] = []
+        self.chiamate_decise = []
         # Validate envelopes as a batch before any effect; duplicate ids make
         # results ambiguous and malformed envelopes must never reach indexing.
         seen_ids: set[str] = set()
@@ -2684,6 +2695,7 @@ class _Turno:
             self.chiamate_passo.append((str(call["name"]), bool(ok)))
             self.chiamate_eseguite.append(Chiamata(str(call["name"]), dict(args), bool(ok),
                                                    leggi_esito(result)))
+            self.chiamate_decise.append((str(call["name"]), dict(args), bool(ok), duration))
             st.tools_used = True
             ui_messages.append(
                 {
@@ -2848,6 +2860,9 @@ class _Turno:
             self.conta(nota.conteggio)
             ui_messages.append({"role": "user", "content": nota.testo, "hidden": True,
                                 "rete": nota.conteggio})
+        if self.decisioni is not None and self.chiamate_decise:
+            self.decisioni.osserva(step, self.chiamate_decise)
+            yield from self._verifica_automatica(step)
         # --- controlli di chiusura, prima del riepilogo finale ---------------
         if self._pronto_per_chiudere(step):
             yield from self._controlli_di_chiusura(step)
@@ -2877,6 +2892,38 @@ class _Turno:
             yield self.fine("stallo", step)
             return FINE
         return AVANTI
+
+    def _verifica_automatica(self, step: int) -> Iterator[AgentEvent]:
+        """Rilancia la verifica del modello dopo una sua scrittura (``core/decisioni/turno.py``).
+
+        Passa da ``dispatch`` come ogni comando: stesse guardie, stessa sandbox.
+        L'esito entra nel registro delle verifiche, quindi un rosso resta un rosso.
+        """
+        comando = self.decisioni.verifica_da_rilanciare(self.chiamate_decise)
+        if (
+            not comando or step >= self.max_steps or self.stopped()
+            or "run_command" not in self.allowed_tools
+            or self.tool_ctx.readonly_request
+            or (self.correzioni_in_attesa is not None and self.correzioni_in_attesa())
+        ):
+            return
+        inizio = time.perf_counter()
+        risultato = dispatch(self.tool_ctx, "run_command", {"command": comando})
+        if _in_corso(risultato):
+            return      # l'esito arrivera' come notifica, come per ogni comando lungo
+        verde = _comando_riuscito(risultato)
+        self.verification.record("run_command", risultato)
+        self._dopo_verifica()
+        if not verde:
+            self.st.retry_reasoning = True
+        self.decisioni.segna_verifica(step, verde, time.perf_counter() - inizio)
+        self.conta("verifica_automatica")
+        self.ui_messages.append({
+            "role": "user", "hidden": True, "rete": "verifica_automatica",
+            "content": f"{PREFISSO_NOTA_HARNESS} "
+                       + decisioni_turno.nota_verifica(comando, risultato, verde)})
+        yield AvvisoHarness(
+            f"Verifica rilanciata dopo la modifica: {comando} {'passa' if verde else 'fallisce'}.")
 
     # ------------------------------------------------------------------
     # COMPATTAZIONE SELETTIVA (``core/selezione.py``)

@@ -29,8 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from analisi_sessioni import carica, pensiero_e_risposta
 
-from core.ciclo.avanzamento import comando_muto, identita_comando
-from core.esito_shell import misura
+from core.ciclo.avanzamento import identita_comando
+from core.decisioni.mosse import categoria
 
 VERSIONE = 1
 HOLDOUT = frozenset({"scadenze", "regex", "lavori", "csvmini"})
@@ -38,33 +38,8 @@ HOLDOUT = frozenset({"scadenze", "regex", "lavori", "csvmini"})
 _SEGRETO = re.compile(
     r"(?i)((?:api[_-]?key|token|password|passwd|secret|pwd)[\"']?\s*[:=]\s*[\"']?)[^\s\"',;]{6,}"
     r"|\b(?:sk|ghp|hf|xox[bp])[-_][A-Za-z0-9_-]{16,}")
-_SCRIVE = re.compile(r"<<|(?<![0-9&])>{1,2}\s*[\w./]|\bsed\s+-i|\btee\b|\b(?:cp|mv|rm|mkdir|touch)\s"
-                     r"|\.write\(|write_text\(")
-
-LETTURE = {"read_file", "read_files", "search_files", "list_files", "simboli"}
-SCRITTURE = {"write_file", "edit_file", "edit_files"}
-
-
 def maschera(testo: str) -> str:
     return _SEGRETO.sub(lambda m: (m.group(1) or "") + "***", testo)
-
-
-def categoria(nome: str, args: dict[str, Any]) -> str:
-    """La mossa, non il tool: ``run_command`` da solo nasconde quattro mestieri diversi."""
-    if nome in LETTURE:
-        return "cerca" if nome in ("search_files", "list_files", "simboli") else "leggi"
-    if nome in SCRITTURE:
-        return "scrivi"
-    if nome == "run_command":
-        c = str(args.get("command") or "")
-        if comando_muto(c):
-            return "leggi"
-        if misura(c):
-            return "verifica"
-        return "scrivi" if _SCRIVE.search(c) else "esegui"
-    if nome == "script":
-        return "scrivi" if _SCRIVE.search(str(args.get("code") or "")) else "esegui"
-    return {"manage_plan": "piano", "ask_user_question": "domanda"}.get(nome, "altro")
 
 
 def bersagli(nome: str, args: dict[str, Any]) -> list[str]:

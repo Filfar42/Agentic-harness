@@ -1,0 +1,41 @@
+{
+ "parte": "sviluppo",
+ "turni": 109,
+ "token_per_tool": {
+  "manage_plan": 687,
+  "preview": 562,
+  "sculta": 477,
+  "manage_notes": 407,
+  "ask_user_question": 348,
+  "search_files": 339,
+  "edit_files": 264,
+  "edit_file": 240,
+  "processo": 233,
+  "script": 228,
+  "list_files": 227,
+  "read_file": 201,
+  "read_files": 194,
+  "wiki_search": 194,
+  "lavoratore": 193,
+  "web_search": 171,
+  "manage_memory": 169,
+  "simboli": 163,
+  "run_command": 159,
+  "write_file": 158,
+  "esplora": 139
+ },
+ "token_schema_intero": 5753,
+ "token_schema_ristretto_medio": 3329,
+ "richiamo_tool": 0.9674,
+ "turni_con_un_tool_perso": 13,
+ "persi": {
+  "sculta": 1,
+  "preview": 5,
+  "esplora": 1,
+  "processo": 3,
+  "script": 6,
+  "lavoratore": 1,
+  "manage_notes": 2
+ },
+ "turni_coperti_dai_soli_essenziali": 0.835
+}

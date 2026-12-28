@@ -346,6 +346,24 @@ const IMP_SEZIONI = [
             cerca: 'controllo_regole regole richiesta test copertura riferimento confronto',
           },
           {
+            k: 'verifica_automatica', tipo: 'interruttore', etichetta: 'Rilancia la verifica dopo ogni modifica',
+            descr: 'Sperimentale. Dopo una scrittura riuscita rilancia da solo l\'ultimo test, lint o '
+              + 'controllo di sintassi che il modello ha già lanciato nel turno, e gliene passa l\'esito.',
+            cerca: 'verifica_automatica test rilancia decisioni',
+          },
+          {
+            k: 'strumenti_essenziali', tipo: 'interruttore', etichetta: 'Solo gli strumenti che servono',
+            descr: 'Sperimentale. Per tutto il turno il modello non vede gli strumenti di nicchia che la '
+              + 'richiesta non nomina. Quelli già usati nella chat restano.',
+            cerca: 'strumenti_essenziali tool schema decisioni',
+          },
+          {
+            k: 'decisioni_ombra', tipo: 'interruttore', etichetta: 'Registra le decisioni in ombra',
+            descr: 'Sperimentale. Prevede la mossa successiva del modello e annota se ha indovinato, '
+              + 'senza cambiare il turno. Salva solo categorie e tempi, mai testo.',
+            cerca: 'decisioni_ombra shadow registro',
+          },
+          {
             k: 'strumenti_ricchi', tipo: 'interruttore', etichetta: 'Processi in background e indice dei simboli',
             descr: 'Due tool in più: processo (server e worker con un nome, fino a 4, con il loro log) '
               + 'e simboli (dove è definita una funzione, chi la usa, cosa c\'è in un file).',
