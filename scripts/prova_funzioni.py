@@ -1,4 +1,4 @@
-"""Distillazione e archivio dei riassunti, mai misurati (docs/esperimenti/QUATTRO_FUNZIONI.md).
+"""La seconda richiesta sulla stessa conversazione: distillazione, archivio, riassunto.
 
     python scripts/prova_funzioni.py --api http://HOST:8090 --image IMMAGINE \\
         --conferma CARTELLA_DELLA_CONFERMA --base BRACCIO --out CARTELLA [--entro 12:00]
@@ -7,7 +7,11 @@
                    distillato com'e' oggi, ragionamento intero.
 ``archivio``       la seconda richiesta con la conversazione che si riassume: riassunto e basta,
                    riassunto archiviato, archiviato piu' distillato (com'e' oggi).
+``riassunto``      la conversazione tagliata una volta all'inizio della seconda richiesta: riassunto
+                   del modello, scheda dell'harness senza modello, nessun taglio. Si chiede con
+                   ``--fasi riassunto`` e vuole il ramo claude/project-thread-u1usm7-riassunto.
 
+I protocolli sono docs/esperimenti/QUATTRO_FUNZIONI.md e docs/esperimenti/PROVA_RIASSUNTO.md.
 Una richiesta alla volta, ogni corsa in un processo suo. Una corsa salvata non si rifa'.
 ``--riepilogo`` rilegge i risultati, ``--a-secco`` dice quali lavori userebbe.
 """
@@ -45,6 +49,8 @@ SECONDA = (
 # soglia e' quella di serie dell'app (32.768): a quella di Filfar (98.304) un turno non ci arriva.
 _INTERA = {"compact_history": False}
 _RIASSUNTA = {"compact_history": True, "compact_max_tokens": 32768}
+# La soglia di Filfar e del ramo del riassunto: dopo il taglio iniziale si ricompatta solo a 98.304.
+_TAGLIATA = {"compact_history": True, "compact_max_tokens": 98304}
 _LIBRERIA = {"libreria_attiva": True, "estratto_pensiero": False}
 _DISTILLA = {"libreria_attiva": True, "estratto_pensiero": True}
 MODI: dict[str, dict[str, dict[str, Any]]] = {
@@ -58,13 +64,21 @@ MODI: dict[str, dict[str, dict[str, Any]]] = {
         "archiviato": {"ciclo": {**_RIASSUNTA, **_LIBRERIA}},
         "archiviato_distillato": {"ciclo": {**_RIASSUNTA, **_DISTILLA}, "estratti": True},
     },
+    "riassunto": {
+        "modello": {"ciclo": _TAGLIATA, "taglio": "modello"},
+        "scheda": {"ciclo": _TAGLIATA, "taglio": "scheda"},
+        "nessuno": {"ciclo": _INTERA},
+    },
 }
-QUANTI = {"distillazione": 8, "archivio": 8}
+QUANTI = {"distillazione": 8, "archivio": 8, "riassunto": 8}
 # (fase, senza, con): le coppie che misurano ogni funzione.
 CONFRONTI = {
     "distillazione": [("distillazione", "niente", "distillato"), ("archivio", "archiviato", "archiviato_distillato")],
     "ragionamento intero": [("distillazione", "niente", "intero")],
     "archivio": [("archivio", "riassunto", "archiviato")],
+    "scheda al posto del riassunto": [("riassunto", "modello", "scheda")],
+    "nessun taglio al posto del riassunto": [("riassunto", "modello", "nessuno")],
+    "nessun taglio al posto della scheda": [("riassunto", "scheda", "nessuno")],
 }
 
 
@@ -83,9 +97,21 @@ def per_durata(a: argparse.Namespace) -> list[str]:
     return sorted(leggero.COMPITI_INTERI, key=tempo)
 
 
+def lunghezza(d: Path) -> int:
+    """Il prompt piu' lungo di una corsa, in token contati dal server."""
+    return max((c.get("usage") or {}).get("prompt_tokens") or 0 for c in leggi(d / "telemetria.json")["calls"]
+               if c.get("purpose") == "main")
+
+
 def compiti(a: argparse.Namespace, fase: str) -> list[str]:
     """Quali lavori: la regola e' scritta nel protocollo, qui non c'e' scelta a mano."""
     from core.pensiero import MIN_CHARS_PENSIERO, blocchi_del_punto
+
+    if fase == "riassunto":
+        def finito(c: str) -> bool:
+            d = conferma(a, c)
+            return (d / "consegna" / controlla.MODULI[c]).is_file() and not leggi(d / "turno.json")["tempo_finito"]
+        return sorted(filter(finito, leggero.COMPITI_INTERI), key=lambda c: -lunghezza(conferma(a, c)))[:QUANTI[fase]]
 
     def adatto(c: str) -> bool:
         d = conferma(a, c)
@@ -130,6 +156,43 @@ def distilla(a: argparse.Namespace, compito: str) -> None:
     a.out.write_text(json.dumps(righe, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def scheda(piano: Any) -> str:
+    """Quello che l'harness sa da solo del lavoro fatto, nel formato del riassunto. Richieste
+    dell'utente, file scritti ed esiti dei test li aggiunge gia' il messaggio, con qualunque riassunto."""
+    chiusi = [" ".join(f"{p.text} ({'saltato' if p.status == 'skipped' else 'chiuso'}). {p.note}".split()) for p in (piano.closed_steps if piano else [])]
+    aperti = [" ".join(p.text.split()) for p in (piano.open_steps if piano else [])]
+    righe = ["FATTO:", *(f"- {r}" for r in chiusi or ["nessun punto del piano chiuso"])]
+    return "\n".join(righe + (["", "APERTO:", *(f"- {r}" for r in aperti)] if aperti else []))
+
+
+def taglia(kw: dict[str, Any], come: str) -> Any:
+    """Il taglio che l'app farebbe se la soglia scattasse adesso, con la stessa coda per tutti."""
+    from core import compaction, config
+    from core.ciclo import cronologia, eventi
+
+    if not hasattr(compaction, "senza_stato"):
+        raise SystemExit("Questo codice ripete lo stato nel riassunto: serve il ramo claude/project-thread-u1usm7-riassunto.")
+    if come == "scheda":
+        # Per tutto il turno: se la soglia scatta di nuovo, scrive ancora l'harness.
+        cronologia.costruisci_riassunto = lambda *_a, **_k: scheda(kw["tool_ctx"].plan)
+    messaggi, params = kw["ui_messages"], kw["params"]
+    budgets = config.budgets_for(params.num_ctx, _TAGLIATA["compact_max_tokens"])
+
+    def token() -> int:
+        from core import agent
+        return cronologia.estimate_messages_tokens(agent.build_api_messages(
+            messaggi, system_prompt=kw["system_prompt"], env_header=kw["env_header"], strip_thinking=True, budgets=budgets))
+
+    prima = token()
+    esito = cronologia.compatta_cronologia(
+        messaggi, backend=kw["backend"], params=params, budgets=budgets, strip_thinking=True,
+        finestra=int(prima / config.HISTORY_COMPACT_THRESHOLD), should_stop=kw.get("should_stop"))
+    if esito is None:
+        raise SystemExit("Il taglio non e' riuscito: la corsa non vale.")
+    return eventi.HistoryCompacted(messages=esito.messaggi_prima, tokens_before=prima, tokens_after=token(),
+                                   summary=esito.riassunto)
+
+
 def aggancia(modo: dict[str, Any], estratti: list[dict[str, Any]]) -> None:
     """Prepara il secondo turno: piano di allora, estratti sul disco, ragionamento vecchio se il modo lo vuole."""
     from core import agent, libreria, tools
@@ -145,6 +208,8 @@ def aggancia(modo: dict[str, Any], estratti: list[dict[str, Any]]) -> None:
         for e in estratti:
             if e["estratto"]:
                 libreria.archivia_estratto(ctx.base, punto=e["text"], estratto=e["estratto"], saltato=e["saltato"])
+        if modo.get("taglio"):
+            yield taglia(kw, modo["taglio"])
         yield from run_turn(**kw)
 
     def tutto(messaggi: Any, **kw: Any) -> Any:
@@ -185,7 +250,8 @@ def misura(d: Path) -> dict[str, Any]:
 
 def riepilogo(a: argparse.Namespace) -> None:
     fatte: dict[tuple[str, str, str], dict[str, Any]] = {}
-    for fase, modi in MODI.items():
+    for fase in a.fasi:
+        modi = MODI[fase]
         for c in compiti(a, fase):
             prima = misura(conferma(a, c))
             print(f"{fase} {c:10} {'prima':22} {prima['falliti']}/{prima['casi']}  {prima['secondi']:.0f}s {prima['passi']} passi")
@@ -215,7 +281,7 @@ def main() -> int:
     ap.add_argument("--conferma", type=Path, required=True)
     ap.add_argument("--base", choices=list(leggero.BRACCI), required=True, help="il braccio della conferma da cui si parte")
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--fasi", nargs="+", choices=list(MODI), default=list(MODI))
+    ap.add_argument("--fasi", nargs="+", choices=list(MODI), default=["distillazione", "archivio"])
     ap.add_argument("--entro", default="", metavar="HH:MM", help="dopo quest'ora non comincia un altro lavoro")
     ap.add_argument("--riepilogo", action="store_true")
     ap.add_argument("--a-secco", action="store_true")
@@ -268,7 +334,8 @@ def main() -> int:
                 print(f"{fase} {compito}: oltre le {a.entro}, non comincia", flush=True)
                 continue
             estratti = a.out / "estratti" / f"{compito}.json"
-            if not estratti.exists() and not lancia(f"estratti/{compito}/", estratti, estratti):
+            servono = any(m.get("estratti") for m in MODI[fase].values())
+            if servono and not estratti.exists() and not lancia(f"estratti/{compito}/", estratti, estratti):
                 continue
             for modo in leggero.ruota(list(MODI[fase]), n):
                 d = a.out / f"{fase}-{compito}.{modo}"
