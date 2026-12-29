@@ -13,7 +13,6 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-from .. import selezione as selezione_mod
 from ..config import Budgets
 from ..evidenze import mostra_registro
 from ..context import compact_result
@@ -436,15 +435,7 @@ def build_api_messages(
     # ricalcolato da li' in avanti. Su una finestra stretta il baratto conviene
     # lo stesso; su una larga si pagherebbe un prompt eval per risparmiare
     # token che non mancavano a nessuno.
-    # Compattazione selettiva (``core/selezione.py``): le decisioni fissate
-    # nello scatto valgono per id di chiamata. "elimina" toglie la coppia
-    # chiamata+risultato dalla vista (mai uno senza l'altro); "tronca" accorcia
-    # il risultato anche se sarebbe ancora nella finestra integrale.
-    decisioni_sel = selezione_mod.decisioni_attive(ui_messages)
-    tool_positions = [
-        i for i, m in enumerate(ui_messages) if m.get("role") == "tool"
-        and decisioni_sel.get(str(m.get("tool_call_id") or "")) != "elimina"
-    ]
+    tool_positions = [i for i, m in enumerate(ui_messages) if m.get("role") == "tool"]
     if compact_old_tools:
         recent_tools, scatto = zona_integrale(ui_messages, tool_positions, budgets)
         # A7b: le copie superate escono dalla zona integrale nello stesso scatto.
@@ -507,18 +498,14 @@ def build_api_messages(
             if strip_thinking:
                 content = strip_think(content)
             entry: dict[str, Any] = {"role": "assistant", "content": content}
-            chiamate_vive = [
-                call for call in (msg.get("tool_calls") or [])
-                if decisioni_sel.get(str(call.get("id") or "")) != "elimina"
-            ]
-            if chiamate_vive:
+            if msg.get("tool_calls"):
                 entry["tool_calls"] = [
                     call
                     if not compact_old_tools
                     or str(call.get("id") or "") in recent_call_ids
                     or str(call.get("id") or "") not in successful_call_ids
                     else _prune_tool_call(call)
-                    for call in chiamate_vive
+                    for call in msg["tool_calls"]
                 ]
                 # Ollama requires decoded objects even in historical calls.
                 # An invalid attempt gets an inert placeholder only in this
@@ -540,19 +527,6 @@ def build_api_messages(
                 api.append(entry)
 
         elif role == "tool":
-            decisione = decisioni_sel.get(str(msg.get("tool_call_id") or ""))
-            if decisione == "elimina":
-                continue
-            if decisione == "tronca":
-                api.append({
-                    "role": "tool",
-                    "tool_call_id": msg.get("tool_call_id", ""),
-                    "name": msg.get("name", ""),
-                    "content": selezione_mod.testo_troncato(_compact_tool_result(
-                        str(msg.get("content", "")), full=False, budgets=budgets,
-                    )),
-                })
-                continue
             api.append(
                 {
                     "role": "tool",

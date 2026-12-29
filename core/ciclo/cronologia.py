@@ -1,9 +1,9 @@
 """Quando la cronologia non sta piu' nella finestra: compattare o scartare.
 
 La pressione sul contesto, il riassunto dei turni vecchi
-(``compatta_cronologia``), la selezione proposta e lo scarto dei turni piu'
-vecchi (``drop_oldest_turns``), che e' l'ultima difesa e non deve mai buttare
-la richiesta in corso. Il ciclo li chiama da ``core/agent.py``, che li
+(``compatta_cronologia``) e lo scarto dei turni piu' vecchi
+(``drop_oldest_turns``), che e' l'ultima difesa e non deve mai buttare la
+richiesta in corso. Il ciclo li chiama da ``core/agent.py``, che li
 ri-esporta: i test che sostituiscono ``agent.compatta_cronologia`` continuano
 a colpire la chiamata vera, perche' il chiamante e' rimasto li'.
 """
@@ -15,7 +15,6 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from .. import libreria
-from .. import selezione as selezione_mod
 from ..backend import PREFISSO_NOTA_HARNESS
 from ..compaction import (
     CODA_DEFAULT,
@@ -211,71 +210,6 @@ def compatta_cronologia(
         riassunto=riassunto,
         richieste=richieste,
     )
-
-
-def proponi_selezione(
-    ui_messages: list[dict[str, Any]],
-    *,
-    budgets: Budgets,
-    strip_thinking: bool,
-    finestra: int,
-    valutatore: Any = None,
-    soglia_coda: float = CODA_DEFAULT,
-    piano: str = "",
-    pressione: Callable[[list[dict[str, Any]]], float] | None = None,
-    max_caratteri_stato: int | None = None,
-) -> tuple[int, selezione_mod.Selezione] | None:
-    """Prepara una compattazione selettiva sullo stesso tratto del riassunto.
-
-    Il tratto e' quello che ``compatta_cronologia`` riassumerebbe (stesso
-    ``taglio``, stessa coda tenuta intera): le due strade si confrontano sullo
-    stesso materiale. Non tocca ``ui_messages``: torna il punto d'inserimento e
-    la selezione, e decide il chiamante se basta (``QUOTA_OBIETTIVO``).
-
-    ``pressione`` (la pressione della vista costruita su una cronologia data)
-    serve a non disturbare il valutatore quando e' inutile: prima si prova il
-    tetto -- tutte le chiamate candidate tolte, il massimo che qualunque
-    valutatore potrebbe fare -- e se nemmeno quello scende sotto la quota si
-    torna None subito. Nel replay delle 54 sessioni era il caso di meta' delle
-    compattazioni a 32k: domande a Laya che non avrebbero evitato niente.
-    """
-    if finestra <= 0:
-        return None
-
-    def costo(pezzo: Sequence[dict[str, Any]]) -> int:
-        return estimate_messages_tokens(
-            build_api_messages(
-                pezzo, system_prompt="", env_header=None, strip_thinking=strip_thinking,
-                compact_old_tools=False, budgets=budgets,
-            )
-        )
-
-    ultimo_riassunto = max(
-        (i for i, m in enumerate(ui_messages) if m.get("role") == "summary"), default=-1,
-    )
-    inizio = ultimo_riassunto + 1
-    delta = taglio(ui_messages[inizio:], costo=costo, budget_coda=int(finestra * soglia_coda))
-    if not delta:
-        return None
-    fine = inizio + delta
-    if pressione is not None:
-        tetto = selezione_mod.record_tutto_via(ui_messages, inizio, fine)
-        if not tetto["decisioni"]:
-            return None
-        prova = list(ui_messages)
-        prova.insert(fine, tetto)
-        if pressione(prova) > selezione_mod.QUOTA_OBIETTIVO:
-            return None
-    # fast-jev usa come obiettivo le ultime tre richieste dell'utente.
-    obiettivo = "\n".join(richieste_utente(ui_messages)[-3:])
-    sel = selezione_mod.seleziona(
-        ui_messages, inizio, fine, obiettivo=obiettivo, piano=piano, valutatore=valutatore,
-        max_caratteri_stato=max_caratteri_stato or selezione_mod.MAX_CARATTERI_STATO,
-    )
-    if not sel.record["decisioni"]:
-        return None
-    sel.record["descrizione"] = selezione_mod.descrivi(sel)
-    return fine, sel
 
 
 # Di quanto scendere sotto la soglia quando si buttano turni: senza margine si

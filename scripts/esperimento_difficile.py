@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
-import inspect
 import json
 import os
 import re
@@ -31,7 +30,7 @@ QUI = Path(__file__).resolve().parent
 sys.path[:0] = [str(QUI), str(QUI / "compiti_difficili")]
 import controlla  # noqa: E402
 import harness_leggero as leggero  # noqa: E402
-from ab_affidabilita import IMPOSTAZIONI, SENZA, libero  # noqa: E402
+from ab_affidabilita import IMPOSTAZIONI, SENZA, accettate, libero  # noqa: E402
 
 # Come le impostazioni dell'utente; il tempo e' un tetto dell'esperimento.
 MAX_PASSI = 500
@@ -39,7 +38,8 @@ MAX_SECONDI = int(os.environ.get("MAX_SECONDI", "3600"))
 
 
 # I bracci di E1 (docs/esperimenti/E1_REGOLE_E_PROGRAMMA_VERO.md). Stesso codice:
-# cambia solo quello che c'e' scritto qui. "C" e' il comportamento di sempre.
+# cambia solo quello che c'e' scritto qui. "A" e' il comportamento di sempre; "C"
+# misura il controllo per regole, tolto il 29/12/2026: vuole --repo sul commit 2a92353.
 FRASE = "Se esiste un programma di riferimento, confrontalo con ingressi generati; prova ogni regola scritta."
 BRACCI: dict[str, dict[str, Any]] = {
     "A": {"regole": False}, "B": {"regole": False, "frase": FRASE}, "C": {"regole": True},
@@ -78,7 +78,7 @@ def si_compila(codice: bytes) -> bool:
 
 
 def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
-          partenza: Path | None = None, richiesta: str = "", braccio: str = "C",
+          partenza: Path | None = None, richiesta: str = "", braccio: str = "A",
           cronologia: list[dict[str, Any]] | None = None, fino_alla_stesura: bool = False) -> None:
     """Un turno. ``cronologia`` lo fa ripartire da uno stato registrato (richiesta
     compresa): le chiamate gia' fatte si rieseguono, cosi' piano e file letti sono
@@ -94,6 +94,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
     from server.stato import AppState
 
     assert Path(core.__file__).resolve().is_relative_to(repo.resolve())
+    if scelta["regole"] and not accettate(agent.run_turn, controllo_regole=True):
+        raise SystemExit("Questo codice non ha il controllo per regole: il braccio C vuole --repo sul commit 2a92353.")
     origine = QUI / "compiti_difficili" / compito
     state = AppState()
     state.memories = []
@@ -116,7 +118,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
         ctx = tools.ToolContext(
             workspace=str(ws), sandbox="docker", docker_image=immagine, sandbox_network=False,
             timeout_s=60, tool_consentiti=frozenset(nomi),
-            soglia_background_s=attesa.SOGLIA_S, **{"controprove_automatiche": True, **scelta.get("ctx", {})},
+            soglia_background_s=attesa.SOGLIA_S,
+            **{**accettate(tools.ToolContext, controprove_automatiche=True), **scelta.get("ctx", {})},
         )
         messaggi: list[dict[str, Any]] = [
             {"role": "user", "content": testo}]
@@ -141,12 +144,11 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
         di_partenza = (ws / controlla.MODULI[compito]).read_bytes() if (ws / controlla.MODULI[compito]).is_file() else b""
         stesa: list[float] = []
         ciclo: dict[str, Any] = {
-            "max_steps": MAX_PASSI, "profilo": "capace", "revisore": True, "livello_pensiero_fisso": True,
-            "compact_max_tokens": 98304, "plan_gate": False, "auto_preview": False, "libreria_attiva": False,
-            "memoria_progetto": False, **scelta.get("ciclo", {})}
-        # I bracci di prima del 23/12/2026 non hanno questo interruttore.
-        if "controllo_regole" in inspect.signature(agent.run_turn).parameters:
-            ciclo["controllo_regole"] = scelta["regole"]
+            "max_steps": MAX_PASSI, "profilo": "capace", "revisore": True, "compact_max_tokens": 98304,
+            "plan_gate": False, "auto_preview": False, "libreria_attiva": False, "memoria_progetto": False,
+            **accettate(agent.run_turn, livello_pensiero_fisso=True, controllo_regole=scelta["regole"]),
+            # Le varianti in prova non passano da ``accettate``: un nome sbagliato deve fermare tutto.
+            **scelta.get("ciclo", {})}
 
         def segna(tipo: str, **k: Any) -> None:
             diario.write(json.dumps({"t": round(time.perf_counter() - inizio, 1), "passo": passo, "tipo": tipo, **k},
@@ -239,7 +241,7 @@ def main() -> int:
     ap.add_argument("--compiti", nargs="+", default=list(controlla.MODULI))
     ap.add_argument("--riepilogo", action="store_true")
     ap.add_argument("--figlio", help=argparse.SUPPRESS)
-    ap.add_argument("--braccio", choices=list(BRACCI), default="C", help=argparse.SUPPRESS)
+    ap.add_argument("--braccio", choices=list(BRACCI), default="A", help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.figlio:
         turno(a.repo, a.figlio, a.api, a.image, a.out, braccio=a.braccio)

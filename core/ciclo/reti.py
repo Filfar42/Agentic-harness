@@ -427,7 +427,6 @@ MOTIVI_RIAPERTURA = {
     "troncato": "la risposta e' stata tagliata",
     "pensiero": "il ragionamento e' stato interrotto",
     "revisione": "il revisore ha trovato casi limite che falliscono",
-    "controprova": "una controprova isolata ha trovato un possibile caso limite",
     "attesa_comandi": "ci sono comandi ancora in corso in background",
 }
 
@@ -485,7 +484,6 @@ class ContestoDopo:
     require_plan: bool = True
     enable_nudge: bool = True
     abilita_delega: bool = True
-    monitor: bool = True
     esempio_delega: Callable[[], str] = lambda: ""
 
 
@@ -512,7 +510,7 @@ def note_dopo_tool(c: ContestoDopo) -> list[Nota]:
     # rifatta). Prima erano tre reti, ognuna col suo contatore sul turno intero.
     diagnosi = st.avanzamento.diagnosi if st.avanzamento.da_avvisare else None
     r = st.avanzamento.riletture_passo
-    if c.monitor and st.avanzamento.recupero_in_corso and ancora:
+    if st.avanzamento.recupero_in_corso and ancora:
         note.append(Nota("recupero_lettura", (
             f"Hai recuperato {r.righe} righe da {r.assenti} letture che non erano "
             "più interamente visibili. Usa ora il risultato per il punto aperto, "
@@ -523,7 +521,7 @@ def note_dopo_tool(c: ContestoDopo) -> list[Nota]:
         st.segna(diagnosi.forma)
         avviso = _TESTI_DIAGNOSI[diagnosi.forma].format(
             oggetto=diagnosi.oggetto, quante=diagnosi.quante)
-        if c.monitor and r.presenti:
+        if r.presenti:
             prefisso = (f"Hai gia' chiamato `{diagnosi.oggetto}`. "
                         if diagnosi.forma == "ripetizione" else "")
             avviso = (
@@ -531,7 +529,7 @@ def note_dopo_tool(c: ContestoDopo) -> list[Nota]:
                 "nel contesto. Usa il testo che hai per produrre un risultato verificabile. "
                 "Se manca un dettaglio, cerca solo quel simbolo."
             )
-        elif c.monitor and r.assenti:
+        elif r.assenti:
             avviso = (
                 f"Stai rileggendo righe di `{r.file_assente}` uscite dal contesto. "
                 "Hai già esaminato questo codice nel turno. Scegli un solo caso aperto "
@@ -559,7 +557,7 @@ def note_dopo_tool(c: ContestoDopo) -> list[Nota]:
         st.segna("delega")
         note.append(Nota("delega", DELEGA_NUDGE.format(quante=st.esplorazioni_di_fila)
                          + c.esempio_delega()))
-    if c.monitor and st.avanzamento.da_riorientare and ancora:
+    if st.avanzamento.da_riorientare and ancora:
         st.avanzamento.riorientato = True
         st.uscita_concessa = True
         ultime = "; ".join(st.avanzamento.ultime[-4:]) or "nessuna"

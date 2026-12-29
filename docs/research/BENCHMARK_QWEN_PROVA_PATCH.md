@@ -1,5 +1,7 @@
 # Qwen sceglie prova_patch per correggere un bug?
 
+> Archivio. Il codice misurato qui e gli script per rifare le prove sono usciti da `main` il 29/12/2026: si trovano nel commit `2a92353`.
+
 ## Risultati
 
 **Con lo schema attuale Qwen ha scelto spontaneamente `prova_patch` in 0 turni su 10.** Chiedendolo nel messaggio utente lo ha invocato in 10 su 10, con 14 chiamate e almeno una combinazione confermata in 8 turni. La conferma riguarda i test a disposizione dello strumento.

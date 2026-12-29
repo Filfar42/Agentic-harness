@@ -53,8 +53,6 @@ from core.textutils import estimate_tokens
 from core.tools import (
     SCRIPT_TOOLS,
     SCRIPT_TOOLS_LEAN,
-    PROVA_TOOLS,
-    PROVA_TOOLS_LEAN,
     RICCHI_TOOLS,
     RICCHI_TOOLS_LEAN,
     LAVORATORE_TOOLS,
@@ -715,15 +713,11 @@ class AppState:
             # Sculta segue la stessa regola: lo schema c'e' solo se la CLI si
             # trova sulla macchina. Senza, il tool potrebbe solo fallire.
             base = base + (SCULTA_TOOLS_LEAN if snello else SCULTA_TOOLS)
-        if self.settings.get("tool_script"):
-            # Il tool ``script``: un'impostazione, come la goccia della ricerca.
-            base = base + (SCRIPT_TOOLS_LEAN if snello else SCRIPT_TOOLS)
-        if self.settings.get("prova_patch") and self.settings.get("sandbox") == "docker":
-            base = base + (PROVA_TOOLS_LEAN if snello else PROVA_TOOLS)
-        if self.settings.get("strumenti_ricchi"):
-            # ``processo`` e ``simboli``: un'impostazione, come ``script``.
-            base = base + (RICCHI_TOOLS_LEAN if snello else RICCHI_TOOLS)
-        if self.settings.get("lavoratori") and str(self.settings.get("profilo_agente")) == "capace":
+        # ``script``, ``processo`` e ``simboli``. Per provare senza, gli script
+        # di misura filtrano lo schema che esce da qui.
+        base = base + (SCRIPT_TOOLS_LEAN if snello else SCRIPT_TOOLS)
+        base = base + (RICCHI_TOOLS_LEAN if snello else RICCHI_TOOLS)
+        if str(self.settings.get("profilo_agente")) == "capace":
             # Il lavoratore: solo nel profilo capace, dove il modello regge
             # un compito delegato senza le reti del guidato.
             base = base + (LAVORATORE_TOOLS_LEAN if snello else LAVORATORE_TOOLS)
@@ -864,12 +858,16 @@ class AppState:
             sandbox=str(self.settings["sandbox"]),
             docker_image=str(self.settings["docker_image"]),
             sandbox_network=bool(self.settings["sandbox_network"]),
-            deposito_attivo=bool(self.settings["deposito_risultati"]),
             deposito_max_mb=int(self.settings["deposito_max_mb"]),
-            riformula_compito=bool(self.settings.get("riformula_compito", True)),
-            diagnostica=bool(self.settings.get("diagnostica_scritture", True)),
-            controprove_automatiche=bool(self.settings.get("controprove_automatiche", False)),
-            soglia_background_s=(
-                attesa_mod.SOGLIA_S if self.settings.get("comandi_in_background") else 0.0
-            ),
+            # Il primo manage_plan del turno pretende il compito riscritto dal
+            # modello: obiettivo, quando e' fatto, cosa e' ambiguo. Il
+            # 07/12/2026 Qwen4 ha letto "fai un stl con sculta" come "scrivi un
+            # generatore STL in Python" e l'utente ha dovuto chiederlo di nuovo.
+            riformula_compito=True,
+            # Dopo ogni scrittura di un .py, ruff sulle sole regole dei difetti
+            # certi (sintassi, nomi non definiti). Tace se ruff non c'e'.
+            diagnostica=True,
+            # Oltre qualche secondo ``run_command`` lascia il comando in
+            # background e il modello prosegue; l'esito arriva come notifica.
+            soglia_background_s=attesa_mod.SOGLIA_S,
         )

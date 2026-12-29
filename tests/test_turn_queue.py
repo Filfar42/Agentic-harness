@@ -7,7 +7,6 @@ import pytest
 
 import tests.test_agent_loop as fake
 from server.runner import TurnInbox
-from core.strumenti import esperimento
 from tests.test_server import client, current_session, fake_ollama, read_sse  # noqa: F401
 
 
@@ -139,40 +138,6 @@ def test_steer_during_final_text_uses_same_turn(client, paused, monkeypatch):
     assert len([e for e in events if e["type"] == "start"]) == 1
     assert [e["text"] for e in events if e["type"] == "queued_user"] == ["vincolo"]
     assert any(m.get("content") == "vincolo" for m in fake._Handler.calls[1]["messages"])
-
-
-def test_experiment_reaches_model_without_writing(client, monkeypatch):
-    settings = client.server.STATE.settings
-    settings["sandbox"] = "host"
-    assert "prova_patch" not in {t["function"]["name"] for t in client.server.STATE.tools_schema()}
-    settings["sandbox"] = "docker"
-    assert "prova_patch" not in {t["function"]["name"] for t in client.server.STATE.tools_schema()}
-    settings["prova_patch"] = True
-    source = client.workspace / "hello.py"
-    source.write_text("a=0\n", encoding="utf-8")
-    (client.workspace / "test_hello.py").write_text("def test_a(): assert True\n", encoding="utf-8")
-
-    def check(root, *_):
-        assert root != client.workspace
-        return {"test_a": "passed" if "a=1" in (root / "hello.py").read_text() else "failed"}
-
-    monkeypatch.setattr(esperimento, "_pytest", check)
-    monkeypatch.setattr(fake, "SCRIPT", [
-        [{"message": {"content": "", "tool_calls": [{"function": {
-            "name": "prova_patch", "arguments": {
-                "test": "test_hello.py",
-                "edits": [{"filepath": "hello.py", "old_string": "a=0", "new_string": "a=1"}],
-            },
-        }}]}}],
-        [{"message": {"content": "Confermata la prima ipotesi nella copia."}}],
-    ])
-    sid = current_session(client)
-    client.post("/api/chat", json={"session_id": sid, "prompt": "Prova la correzione di hello.py"})
-    events = read_sse(client.get(f"/api/stream/{sid}"))
-    assert any(e["type"] == "tool_end" and e["name"] == "prova_patch" and e["ok"] for e in events)
-    message = next(m for m in fake._Handler.calls[1]["messages"] if m["role"] == "tool")
-    assert json.loads(message["content"])["minima_confermata"] == [1]
-    assert source.read_text(encoding="utf-8") == "a=0\n"
 
 
 def test_failed_follow_up_save_returns_draft(client, paused, monkeypatch):

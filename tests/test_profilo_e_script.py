@@ -185,7 +185,6 @@ def _script(ctx: ToolContext, code: str) -> dict[str, Any]:
 def test_il_tool_e_registrato_ovunque():
     assert "script" in TOOL_IMPLS and "script" in TOOL_NAMES
     assert "script" in ripresa.CON_DIARIO and "script" in ripresa.CON_OMBRA
-    assert DEFAULTS["tool_script"] is True
 
 
 def test_cerca_e_sostituisce_su_molti_file_in_una_chiamata(tmp_path):
@@ -325,7 +324,7 @@ def test_nella_sandbox_il_programma_passa_sullo_stdin(tmp_path, monkeypatch):
     assert stdin is not None and "print('fatto')" in stdin and "def edit(" in stdin
 
 
-def test_il_server_offre_script_solo_con_l_impostazione(monkeypatch):
+def test_il_server_offre_script(monkeypatch):
     from server.stato import AppState
 
     stato = AppState.__new__(AppState)
@@ -333,8 +332,6 @@ def test_il_server_offre_script_solo_con_l_impostazione(monkeypatch):
     monkeypatch.setattr(AppState, "thinking_enabled", lambda self: True)
     nomi = {t["function"]["name"] for t in stato.tools_schema()}
     assert "script" in nomi
-    stato.settings["tool_script"] = False
-    assert "script" not in {t["function"]["name"] for t in stato.tools_schema()}
 
 
 def test_scritture_senza_libreria_si_vedono_dal_disco(tmp_path):

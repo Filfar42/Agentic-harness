@@ -84,7 +84,6 @@ generatore di eventi guidabile da una CLI, da un test o da un frontend.
 | `write_file` | crea o sovrascrive |
 | `edit_file` | sostituzione mirata, rifiuta i match ambigui |
 | `edit_files` | piu' sostituzioni anche su piu' file, tutte o nessuna (fino a 32) |
-| `prova_patch` | Confronta fino a tre modifiche Python su un file pytest, in copie Docker isolate. Individua una combinazione minima e ripete la prova prima di proporla. |
 | `read_files` | fino a 8 file o porzioni in una chiamata, con il limite di lunghezza diviso fra i file |
 | `search_files` | `grep -rn` con filtro glob |
 | `run_command` | shell nel workspace, guard-rail sui comandi distruttivi |
@@ -92,10 +91,10 @@ generatore di eventi guidabile da una CLI, da un test o da un frontend.
 | `ask_user_question` | **sospende il turno** e aspetta una scelta dell'utente |
 | `web_search` | ricerca sul web. **Compare solo** se la goccia "Ricerca online" e' accesa per quel messaggio |
 | `sculta` | modellazione 3D con [Sculta](https://github.com/wrong-nebula/sculta): valuta uno script `.sculta`, controlla che la mesh sia a tenuta, esporta .glb/.stl/.step/.3mf/.obj, render .png e tavola .svg. **Compare solo** se l'harness trova la CLI: `sculta` sul PATH, oppure `npx` (scarica `sculta-3d` al primo uso), oppure il comando in Impostazioni → Ambiente → Sandbox → Modellazione 3D |
-| `script` | programma Python nella sandbox con `read`, `write`, `edit`, `search`, `ls`, `run` come funzioni: nel contesto torna solo cio' che stampa. Per il lavoro meccanico su molti file. **Compare solo** con "Script con i tool dentro" acceso (Impostazioni → Comportamento → Profilo), di serie acceso |
-| `processo` | server, worker e watcher in background con un nome (fino a 4): `start`, `logs`, `stop`, `list`. **Compare solo** con "Processi in background e indice dei simboli" acceso, di serie acceso |
-| `simboli` | dove e' definito un simbolo, chi lo usa, cosa definisce un file (Python con `ast`, JS/TS con regex). Stessa impostazione di `processo` |
-| `lavoratore` | affida un pezzo chiuso del lavoro a un sotto-turno che scrive solo nei file indicati e torna il referto. **Compare solo** nel profilo `capace` con "Lavoratori con perimetro" acceso |
+| `script` | programma Python nella sandbox con `read`, `write`, `edit`, `search`, `ls`, `run` come funzioni: nel contesto torna solo cio' che stampa. Per il lavoro meccanico su molti file. |
+| `processo` | server, worker e watcher in background con un nome (fino a 4): `start`, `logs`, `stop`, `list`. |
+| `simboli` | dove e' definito un simbolo, chi lo usa, cosa definisce un file (Python con `ast`, JS/TS con regex) |
+| `lavoratore` | affida un pezzo chiuso del lavoro a un sotto-turno che scrive solo nei file indicati e torna il referto. **Compare solo** nel profilo `capace` |
 | `vault_search` | interroga un vault LLM Wiki registrato senza cambiare workspace. Compare solo se ce n'e' almeno uno |
 
 Tutti i percorsi sono confinati nel workspace da `resolve_path`, che usa
@@ -423,69 +422,7 @@ sempre nel riquadro di risposta. La coda accetta solo testo, fino a 8192
 caratteri per messaggio e 32 invii per sequenza. Coda e bozze sono in memoria.
 Recuperale prima di chiudere la pagina o riavviare il server.
 
-### Confrontare ipotesi prima di cambiare il codice
-
-Con la sandbox Docker e l'impostazione *Confronto di patch in Docker* accesa
-(spenta di serie), per un bug Python che dipende da più funzioni chiedi
-all'agente di usare `prova_patch` con il file pytest che riproduce il problema e fino a tre
-sostituzioni. Ogni voce di `edits` richiede `filepath`, `old_string` e
-`new_string`. Le modifiche devono poter essere provate singolarmente.
-
-Il ciclo misura il fallimento originale. Prova prima ogni modifica da sola,
-poi le coppie e infine, se necessario, la terna. Finisce il livello in corso
-e ripete sia l'originale sia la prima combinazione riuscita. Ogni prova usa
-un container nuovo senza rete e una copia del codice. Il risultato riporta
-quanti test sono tornati verdi e quali modifiche hanno causato regressioni.
-Se i test raccolti cambiano o la conferma è instabile, il confronto si ferma.
-
-Per esempio, se la modifica 3 ripara un test e ne rompe un altro, mentre
-1 e 2 funzionano solo insieme, il modello riceve `minima_confermata: [1, 2]`.
-La minimalità riguarda il numero di sostituzioni proposte e il solo file di
-test scelto. L'agente deve ancora applicarle con `edit_files` e verificare
-il progetto con `run_command`. La prova isolata non chiude verifiche aperte.
-
-Richiede modalità Docker e un'immagine locale con Python, pytest, timeout
-e dipendenze del progetto. La copia esclude file nascosti, directory ignorate,
-link e junction. Limiti di 5000 file, 64 MiB e 2000 test. Ogni prova dura al
-massimo 20 secondi e il budget per avviarne altre è di 120 secondi o il timeout
-del turno se inferiore. Stop e correzioni vengono controllati tra due prove.
-
-### Controprove automatiche per pytest
-
-Quando una modifica Python supera pytest, il ciclo può generare da una a tre
-sonde aggiuntive anche se il modello non ha chiamato `prova_patch`. Il segnale
-è un pytest fallito dopo una modifica, almeno tre condizioni o cicli nel nuovo
-codice, oppure almeno 16 righe aggiunte. Il conteggio è euristico e cumula gli
-interventi del turno. Riguarda `edit_file`, `edit_files` e `write_file`.
-
-Serve un file di test identificabile dal comando o un solo file di test nella
-copia, fino a 8.000 byte. Se l'utente chiede esplicitamente «Verifica con pytest»
-e manca una verifica, il ciclo può avviare la prova isolata prima di chiudere.
-Rimane necessario avere passi disponibili per rispondere all'esito.
-
-Di default il ciclo ricava **proprietà metamorfiche** dai test visibili, senza
-una chiamata aggiuntiva al modello. Legge la struttura del codice Python e
-costruisce esempi che dovrebbero conservare le asserzioni di partenza.
-Può scambiare campi soggetti alla stessa operazione, cambiare maiuscole e
-minuscole, ripetere una richiesta rifiutata senza mutazioni o verificare se
-una seconda rappresentazione degli stessi dati basta da sola. Le prime tre
-regole cercano un vincolo nella richiesta. La quarta è un'ipotesi strutturale.
-Se nessuna regola è applicabile il ciclo si astiene.
-
-Le funzioni generate girano in Docker senza rete su una copia temporanea.
-Il test di origine deve passare e la nuova asserzione deve fallire due volte
-nello stesso modo. Il risultato torna all'agente come ipotesi da verificare
-contro il requisito. Il verdetto di pytest sul progetto resta separato.
-Dopo una nuova modifica si può ricontrollare una volta la sonda al successivo
-pytest verde. Ogni esecuzione isolata ha fino a 8 secondi. Il ciclo controlla
-stop e steering tra le esecuzioni.
-
-`turn_telemetry.controprove` registra motivo, esito e secondi. Per confrontare
-il metodo precedente usare `ToolContext(proprieta_automatiche=False, ...)`.
-Questa modalità chiede al backend di scrivere sonde libere una volta per turno,
-fino a 800 token in uscita, contabilizzati sotto `controprove`. Per disabilitarle
-nel codice usa `ToolContext(controprove_automatiche=False, ...)`. Restano
-escluse le sessioni host, in sola lettura o con restrizioni su comandi o file.
+### Pipeline pytest
 
 Le pipeline pytest in Docker usano Bash con `pipefail`. Sull'host il filtro
 finale `tail -n N` viene applicato dopo aver raccolto il codice del processo.
@@ -544,7 +481,9 @@ delle impostazioni, con l'harness spento: il percorso è in Informazioni.
 - **Profilo dell'agente** (Comportamento → Profilo) — `guidato` tiene tutte le
   reti di sicurezza; `capace` tiene quelle meccaniche (guardia dei comandi,
   file mai letti, copertura, avanzamento) e spegne quelle che sui log di Qwen4
-  scattavano a vuoto. Il perche', con le misure, e' in `core/ciclo/profilo.py`.
+  scattavano a vuoto. In piu' tiene fisso il livello di ragionamento per tutto
+  il turno, fa rileggere il codice finito al revisore e offre il `lavoratore`.
+  Il perche', con le misure, e' in `core/ciclo/profilo.py`.
 - **Transport `ollama`** — usa `POST /api/chat`. E' l'unico endpoint dove
   `num_ctx`, `num_gpu` e `keep_alive` hanno effetto: su `/v1/chat/completions`
   Ollama li ignora senza segnalarlo.
@@ -584,6 +523,27 @@ del backend. La sandbox si prova con un finto `docker` messo sul PATH. Nessun
 modello richiesto.
 
 ## Storia delle revisioni
+
+**Menu piu' corto** (29/12/2026, versione non ancora numerata) — 25 voci in
+meno su 67. Ogni voce era una combinazione in piu' da provare, e quasi nessuna
+veniva toccata.
+
+- **Sette tolte con il loro codice**, perche' le misure non le hanno mai
+  promosse: `controllo_regole` (E1), `controprove_automatiche`, `prova_patch`,
+  `test_sul_codice_di_partenza`, `compattazione_selettiva` con `laya_url` e
+  `laya_modello`. Il codice, i test e gli script che le misuravano stanno nel
+  commit `2a92353`; i referti restano in `docs/`.
+- **Diciotto fisse, accese.** Le decide il codice: lo script con i tool
+  dentro, i comandi in background (prima spenti di serie), la diagnostica dopo le scritture, il
+  monitor di avanzamento, il deposito, la git ombra, la libreria, il compito
+  riscritto, il piano sulle richieste lunghe e le altre funzionano come prima.
+- **Il profilo decide il resto.** Revisore, `lavoratore` e livello di
+  ragionamento fisso (prima un interruttore a parte) vanno con `capace`;
+  l'interruzione del ragionamento lungo va con `guidato`.
+- Un file di impostazioni vecchio si apre lo stesso: le chiavi tolte si
+  ignorano e spariscono al primo salvataggio.
+- **Le prove si accendono dagli script**, non dal menu: una variante entra
+  nel codice solo quando una misura la promuove.
 
 **I passi dell'agente in blocchi di lavoro** (27/09/2026, su `main`, versione
 non ancora numerata) — le card dei tool e del pensiero erano scatole spesse,

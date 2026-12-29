@@ -1,5 +1,7 @@
 # Qwen su sei bug esterni con regole congelate
 
+> Archivio. Il codice misurato qui e gli script per rifare le prove sono usciti da `main` il 29/12/2026: si trovano nel commit `2a92353`.
+
 ## Conclusione
 
 Su 36 turni Qwen ha risolto 11 prove su 12 sia senza controprove sia con proprietà, e 9 su 12 con sonde libere. **Nessuna delle cinque patch incomplete è stata sottoposta a una controprova durante il turno.** Non c'è evidenza che le sonde abbiano peggiorato il risultato o che le proprietà lo abbiano migliorato. Tre patch incomplete passavano il test visibile, due fallivano già quel test.

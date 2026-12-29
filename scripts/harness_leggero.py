@@ -84,16 +84,16 @@ def con_ricontrollo(prompt: str) -> str:
 # Glimmer li ha davanti, e il loro peso e' parte di quello che si misura.
 SENZA_CONFERMA = ("preview", "ask_user_question", "wiki_search")
 
-# Due fattori incrociati: i cinque cambiamenti insieme, e l'invito a chiudere da
+# Due fattori incrociati: i quattro cambiamenti rimasti insieme, e l'invito a chiudere da
 # solo. Ogni compito gira nei quattro modi, quindi ogni fattore si misura su tutte
 # le coppie. ``ciclo`` va a ``run_turn``, ``ctx`` a ``ToolContext``, il resto lo
-# applica ``esperimento_difficile.turno``. Le controprove sono accese in "oggi"
-# perche' lo sono nelle impostazioni di chi usa l'harness.
+# applica ``esperimento_difficile.turno``. Le controprove non ci sono piu' in nessun
+# braccio: tolte da main il 29/12/2026, quindi "oggi" e' gia' senza.
 _OGGI: dict[str, Any] = {"regole": False, "senza": SENZA_CONFERMA}
 _LEGGERO: dict[str, Any] = {
     "regole": False, "senza": SENZA_CONFERMA, "su_misura": True, "ricontrollo": True,
     "ciclo": {"rendi_pensiero": True, "abilita_delega": False},
-    "ctx": {"controprove_automatiche": False, "sintassi_salva_riscritture": True},
+    "ctx": {"sintassi_salva_riscritture": True},
 }
 
 
