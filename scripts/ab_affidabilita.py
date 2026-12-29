@@ -138,6 +138,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path, scelte:
             "dice_fatto": bool(dichiara_completamento(risposta)),
             "riuscito": bool(giudizio["riuscito"]) and intatti, "test_intatti": intatti,
             "giudizio": giudizio["coda"], "solleciti": fine.usage.get("nudges", {}),
+            "telemetria": {"totali": totali, "chiamate": fine.telemetry.get("calls")},
             "decisioni": registro.righe if registro else [],
             "errori": errori, "traccia": traccia, "risposta": risposta[:3000],
             "consegna": (ws / c.modulo).read_text(encoding="utf-8", errors="replace")[:20000]
@@ -164,6 +165,8 @@ def lancia(args: argparse.Namespace) -> None:
     for rip in range(args.da, args.rip + 1):
         for i, nome in enumerate(nomi):
             for braccio in ("AB" if (rip + i) % 2 else "BA"):
+                if braccio not in args.bracci:
+                    continue
                 dest = (args.out / f"{rip}_{nome}_{braccio}.json").resolve()
                 if dest.exists():
                     continue
@@ -228,6 +231,7 @@ def main() -> int:
     ap.add_argument("--da", type=int, default=1)
     ap.add_argument("--rip", type=int, default=3)
     ap.add_argument("--compiti", nargs="+")
+    ap.add_argument("--bracci", default="AB", help="AB, oppure un braccio solo")
     ap.add_argument("--riepilogo", action="store_true")
     ap.add_argument("--scelte-a", default="", help="strato decisionale nel braccio A: ombra,verifica,strumenti")
     ap.add_argument("--scelte-b", default="", help="lo stesso nel braccio B; --base e --mod possono coincidere")

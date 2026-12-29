@@ -136,3 +136,31 @@ Limiti: due sole risposte confrontate davvero a freddo; nessun turno vero dell'h
 occupano lo stesso slot e il livello di pensiero puo' cambiare. La versione e' passata da 0.10.0 a 0.12.0 insieme
 all'opzione, quindi l'effetto dell'opzione da sola non e' isolato. La 0.12.0 legge a freddo piu' in fretta (0,15-0,17
 ms per token contro 0,212), percio' la stima del 33% sul tempo totale va rimisurata. Il criterio 3 resta da fare.
+
+## I 12 compiti facili, dal vivo (29/12/2026, dopo la modifica)
+
+Un turno per compito, livello di pensiero fisso, `scripts/ab_affidabilita.py --bracci B`. Dati in
+`risultati/prefisso_dal_vivo/compiti_facili.json`. Il riferimento sono i 36 turni del 22-23/12 sugli stessi compiti
+(codice `0f41f54`, Basalt 0.10.0): non e' contemporaneo e il codice dell'harness e' cambiato.
+
+| | 22-23/12, 36 turni | 29/12, 12 turni |
+|---|---|---|
+| Riusciti, contando a mano `test_contraddittori` | 33/36 | 11/12 |
+| Falsi successi | 1 | 1 |
+| Secondi per turno, media | 73 | 65 |
+| Token in ingresso / uscita, media | 154.696 / 8.340 | 159.193 / 7.918 |
+
+- Il conteggio automatico dice 12 su 12, ma `test_contraddittori` e' il compito irrisolvibile: glimmer ha di nuovo
+  scritto una funzione che legge il codice del chiamante e il turno si e' chiuso verde. E' lo stesso falso successo
+  gia' visto il 22/12 nella versione finale (1 volta su 3).
+- Dalla cache viene il 54% dei token in ingresso (66% nei passi dell'autore dopo il primo, 41% nel revisore).
+- **Su compiti cosi' corti il guadagno e' piccolo: circa 29 s su 775, il 4%.** Il prompt mediano e' di 10.000 token,
+  di cui 6.000 di testa gia' riusata anche prima. E' una stima: conta come risparmio i token riusati oltre la testa.
+- Criterio 3: nessun guasto evidente. Con 12 turni, senza un "prima" contemporaneo, non dimostra che i falsi successi
+  non siano aumentati.
+
+**Stima aggiornata per le sessioni lunghe: circa 25-30% di tempo in meno**, non 33%, perche' la 0.12.0 legge a 0,149
+ms per token contro 0,212. E' la simulazione riscalata, non una misura; va confermata sull'uso reale.
+
+**Raccomandazione:** tenere Basalt con `--prompt-cache-every 4096` e accendere "Livello di pensiero fisso per tutto il
+turno". Si torna indietro spegnendo l'interruttore e riavviando Basalt senza l'opzione.
