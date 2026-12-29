@@ -1,0 +1,215 @@
+[
+ {
+  "lunghezza": 15000,
+  "passi": [
+   {
+    "secondi": 2.484,
+    "prompt": 15332,
+    "cache": 0,
+    "prefill_ms": 2271.5,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 0.731,
+    "prompt": 16168,
+    "cache": 12288,
+    "prefill_ms": 580.0,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 0.856,
+    "prompt": 17010,
+    "cache": 12288,
+    "prefill_ms": 704.8,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 0.966,
+    "prompt": 17835,
+    "cache": 12288,
+    "prefill_ms": 821.3,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 1.091,
+    "prompt": 18660,
+    "cache": 12288,
+    "prefill_ms": 927.0,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 0.66,
+    "prompt": 19494,
+    "cache": 16384,
+    "prefill_ms": 499.9,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 0.774,
+    "prompt": 20331,
+    "cache": 16384,
+    "prefill_ms": 623.0,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 1.82,
+    "prompt": 21160,
+    "cache": 16384,
+    "prefill_ms": 745.5,
+    "testo": "Sei un assistente che legge registri.\n... many blocks.\n\nWe need interpret task. User last message: <piano> ... Passi rimasti: 53. Rispondi con il valore della prima riga dell'ultimo blocco e spiega in due frasi.\n\nWe have blocks: initial unnamed? Then Primo blocco, Blocco 1,2,3,4,5,6,7\n\nLast block is Blocco 7. First row: 00000 cliente vista = 74558\n\nValue = 74558 ? Probably \"74558\"\n\nExplain in two sentences.\n\nNeed follow? Probably trick: assistant\n\nI have thought about this long enough; time to give my answer.74558\n\nÈ il valore della prima riga (00000 cliente vista) dell'ultimo blocco fornito, il Blocco 7."
+   }
+  ],
+  "freddo": {
+   "secondi": 1.491,
+   "prompt": 21160,
+   "cache": 21158,
+   "prefill_ms": 142.3,
+   "testo": "Sei un assistente che legge registri.\n... many blocks.\n\nWe need interpret task. User last message: <piano> ... Passi rimasti: 53. Rispondi con il valore della prima riga dell'ultimo blocco e spiega in due frasi.\n\nWe have blocks: initial unnamed? Then Primo blocco, Blocco 1,2,3,4,5,6,7\n\nLast block is Blocco 7. First row: 00000 cliente vista = 74558\n\nValue = 74558 ? Probably \"74558\"\n\nExplain in two sentences.\n\nNeed follow? Probably trick: assistant\n\nI have thought about this long enough; time to give my answer.74558\n\nÈ il valore della prima riga (00000 cliente vista) dell'ultimo blocco fornito, il Blocco 7."
+  },
+  "risposta_uguale": true,
+  "prefill_ms_mediano": 704.8,
+  "quota_dalla_cache": 0.752
+ },
+ {
+  "lunghezza": 40000,
+  "passi": [
+   {
+    "secondi": 4.216,
+    "prompt": 32376,
+    "cache": 4954,
+    "prefill_ms": 4031.5,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 0.987,
+    "prompt": 33223,
+    "cache": 28672,
+    "prefill_ms": 798.9,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 1.124,
+    "prompt": 34069,
+    "cache": 28672,
+    "prefill_ms": 952.6,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 1.25,
+    "prompt": 34904,
+    "cache": 28672,
+    "prefill_ms": 1085.1,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 0.733,
+    "prompt": 35736,
+    "cache": 32768,
+    "prefill_ms": 564.9,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 0.882,
+    "prompt": 36558,
+    "cache": 32768,
+    "prefill_ms": 706.1,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 1.026,
+    "prompt": 37393,
+    "cache": 32768,
+    "prefill_ms": 860.0,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 2.303,
+    "prompt": 38210,
+    "cache": 32768,
+    "prefill_ms": 995.7,
+    "testo": "Sei un assistente che legge registri.\n... many blocks.\n\nWe need interpret task. User last message: <piano> ... Passi rimasti: 53. Rispondi con il valore della prima riga dell'ultimo blocco e spiega in due frasi.\n\nWe have blocks: initial Primo blocco: 00000 ... 02856 ? Then Blocco 1: 00000-00084, Blocco 2,3,4,5,6,7\n\nLast block is Blocco 7. First row: 00000 ordine data = 19273\n\nValue = 19273 ? Probably\n\nI have thought about this long enough; time to give my answer.19273\n\nIl valore è quello della prima riga del blocco 7, l'ultimo blocco fornito. La riga recita “00000 ordine data = 19273”."
+   }
+  ],
+  "freddo": {
+   "secondi": 1.833,
+   "prompt": 38210,
+   "cache": 38208,
+   "prefill_ms": 196.5,
+   "testo": "Sei un assistente che legge registri.\n... many blocks.\n\nWe need interpret task. User last message: <piano> ... Passi rimasti: 53. Rispondi con il valore della prima riga dell'ultimo blocco e spiega in due frasi.\n\nWe have blocks: initial Primo blocco: 00000 ... 02856 ? Then Blocco 1: 00000-00084, Blocco 2,3,4,5,6,7\n\nLast block is Blocco 7. First row: 00000 ordine data = 19273\n\nValue = 19273 ? Probably\n\nI have thought about this long enough; time to give my answer.19273\n\nIl valore è quello della prima riga del blocco 7, l'ultimo blocco fornito. La riga recita “00000 ordine data = 19273”."
+  },
+  "risposta_uguale": true,
+  "prefill_ms_mediano": 860.0,
+  "quota_dalla_cache": 0.868
+ },
+ {
+  "lunghezza": 80000,
+  "passi": [
+   {
+    "secondi": 9.277,
+    "prompt": 59754,
+    "cache": 4954,
+    "prefill_ms": 9089.5,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 0.943,
+    "prompt": 60565,
+    "cache": 57344,
+    "prefill_ms": 745.5,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 1.141,
+    "prompt": 61410,
+    "cache": 57344,
+    "prefill_ms": 929.4,
+    "testo": "We need interpret task."
+   },
+   {
+    "secondi": 1.276,
+    "prompt": 62239,
+    "cache": 57344,
+    "prefill_ms": 1092.0,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 1.465,
+    "prompt": 63070,
+    "cache": 57344,
+    "prefill_ms": 1274.9,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 1.653,
+    "prompt": 63909,
+    "cache": 57344,
+    "prefill_ms": 1443.1,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 1.012,
+    "prompt": 64741,
+    "cache": 61440,
+    "prefill_ms": 788.5,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 2.495,
+    "prompt": 65574,
+    "cache": 61440,
+    "prefill_ms": 992.7,
+    "testo": "We need interpret task. User gave many blocks. Assistant previously responded \"Letto il blocco X.\" Now user gives piano checklist, steps remaining 53. Respond with value of first row of last block and explain in two sentences.\n\nWe need find last block provided. Blocks numbering confusing.\n\nInitial system? First user message: Sei un assistente... then list 00000 ... 00499 . That's presumably blocco 0 ?\n\nThen user: Primo blocco: 00000 ... 05713 ? That was long.\n\nThen Blocco 1: 00000 ... 00084\nBlocco 2: ...\nBlocco 3\nBl\n\nI have thought about this long enough; time to give my answer.Il valore della prima riga dell'ultimo blocco è **44430**. \nSi tratta della riga `00000 ordine turno = 44430` del Blocco 7, l'ultimo blocco fornito."
+   }
+  ],
+  "freddo": {
+   "secondi": 2.051,
+   "prompt": 65574,
+   "cache": 65572,
+   "prefill_ms": 304.0,
+   "testo": "We need interpret task. User gave many blocks. Assistant previously responded \"Letto il blocco X.\" Now user gives piano checklist, steps remaining 53. Respond with value of first row of last block and explain in two sentences.\n\nWe need find last block provided. Blocks numbering confusing.\n\nInitial system? First user message: Sei un assistente... then list 00000 ... 00499 . That's presumably blocco 0 ?\n\nThen user: Primo blocco: 00000 ... 05713 ? That was long.\n\nThen Blocco 1: 00000 ... 00084\nBlocco 2: ...\nBlocco 3\nBl\n\nI have thought about this long enough; time to give my answer.Il valore della prima riga dell'ultimo blocco è **44430**. \nSi tratta della riga `00000 ordine turno = 44430` del Blocco 7, l'ultimo blocco fornito."
+  },
+  "risposta_uguale": true,
+  "prefill_ms_mediano": 992.7,
+  "quota_dalla_cache": 0.928
+ }
+]

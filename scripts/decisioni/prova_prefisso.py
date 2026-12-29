@@ -57,7 +57,7 @@ def libero(c: httpx.Client) -> bool:
     return not any(s.get("is_processing") for s in c.get("/slots").json())
 
 
-def prova(c: httpx.Client, modello: str, lunghezza: int, passi: int, livello: str) -> dict[str, Any]:
+def prova(c: httpx.Client, modello: str, lunghezza: int, passi: int, livello: str, sfratti: int = 8) -> dict[str, Any]:
     storia = [{"role": "system", "content": "Sei un assistente che legge registri.\n" + testo(1, 7000)},
               {"role": "user", "content": "Primo blocco:\n" + testo(lunghezza, lunghezza)}]
     righe = []
@@ -67,10 +67,13 @@ def prova(c: httpx.Client, modello: str, lunghezza: int, passi: int, livello: st
                        {"role": "user", "content": f"Blocco {i}:\n" + testo(lunghezza + i, 1200)}]
         ultimo = i == passi - 1
         righe.append(chiedi(c, modello, [*storia, coda(i)], livello, 300 if ultimo else 8))
-    chiedi(c, modello, [{"role": "user", "content": "Altro testo:\n" + testo(999, 9000)}], livello, 1)
+    # il server tiene da parte piu' conversazioni: una sola richiesta diversa non basta a svuotarlo
+    for k in range(sfratti):
+        chiedi(c, modello, [{"role": "user", "content": f"Altro testo {k}:\n" + testo(lunghezza + 900 + k, 9000)}], livello, 1)
     freddo = chiedi(c, modello, [*storia, coda(passi - 1)], livello, 300)
     caldo = righe[-1]
     return {"lunghezza": lunghezza, "passi": righe, "freddo": freddo,
+            "freddo_valido": (freddo["cache"] or 0) < 0.3 * (freddo["prompt"] or 1),
             "risposta_uguale": caldo["testo"] == freddo["testo"],
             "prefill_ms_mediano": statistics.median(r["prefill_ms"] or 0 for r in righe[1:]),
             "quota_dalla_cache": round(sum(r["cache"] or 0 for r in righe[1:])
@@ -86,18 +89,21 @@ def main() -> int:
     ap.add_argument("--lunghezze", type=int, nargs="+", default=[15000, 40000, 80000])
     ap.add_argument("--passi", type=int, default=8)
     ap.add_argument("--livello", default="medium")
+    ap.add_argument("--sfratti", type=int, default=8, help="richieste diverse prima della lettura a freddo")
     a = ap.parse_args()
     with httpx.Client(base_url=a.api.rstrip("/"), timeout=600) as c:
         if not libero(c):
             print("Il server sta lavorando per qualcun altro: non mando niente.")
             return 2
-        esiti = [prova(c, a.modello, n, a.passi, a.livello) for n in a.lunghezze]
+        esiti = [prova(c, a.modello, n, a.passi, a.livello, a.sfratti) for n in a.lunghezze]
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / f"{a.etichetta}.json").write_text(json.dumps(esiti, ensure_ascii=False, indent=1), encoding="utf-8")
     for e in esiti:
         print(f"{a.etichetta:8} {e['lunghezza']:6} token: prefill mediano {e['prefill_ms_mediano']:.0f} ms, "
               f"dalla cache {e['quota_dalla_cache']:.0%}, risposta a freddo "
-              f"{'uguale' if e['risposta_uguale'] else 'DIVERSA'}")
+              f"{'uguale' if e['risposta_uguale'] else 'DIVERSA'}"
+              f" ({e['freddo']['prefill_ms'] or 0:.0f} ms, cache {e['freddo']['cache']}"
+              f"{'' if e['freddo_valido'] else ', NON a freddo: confronto non valido'})")
     return 0
 
 

@@ -1,0 +1,90 @@
+[
+ {
+  "lunghezza": 40000,
+  "passi": [
+   {
+    "secondi": 4.58,
+    "prompt": 32376,
+    "cache": 4954,
+    "prefill_ms": 4402.8,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 0.975,
+    "prompt": 33223,
+    "cache": 28672,
+    "prefill_ms": 813.2,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 1.12,
+    "prompt": 34069,
+    "cache": 28672,
+    "prefill_ms": 955.9,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 2.239,
+    "prompt": 34904,
+    "cache": 28672,
+    "prefill_ms": 1083.4,
+    "testo": "Sei un assistente che legge registri.\nWe have many blocks. User now gives piano checklist, steps remaining 57. Respond with value of first row of last block and explain in two sentences.\n\nWe need interpret: Last block? We have seen blocks: initial unnamed? Then Primo blocco, Blocco 1, Blocco 2, Blocco 3. Probably last block is Blocco 3. Its first row: 00000 data vista = 54666\n\nValue = 54666 ? Or \"data vista = 54666\"\n\nProbably answer that.\n\nBut maybe trick: piano shows checked 0,1\n\nI have thought about this long enough; time to give my answer.54666\n\nIl valore è quello della prima riga dell'ultimo blocco ricevuto, il Blocco 3: `00000 data vista = 54666`."
+   }
+  ],
+  "freddo": {
+   "secondi": 6.252,
+   "prompt": 34904,
+   "cache": 0,
+   "prefill_ms": 5117.7,
+   "testo": "Sei un assistente che legge registri.\nWe have many blocks. User now gives piano checklist, steps remaining 57. Respond with value of first row of last block and explain in two sentences.\n\nWe need interpret: Last block? We have seen blocks: initial unnamed? Then Primo blocco, Blocco 1, Blocco 2, Blocco 3. Probably last block is Blocco 3. Its first row: 00000 data vista = 54666\n\nValue = 54666 ? Or \"data vista = 54666\"\n\nProbably answer that.\n\nBut maybe trick: piano shows checked 0,1\n\nI have thought about this long enough; time to give my answer.54666\n\nIl valore è quello della prima riga dell'ultimo blocco ricevuto, il Blocco 3: `00000 data vista = 54666`."
+  },
+  "freddo_valido": true,
+  "risposta_uguale": true,
+  "prefill_ms_mediano": 955.9,
+  "quota_dalla_cache": 0.842
+ },
+ {
+  "lunghezza": 80000,
+  "passi": [
+   {
+    "secondi": 9.331,
+    "prompt": 59754,
+    "cache": 4954,
+    "prefill_ms": 9134.3,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 0.951,
+    "prompt": 60565,
+    "cache": 57344,
+    "prefill_ms": 748.9,
+    "testo": "Sei un assistente"
+   },
+   {
+    "secondi": 1.132,
+    "prompt": 61410,
+    "cache": 57344,
+    "prefill_ms": 937.1,
+    "testo": "We need interpret task."
+   },
+   {
+    "secondi": 2.436,
+    "prompt": 62239,
+    "cache": 57344,
+    "prefill_ms": 1100.4,
+    "testo": "Sei un assistente che legge registri.\n... many blocks.\n\nWe need interpret task. User last message: <piano> [x] 0... [ ] 3... etc Passi rimasti: 57. Rispondi con il valore della prima riga dell'ultimo blocco e spiega in due frasi.\n\nWe have blocks: initial system? Actually first user message was Primo blocco: ... up to 05713 lotto cliente = 13823\n\nThen assistant said Letto il blocco 1.\n\nThen user Blocco 1: 00000 somma cliente = 12687 ... up to 00084\n\nI have thought about this long enough; time to give my answer.Il valore della prima riga dell'ultimo blocco è **14471**.\n\nL'ultimo blocco fornito inizia con `00000 filtro riga = 14471`, quindi il suo valore è 14471."
+   }
+  ],
+  "freddo": {
+   "secondi": 11.677,
+   "prompt": 62239,
+   "cache": 0,
+   "prefill_ms": 10336.5,
+   "testo": "Sei un assistente che legge registri.\n... many blocks.\n\nWe need interpret task. User last message: <piano> [x] 0... [ ] 3... etc Passi rimasti: 57. Rispondi con il valore della prima riga dell'ultimo blocco e spiega in due frasi.\n\nWe have blocks: initial system? Actually first user message was Primo blocco: ... up to 05713 lotto cliente = 13823\n\nThen assistant said Letto il blocco 1.\n\nThen user Blocco 1: 00000 somma cliente = 12687 ... up to 00084\n\nI have thought about this long enough; time to give my answer.Il valore della prima riga dell'ultimo blocco è **14471**.\n\nL'ultimo blocco fornito inizia con `00000 filtro riga = 14471`, quindi il suo valore è 14471."
+  },
+  "freddo_valido": true,
+  "risposta_uguale": true,
+  "prefill_ms_mediano": 937.1,
+  "quota_dalla_cache": 0.934
+ }
+]

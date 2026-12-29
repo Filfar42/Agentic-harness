@@ -114,3 +114,25 @@ Il criterio 1 diventa: la lettura mediana a caldo e' almeno del 60% piu' bassa d
 Gli altri criteri restano. Si perde il confronto diretto a parita' di richieste con la configurazione di oggi; se il
 risultato fosse dubbio, si misura tornando alla configurazione di sempre. Il passo 3, sui compiti facili, perde
 i 12 turni "prima": si confronta con i turni gia' fatti sugli stessi compiti, quindi e' piu' debole.
+
+## Esito dal vivo del 29/12/2026: criteri 1 e 2 superati
+
+Basalt 0.12.0, `--prompt-cache-every 4096`, glimmer-1.5, testo inventato, livello di pensiero `medium`.
+Dati in `risultati/prefisso_dal_vivo/`.
+
+| Prompt | Lettura mediana per passo | Stessa domanda a freddo (cache 0) | Riduzione | Risposta a temperatura 0 |
+|---|---|---|---|---|
+| ~35.000 token | 0,96 s | 5,12 s | 81% | uguale |
+| ~62.000 token | 0,94 s | 10,34 s | 91% | uguale |
+
+- Le lunghezze nominali dello script (40.000 e 80.000) sono piu' alte dei token veri.
+- Tutti i punti di ripresa cadono su multipli di 4096 (12.288, 28.672, 57.344...), come previsto dall'opzione.
+- La prima corsa (`griglia.json`) misura bene i tempi a caldo, ma la sua lettura "a freddo" non lo era: il server
+  tiene da parte piu' conversazioni e aveva ancora quella. Lo script ora lo svuota con 8 richieste diverse e
+  dichiara non valido il confronto se la cache non e' vuota. I numeri a freddo vengono da `griglia_freddo.json`.
+- Con la cache ripresa quasi per intero (prima corsa, tre lunghezze) le risposte sono risultate uguali anche li'.
+
+Limiti: due sole risposte confrontate davvero a freddo; nessun turno vero dell'harness, dove revisore e memoria
+occupano lo stesso slot e il livello di pensiero puo' cambiare. La versione e' passata da 0.10.0 a 0.12.0 insieme
+all'opzione, quindi l'effetto dell'opzione da sola non e' isolato. La 0.12.0 legge a freddo piu' in fretta (0,15-0,17
+ms per token contro 0,212), percio' la stima del 33% sul tempo totale va rimisurata. Il criterio 3 resta da fare.
