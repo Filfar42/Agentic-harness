@@ -40,7 +40,9 @@ CAMPIONE = 400
 CASI = 4_000
 MAX_SECONDI = 60
 MAX_ELEMENTI = 80
-MAX_TOKEN = 16_000
+# A 16.000 glimmer finiva lo spazio ragionando su ``sql`` e ``interprete``, e la
+# risposta tagliata si butta: sei tentativi su sei senza generatore (29/12/2026).
+MAX_TOKEN = 32_000
 _SEGNO = "@@confronto@@"
 
 PROMPT = """\
@@ -52,7 +54,8 @@ Scrivi un solo blocco ```python con tre funzioni:
 - `genera(rng)`: torna un ingresso a caso usando solo `rng` (un `random.Random`). \
 L'ingresso e' fatto di tuple, liste, dizionari, stringhe e numeri. Se le funzioni \
 consegnate sono piu' d'una, il primo elemento e' il nome della funzione. Combina fra loro \
-tutti gli elementi che la richiesta nomina, con i nomi della richiesta. Casi quasi sempre \
+tutti gli elementi che la richiesta nomina, con i nomi della richiesta, e solo quelli: niente \
+opzioni ne' tipi di valore che la richiesta non ammette, anche se {nome} li accetta. Casi quasi sempre \
 corti, molti ai margini (vuoto, zero, negativo, ripetuto), qualcuno non valido.
 - `mio(ingresso)`: importa il codice consegnato, lo chiama e torna il risultato.
 - `vero(ingresso)`: ottiene lo stesso risultato da {nome}, nella stessa forma.
@@ -60,6 +63,13 @@ corti, molti ai margini (vuoto, zero, negativo, ripetuto), qualcuno non valido.
 Passa ogni opzione a ogni funzione che la accetta, anche dove pensi che non abbia \
 effetto: lo dira' {nome}. Non scrivere valori attesi, non catturare eccezioni, non \
 stampare niente e non elencare casi a mano: usa `rng`."""
+
+# Una risposta vuota e' quasi sempre una risposta tagliata: ridare il blocco vuoto da
+# correggere non dice niente.
+VUOTA = """
+
+La risposta di prima e' finita prima del blocco di codice. Ragiona poco e scrivi subito \
+una versione semplice: poche forme di ingresso, corte, combinate a caso."""
 
 RIFAI = """
 
@@ -89,6 +99,8 @@ import sys as _sys, time as _time
 
 _ELEMENTI = @@ELEMENTI@@
 _FUNZIONI = @@FUNZIONI@@
+_PAROLE = set(@@PAROLE@@)      # tutte le parole della richiesta
+_OPZIONI = @@OPZIONI@@         # la richiesta scrive ``f(..., **opzioni)``
 _CADUTE = {"IndexError", "KeyError", "AttributeError", "UnboundLocalError", "NameError",
            "RecursionError", "AssertionError", "ImportError", "ModuleNotFoundError"}
 
@@ -132,13 +144,34 @@ def _dice(e, testo):
     return _re.search(r"(?<![A-Za-z0-9_])" + _re.escape(e) + r"(?![A-Za-z0-9_])", testo, _re.I) is not None
 
 
+def _fuori(x):
+    """Cio' che la richiesta non nomina: un'opzione, o un tipo di valore. Li' una
+    differenza non e' un difetto del codice."""
+    if _OPZIONI and isinstance(x, (tuple, list)):
+        for d in x:
+            if isinstance(d, dict):
+                for k in d:
+                    if isinstance(k, str) and k not in _PAROLE:
+                        return "opzione " + k[:40]
+    da_vedere = [x]
+    while da_vedere:
+        v = da_vedere.pop()
+        if isinstance(v, dict):
+            da_vedere += [*v.keys(), *v.values()]
+        elif isinstance(v, (tuple, list)):
+            da_vedere += v
+        elif not (v is None or isinstance(v, (str, int, float)) or type(v).__name__ in _PAROLE):
+            return "tipo " + type(v).__name__
+    return ""
+
+
 def _mostra(r):
     return r[1] if r[0] == "valore" else ("eccezione " + " ".join(r[1:]) if r[0] == "errore" else r[1])
 
 
 def _principale(modo, quanti, secondi, seme):
     rng, fine = _random.Random(seme), _time.monotonic() + secondi
-    casi, viste, riusciti = [], set(), 0
+    casi, viste, riusciti, scartati = [], set(), 0, {}
     for _ in range(quanti * 3):
         if len(casi) >= quanti or _time.monotonic() > fine:
             break
@@ -147,13 +180,17 @@ def _principale(modo, quanti, secondi, seme):
         if testo in viste:
             continue
         viste.add(testo)
+        fuori = _fuori(x)
+        if fuori:
+            scartati[fuori] = scartati.get(fuori, 0) + 1
+            continue
         vero = _prova(globals()["vero"], x)
         if vero[0] == "tempo":
             continue
         riusciti += vero[0] == "valore"
         mio = _prova(globals()["mio"], x) if modo != "campione" else vero
         casi.append((testo, vero, mio, _uguali(vero, mio)))
-    esito = {"provati": len(casi), "riusciti": riusciti}
+    esito = {"provati": len(casi), "riusciti": riusciti, "scartati": scartati}
     if modo == "campione":
         testi = [c[0] for c in casi]
         esito["mancano"] = [e for e in _ELEMENTI if not any(_dice(e, t) for t in testi)]
@@ -266,9 +303,12 @@ def _difetto(codice: str, rif: Riferimento, moduli: list[str]) -> str:
     return ""
 
 
-def _monta(codice: str, voci: list[str], funzioni: list[str]) -> str:
+def _monta(codice: str, voci: list[str], funzioni: list[str], richiesta: str) -> str:
     motore = _MOTORE
-    for segno, valore in (("ELEMENTI", repr(voci)), ("FUNZIONI", repr(funzioni)), ("CASI", str(CASI)),
+    parole = sorted(set(re.findall(r"[A-Za-z_][A-Za-z_0-9]*", richiesta)))
+    opzioni = re.search(r"\w\([^()\n]*\*\*[A-Za-z_]", richiesta) is not None
+    for segno, valore in (("ELEMENTI", repr(voci)), ("PAROLE", repr(parole)), ("OPZIONI", repr(opzioni)),
+                          ("FUNZIONI", repr(funzioni)), ("CASI", str(CASI)),
                           ("SECONDI", str(MAX_SECONDI)), ("SEGNO", _SEGNO)):
         motore = motore.replace(f"@@{segno}@@", valore)
     return "import os, sys\nsys.path.insert(0, os.getcwd())\n" + codice + motore
@@ -295,16 +335,22 @@ def prepara(richiesta: str, rif: Riferimento, sorgenti: dict[str, str], *, backe
     p = replace(params, max_tokens=min(int(getattr(params, "max_tokens", 0) or MAX_TOKEN), MAX_TOKEN))
     base = (f"# Richiesta\n{richiesta}\n\n# Domanda\n"
             + PROMPT.format(nome=rif.nome, come=rif.come, file=", ".join(sorgenti)))
-    migliore, coda = None, ""
+    migliore, coda, vuote = None, "", 0
     for _ in range(3):
         if should_stop is not None and should_stop():
             return None
         codice = _codice(service_text(
             backend, [{"role": "system", "content": "Rispondi solo con un blocco di codice Python."},
                       {"role": "user", "content": base + coda}], p, should_stop=should_stop))
-        problema = _difetto(codice, rif, moduli) if codice else "Mancava il blocco di codice."
+        if not codice:
+            vuote += 1
+            if vuote == 2:
+                break      # la terza costerebbe altrettanto per lo stesso esito
+            coda = VUOTA
+            continue
+        problema = _difetto(codice, rif, moduli)
         if not problema:
-            script = _monta(codice, voci, funzioni)
+            script = _monta(codice, voci, funzioni, richiesta)
             scrivi(script)
             uscita = esegui(f"campione {CAMPIONE} 30 1")
             esito = _esito(uscita)
@@ -313,6 +359,9 @@ def prepara(richiesta: str, rif: Riferimento, sorgenti: dict[str, str], *, backe
             elif esito["provati"] < CAMPIONE // 10 or esito["riusciti"] < esito["provati"] * 0.2:
                 problema = (f"{rif.nome} da' un risultato solo su {esito['riusciti']} ingressi dei "
                             f"{esito['provati']} diversi generati. Errori: {'; '.join(esito['errori'])}.")
+                if esito["scartati"]:
+                    problema += (" Scartati perche' la richiesta non li ammette: "
+                                 + ", ".join(list(esito["scartati"])[:8]) + ".")
             else:
                 mancano = esito["mancano"]
                 if migliore is not None and len(mancano) >= len(migliore.mancano):

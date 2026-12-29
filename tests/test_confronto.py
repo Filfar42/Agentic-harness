@@ -108,7 +108,6 @@ def test_il_codice_giusto_non_ha_differenze(tmp_path):
 
 
 @pytest.mark.parametrize("risposta,motivo", [
-    ("non so", "Mancava il blocco"),
     ("```python\ndef genera(rng):\n    return 1\n```", "Mancano le funzioni mio, vero"),
     ("```python\ndef genera(rng:\n```", "Non e' Python valido"),
     (COMPLETO.replace("import textwrap\n", ""), "Non usa sia textwrap"),
@@ -117,6 +116,27 @@ def test_il_codice_giusto_non_ha_differenze(tmp_path):
 def test_un_confronto_inutilizzabile_non_arriva_al_modello(tmp_path, risposta, motivo):
     c, b, _ = _prepara(tmp_path, GIUSTO, [risposta] * 3)
     assert c is None and len(b.domande) == 3 and motivo in b.domande[1]
+
+
+def test_due_risposte_vuote_chiudono_senza_il_terzo_tentativo(tmp_path):
+    c, b, _ = _prepara(tmp_path, GIUSTO, ["", ""])
+    assert c is None and len(b.domande) == 2 and "Ragiona poco" in b.domande[1]
+    # Dopo una sola risposta vuota si riparte e il confronto si fa.
+    c, b, _ = _prepara(tmp_path, GIUSTO, ["", COMPLETO])
+    assert c is not None and len(b.domande) == 2
+
+
+def test_quello_che_la_richiesta_non_nomina_non_e_una_differenza(tmp_path):
+    # ``textwrap`` accetta ``tabsize`` e la richiesta non ne parla: il codice puo' rifiutarla.
+    rifiuta = GIUSTO.replace("    return t.", "    if 'tabsize' in o:\n        raise ValueError\n    return t.")
+    altro = COMPLETO.replace("    return f, ", """    if rng.random() < .3:
+        o["tabsize"] = 4
+    if rng.random() < .1:
+        return f, b"ab", o
+    return f, """)
+    c, _, attrezzi = _prepara(tmp_path, rifiuta, [altro])
+    esito = confronto.gioca(c, **attrezzi)
+    assert esito["diversi"] == 0 and set(esito["scartati"]) == {"opzione tabsize", "tipo bytes"}
 
 
 def test_un_crollo_non_vale_come_rifiuto(tmp_path):

@@ -95,3 +95,9 @@ I punti 3 e 4 sono sul ramo `claude/project-thread-vr48tk`, non su `main`, e **n
 - **sql e interprete:** nei tre tentativi di cui ho la traccia le risposte sono tutte vuote. Durano circa 100 secondi l'una, compatibili con il tetto di 16.000 token (`MAX_TOKEN`) speso nel ragionamento. È un'ipotesi: il motivo dell'arresto non è stato registrato, e i primi tre tentativi non hanno traccia.
 - **Falsi allarmi che la regola non vedeva.** La regola li cercava solo sulla soluzione di riferimento, che per `csvmini` passa le opzioni direttamente a `csv`. Su un lavoro promosso dal giudice (`dif_mod/1_csvmini`) due generatori su tre danno differenze: 1.007 e 20. Gli esempi guardati usano `dialect` oppure valori come liste, byte e classi, che la richiesta non nomina.
 - **Interruzione:** al nono lavoro (`2_regex`) l'uscita di un comando ha superato 4 MiB e il programma si è fermato. Quel lavoro è stato rifatto da capo; la risposta persa non è conteggiata.
+
+### Correzioni dopo il controllo (29 dicembre, senza glimmer)
+
+- **Limite di token** da 16.000 a 32.000. Dopo una risposta vuota si chiede una versione più semplice; dopo due si rinuncia. **Non provato con glimmer:** non si sa ancora se basta per `sql` e `interprete`.
+- **Ingressi fuori dalla richiesta:** si scartano le opzioni e i tipi di valore che la richiesta non nomina.
+- **Rigioco dei 9 generatori già scritti da glimmer:** tutti e 9 riconoscono ancora tutti i lavori sbagliati. I falsi allarmi su `dif_mod/1_csvmini` passano da 1.007 a 0 e da 20 a 4. I 4 rimasti hanno una lista dentro una cella: scartarli chiederebbe una regola su misura per questo compito, quindi restano.
