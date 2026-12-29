@@ -52,6 +52,8 @@ Un **effetto nuovo**, non una chiamata nuova:
 * una scrittura che porta un file a un contenuto mai visto nel turno;
 * una lettura che restituisce un contenuto mai visto per quel file e quella
   porzione (quindi rileggere dopo una modifica conta, rileggere uguale no);
+* una stampa di file (``sed -n``, ``cat``) fatta soprattutto di righe mai
+  viste nel turno, con qualunque strumento;
 * una ricerca o un elenco con un risultato mai visto e non vuoto;
 * un ``run_command`` riuscito, che non sia solo un elenco o una stampa, con
   un'identita' mai riuscita prima (``pytest -q`` e ``pytest -v -x`` sono la
@@ -90,6 +92,8 @@ AVVISA_DOPO = 3
 RIORIENTA_DOPO = 6
 # ...e dopo i quali chiude il turno con un riepilogo.
 CHIUDI_DOPO = 10
+# Sotto queste righe mai viste una stampa di file non e' una lettura nuova.
+MIN_RIGHE_NUOVE = 10
 
 # Comandi che non dicono niente di nuovo quando riescono: elencare, stampare un
 # file, cercare con grep. Un loro successo non e' progresso. Vale per **ogni**
@@ -258,6 +262,8 @@ class Avanzamento:
     ricerche: set[str] = field(default_factory=set)
     comandi_riusciti: set[str] = field(default_factory=set)
     stampe_shell: set[str] = field(default_factory=set)
+    # Righe di file gia' mostrate da una lettura o da una stampa, per testo.
+    righe_viste: set[int] = field(default_factory=set)
     esterni: set[str] = field(default_factory=set)
     piani: set[str] = field(default_factory=set)
     # Il disco e' cambiato quante volte? Le firme si contano per epoca: rifare
@@ -463,6 +469,21 @@ class Avanzamento:
             self._cambia_disco()
         return nuovo
 
+    def _righe_nuove(self, testo: str) -> bool:
+        """La stampa di un file mostra soprattutto righe mai viste nel turno?
+
+        Leggere con ``sed`` un sorgente fuori dalla cartella di lavoro, dove
+        ``read_file`` non arriva, e' studio come con ``read_file``: il
+        29/12/2026 un turno di E1 (``reti``) e' stato chiuso al decimo passo
+        mentre leggeva parti sempre nuove di ``ipaddress.py``. Il numero di riga
+        qui non si conosce, quindi conta il testo: le stesse righe a fette
+        diverse restano viste, anche se le aveva mostrate ``read_file``.
+        """
+        righe = {hash(r) for r in testo.splitlines() if len(r.strip()) > 3}
+        nuove = righe - self.righe_viste
+        self.righe_viste |= righe
+        return len(nuove) >= MIN_RIGHE_NUOVE and 2 * len(nuove) >= len(righe)
+
     def _effetto_nuovo(self, nome: str, args: dict[str, Any], esito: dict[str, Any],
                        forme: list[Diagnosi]) -> bool:
         if nome == "read_files":
@@ -490,6 +511,7 @@ class Avanzamento:
             chiavi = impronte(str(esito.get("content") or ""), _prima_riga(esito, args))
             nuove = not chiavi.issubset(viste)
             viste.update(chiavi)
+            self._righe_nuove(str(esito.get("content") or ""))
             if not nuove:
                 self.riletture[percorso] = self.riletture.get(percorso, 0) + 1
                 forme.append(Diagnosi("rilettura", percorso, self.riletture[percorso]))
@@ -519,16 +541,18 @@ class Avanzamento:
             if comando_muto(comando):
                 # La stessa stampa in due sequenze diverse sfugge alla firma
                 # dell'intero comando. Segnala solo sottocomandi gia' osservati.
+                legge = False
                 for parte in parti_comando(comando):
                     match = re.fullmatch(r"(?:cat|sed -n ['\"]?\d+(?:,\d+)?p['\"]?)\s+([\w./-]+)", parte)
                     if not match:
                         continue
+                    legge = True
                     if parte in self.stampe_shell:
                         file = match[1]
                         self.riletture[file] = self.riletture.get(file, 0) + 1
                         forme.append(Diagnosi("rilettura", file, self.riletture[file]))
                     self.stampe_shell.add(parte)
-                return False
+                return legge and self._righe_nuove(str(esito.get("stdout") or ""))
             identita = identita_comando(comando)
             if identita in self.comandi_riusciti:
                 return False

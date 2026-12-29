@@ -75,3 +75,27 @@ def test_il_livello_del_revisore(tmp_path, livello, atteso):
                         tool_ctx=ToolContext(workspace=str(tmp_path), sandbox="host"), env_header=None,
                         run_turn=finto, livello=livello)
     assert visti["params"].think == atteso
+
+
+def _sed(comando: str, righe: list[str]) -> Any:
+    from core.ciclo.avanzamento import Chiamata
+
+    return Chiamata("run_command", {"command": comando}, True,
+                    {"esito": "ok", "returncode": 0, "command": comando, "stdout": "\n".join(righe)})
+
+
+def test_leggere_un_sorgente_con_sed_e_studio_rileggerlo_a_fette_no():
+    from core.ciclo.avanzamento import Avanzamento, Chiamata
+
+    a = Avanzamento()
+    f = "/usr/local/lib/python3.12/ipaddress.py"
+    sorgente = [f"riga numero {n}" for n in range(400)]
+    assert a.registra_passo(1, [_sed(f"sed -n '1,200p' {f}", sorgente[:200])])
+    assert a.registra_passo(2, [_sed(f"sed -n '200,300p' {f}; echo ==; sed -n '1,20p' {f}",
+                                     [*sorgente[199:300], "==", *sorgente[:20]])])
+    assert not a.registra_passo(3, [_sed(f"sed -n '50,250p' {f}", sorgente[49:250])])
+    assert a.registra_passo(4, [Chiamata("read_file", {"filepath": "b.py"}, True,
+                                         {"filepath": "b.py", "content": "\n".join(sorgente[300:])})])
+    assert not a.registra_passo(5, [_sed("cat b.py", sorgente[300:])])
+    assert not a.registra_passo(6, [_sed("ls -la", [f"file nuovo {n}" for n in range(50)])])
+    assert not a.registra_passo(7, [_sed(f"sed -n '1,3p' {f}", ["a = 1", "b = 2", "c = 3"])])
