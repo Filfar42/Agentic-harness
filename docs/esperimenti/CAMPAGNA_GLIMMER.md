@@ -95,3 +95,18 @@ La media peggiora per due crolli:
 - `dif/3_interprete`: 55 -> 12 su 112. Il programma stampa anche la propria rappresentazione. La guardia di sintassi ha rifiutato tre stesure intere di circa 20.000 token l'una per una riga sbagliata (`return yield from`): il file rifiutato non resta sul disco e Glimmer lo riscrive da capo. Il contesto ha superato la soglia ed e' stato riassunto a meta' lavoro.
 
 Tutti e due i difetti compaiono eseguendo il modulo, cosa che una prima stesura per costruzione non fa. La conferma su turni interi deve dire se vengono corretti, e deve contare quante volte scatta il riassunto.
+
+### Prova 2, 29/12/2026, 13:38-14:23, commit 0f04ff6: NO-GO
+
+Un primo avvio alle 13:26 e' stato scartato dopo 7 lavori: lo script lasciava al revisore i limiti di lettura di una finestra da 16k. I numeri qui sotto vengono dalla ripetizione, 32 riletture senza cadute.
+
+| | `ora` (minimo) | `alto` |
+|---|---|---|
+| Lavori sbagliati in cui trova almeno un difetto vero, su 12 | 6 | 5 |
+| Rilievi veri / falsi | 12 / 5 | 6 / 3 |
+| Riletture concluse, su 16 | 10 | 9 |
+| Mediana di tempo e di token | 61 s, 5.500 | 112 s, 11.800 |
+
+`alto` finisce i 10 passi senza una conclusione in 7 riletture. Vero vuol dire che l'ingresso del rilievo da' un risultato sbagliato sulla consegna e giusto sul riferimento. Rilievi falsi di `ora`: due su `interprete`, uno su `3_lavori`, due su `2_magazzino` (il riferimento si comporta allo stesso modo o e' piu' lento). Di `alto`: `=Ab1` in `3_foglio`, `giorni=[]` in `2_difetti`, il tempo in `2_magazzino`.
+
+Non previsto: anche al livello minimo una rilettura da capo trova un difetto vero in meta' dei lavori gia' consegnati, compreso un errore grave (`foglio`, valori vecchi in memoria). Quei turni avevano gia' avuto un revisore. I bracci insieme arrivano a 7 lavori su 12.

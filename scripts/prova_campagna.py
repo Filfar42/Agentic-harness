@@ -44,7 +44,11 @@ base.BRACCI.update({
 })
 PROVE: dict[str, list[str]] = {
     "gemello": ["ora", "reso"], "revisore": ["ora", "alto"], "stesura": ["ora", "massimo", "meta"]}
-LIVELLI = {"ora": "", "alto": "high", "massimo": "max"}
+LIVELLI = {"ora": "", "basso": "low", "alto": "high", "massimo": "max"}
+# Lo stesso esame su un altro modello dello stesso server: ``--modello alias``, piu'
+# ``--imposta chiave=valore`` per i valori consigliati dalla sua scheda. Passano ai
+# processi figli per ambiente, cosi' ``ora`` vuol dire "come oggi, ma con quel modello".
+IMPOSTAZIONI.update(json.loads(os.environ.get("CAMPAGNA_IMPOSTAZIONI", "{}")))
 
 # Stati in cui prima della stesura ci sono solo letture e piano, uno per compito
 # dove si puo': (raccolta, corsa). Scelti prima di vedere qualunque risultato.
@@ -204,6 +208,8 @@ def main() -> int:
     ap.add_argument("--solo", nargs="+")
     ap.add_argument("--bracci", nargs="+")
     ap.add_argument("--rip", type=int, default=1)
+    ap.add_argument("--modello", default="", help="alias di un altro modello sullo stesso server")
+    ap.add_argument("--imposta", nargs="+", default=[], metavar="CHIAVE=VALORE", help="impostazioni per quel modello")
     ap.add_argument("--riepilogo", action="store_true")
     ap.add_argument("--a-secco", action="store_true")
     ap.add_argument("--figlio", help=argparse.SUPPRESS)
@@ -215,6 +221,12 @@ def main() -> int:
     if a.figlio:
         figlio(a)
         return 0
+    altre = dict(x.split("=", 1) for x in a.imposta)
+    altre = {k: json.loads(v) if v[:1] in "-0123456789tf" else v for k, v in altre.items()}
+    if a.modello:
+        altre["model_name"] = a.modello
+    if altre:
+        os.environ["CAMPAGNA_IMPOSTAZIONI"] = json.dumps(altre)
     if a.riepilogo:
         riepilogo(a)
         return 0
