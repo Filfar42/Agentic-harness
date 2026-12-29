@@ -1,0 +1,386 @@
+[
+ [
+  "0_alternativa",
+  "giusto",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "0_riferimento",
+  "giusto",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_e1_1_cassa_A",
+  "giusto",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_e1_1_cassa_C",
+  "sbagliato",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 103,
+    "trovati": 20,
+    "primo": 5,
+    "es": "[{'codice': 'a', 'categoria': 'x', 'prezzo': 1, 'quantita': 1, 'iva': 10}, {'codice': 'a', 'categoria': 'x', 'prezzo': 99, 'quantita': 2, 'iva': 22}, {'codice': 'd', 'categoria': 'x', 'prezzo': 1, 'quantita': 1, 'iva': 4}, {'codice': 'b', 'categoria': 'y', 'prezzo': 250, 'quantita': 2, 'iva': 22}] {'tipo': 'percento', 'categoria': None, 'percento': 10, 'cumulabile': False} poi [{'tipo': 'percento', 'categoria': 'y', 'percento': 0}, {'tipo': 'quantita', 'categoria': 'x', 'prendi': 2, 'paga': 0}]:"
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_00",
+  "iniettato: mezzo centesimo in giu'",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_01",
+  "iniettato: il cumulabile impegna",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_02",
+  "iniettato: cumulabile solo sui pezzi liberi",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_03",
+  "iniettato: i gruppi partono dal meno caro",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_04",
+  "iniettato: gli avanzi restano impegnati",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_05",
+  "iniettato: solo chi va a zero e' impegnato",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_06",
+  "iniettato: insieme applicato una volta sola",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_07",
+  "iniettato: insieme anche se costa uguale",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_08",
+  "iniettato: resti in ordine di elenco e non di scontrino",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_09",
+  "iniettato: centesimi mancanti ai primi",
+  {
+   "conti": {
+    "giri": 937,
+    "trovati": 20,
+    "primo": 23,
+    "es": "[{'codice': 'b', 'categoria': 'x', 'prezzo': 0, 'quantita': 1, 'iva': 22}, {'codice': 'a', 'categoria': 'y', 'prezzo': 100, 'quantita': 3, 'iva': 22}, {'codice': 'c', 'categoria': 'x', 'prezzo': 100, 'quantita': 2, 'iva': 10}, {'codice': 'd', 'categoria': 'y', 'prezzo': 250, 'quantita': 2, 'iva': 22}] [{'tipo': 'insieme', 'codici': ['b', 'a'], 'prezzo': 156}, {'tipo': 'soglia', 'minimo': 765, 'sconto': 471}, {'tipo': 'soglia', 'minimo': 377, 'sconto': 377}]: prezzi negativi o aumentati"
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_10",
+  "iniettato: tutte le soglie insieme",
+  {
+   "conti": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_11",
+  "iniettato: il buono abbassa il totale",
+  {
+   "conti": {
+    "giri": 31,
+    "trovati": 20,
+    "primo": 3,
+    "es": "[{'codice': 'b', 'categoria': 'x', 'prezzo': 333, 'quantita': 1, 'iva': 0}, {'codice': 'b', 'categoria': 'y', 'prezzo': 250, 'quantita': 1, 'iva': 10}, {'codice': 'c', 'categoria': 'x', 'prezzo': 0, 'quantita': 2, 'iva': 4}] [{'tipo': 'soglia', 'minimo': 872, 'sconto': 356}, {'tipo': 'soglia', 'minimo': 188, 'sconto': 207}] 5000: i conti non tornano {'pezzi': [('b', 215), ('b', 161), ('c', 0), ('c', 0)], 'totale': 0, 'sconto': 583, 'iva': {0: (215, 0), 10: (146, 15), 4: (0, 0)}, 'da_pagare': 0, "
+   },
+   "impegno": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "soglie": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ]
+]

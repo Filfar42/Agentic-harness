@@ -24,6 +24,7 @@ import json
 import logging
 import os
 import platform
+import posixpath
 import re
 import shutil
 import stat
@@ -269,7 +270,10 @@ class ToolContext:
     # turno (impronte di percorso + contenuto): la stessa, ripetuta identica,
     # passa. Vedi ``core/sintassi.py``.
     sintassi_insistite: set[str] = field(default_factory=set)
+    # Ricalcolato a ogni turno dal testo della richiesta. ``sola_lettura`` invece
+    # lo decide chi crea il contesto e vale sempre.
     readonly_request: bool = False
+    sola_lettura: bool = False
     # Il perimetro di un lavoratore (``core/lavoratore.py``): glob relativi al
     # workspace fuori dai quali le scritture vengono rifiutate. ``None`` = tutto.
     perimetro: tuple[str, ...] | None = None
@@ -623,7 +627,9 @@ def normalise_rel(relative_path: str) -> str:
     path = str(relative_path or "").replace("\\", "/")
     while path.startswith("./"):
         path = path[2:]
-    return path.lstrip("/")
+    path = path.lstrip("/")
+    # '.analisi/../m.py' e' m.py, non un file del banco di prova.
+    return posixpath.normpath(path) if path else ""
 
 
 def is_scratch_path(relative_path: str) -> bool:
@@ -665,9 +671,7 @@ def fuori_perimetro(perimetro: tuple[str, ...] | None, filepath: str) -> bool:
     """Il percorso esce dal perimetro di un lavoratore? Il banco di prova no, mai."""
     if perimetro is None or is_scratch_path(filepath):
         return False
-    rel = str(filepath or "").replace("\\", "/")
-    while rel.startswith("./"):
-        rel = rel[2:]
+    rel = posixpath.normpath(str(filepath or "").replace("\\", "/"))
     return not any(fnmatch.fnmatchcase(rel, g) or rel == g.rstrip("/")
                    or rel.startswith(g.rstrip("/*") + "/") for g in perimetro)
 

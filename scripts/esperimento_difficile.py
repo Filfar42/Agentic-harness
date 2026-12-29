@@ -18,6 +18,7 @@ import hashlib
 import inspect
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -44,6 +45,21 @@ BRACCI: dict[str, dict[str, Any]] = {
     # A col difetto di prima: il revisore vede solo l'inizio della richiesta.
     "A0": {"regole": False, "taglio_revisore": 2000},
 }
+
+
+# Gli errori che dipendono dal server o dalla rete, come li scrive core/backend.py.
+# ``guasto_backend`` non basta: vale anche per una risposta del modello che
+# l'harness non sa leggere, e quella e' un fallimento da contare, non da rifare.
+_DEL_SERVER = re.compile(
+    r"(Connect|Read|Write|Close)Error:|(Connect|Read|Write|Pool)Timeout:|RemoteProtocolError:"
+    r"|_HTTPFailure: HTTP (408|429|500|502|503|504):(?!.*template)"
+    r"|TransportProtocolError: (Evento SSE troncato|Stream OpenAI incompleto|Il backend ha restituito un errore)",
+    re.IGNORECASE | re.DOTALL)
+
+
+def guasto_del_server(motivo: str, errori: list[dict[str, Any]]) -> bool:
+    """Il turno e' caduto per colpa del server o della rete, quindi si rifa'?"""
+    return motivo == "error" and bool(errori) and errori[-1]["server"] and bool(_DEL_SERVER.match(errori[-1]["testo"]))
 
 
 def taglia_per_il_revisore(revisore: Any, caratteri: int) -> None:
@@ -182,7 +198,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
         (dest / "telemetria.json").write_text(json.dumps(fine.telemetry, ensure_ascii=False, default=str), encoding="utf-8")
         (dest / "turno.json").write_text(json.dumps({
             "compito": compito, "braccio": braccio, "impronta": impronta, "errori": errori,
-            "guasto_server": fine.reason == "error" and bool(errori) and errori[-1]["server"],
+            "guasto_server": guasto_del_server(fine.reason, errori),
             "cache": totali.get("cached_tokens"), "motivo": fine.reason, "passi": fine.steps, "secondi": round(secondi, 1),
             "tempo_finito": secondi > MAX_SECONDI, "stesura_s": round(stesa[0], 1) if stesa else None, "input": totali.get("usage_input_tokens"),
             "output": totali.get("usage_output_tokens"), "chiamate_modello": totali.get("calls"),

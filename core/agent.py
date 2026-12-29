@@ -981,9 +981,12 @@ class _Turno:
         # l'utente ha appena risposto a un ask_user_question, ha parlato lui
         # dopo: il vincolo decade, altrimenti l'unica uscita di sicurezza
         # sarebbe murata.
-        tool_ctx.readonly_request = looks_like_readonly_request(
-            last_user_request(ui_messages)
-        ) and not answered_question_pending(ui_messages)
+        # Il divieto di un sotto-turno (il revisore) non si ricava dal testo e
+        # non decade: il compito del revisore contiene la richiesta originale.
+        tool_ctx.readonly_request = getattr(tool_ctx, "sola_lettura", False) or (
+            looks_like_readonly_request(last_user_request(ui_messages))
+            and not answered_question_pending(ui_messages)
+        )
         tool_ctx.new_symbols.clear()
         if self.initialize_workspace and not answered_question_pending(ui_messages):
             # Il banco di prova riparte vuoto ad ogni turno (non solo davanti a

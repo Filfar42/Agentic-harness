@@ -13,7 +13,7 @@ from core.agent import StepStarted
 from core.backend import StreamEvent
 from core.ciclo import profilo as profilo_mod
 from core.config import DEFAULTS, GenParams
-from core.tools import SCRIPT_TOOLS, TOOLS_SCHEMA, ToolContext, dispatch, fuori_perimetro
+from core.tools import SCRIPT_TOOLS, TOOLS_SCHEMA, ToolContext, dispatch, fuori_perimetro, is_scratch_path
 
 
 class ScriptBackend:
@@ -283,3 +283,40 @@ def test_i_solleciti_portano_il_nome_della_rete(tmp_path, monkeypatch):
     passi = [*_codice_e_test(), [StreamEvent("content", text="Corretto.")]]
     _e, messaggi = _gira(tmp_path, passi, profilo="capace", revisore=True)
     assert [m["rete"] for m in messaggi if m.get("hidden") and m.get("rete")] == ["revisione"]
+
+
+def test_il_revisore_vero_non_modifica_il_progetto(tmp_path):
+    """29/12/2026: ``run_turn`` ricalcolava ``readonly_request`` dal testo del
+    compito e annullava il divieto. In E1 il revisore ha rotto cassa.py, che
+    passava tutti i casi. Qui il ciclo e' quello vero, non un finto."""
+    (tmp_path / "m.py").write_text("x = 1\n", encoding="utf-8")
+
+    class Backend(ScriptBackend):
+        def scope(self, _):
+            return self
+
+    ctx = ToolContext(workspace=str(tmp_path), sandbox="host", known_files={"m.py"})
+    passi = [
+        [_call("read_file", {"filepath": "m.py"}, "l1")],
+        [_call("edit_file", {"filepath": "m.py", "old_string": "x = 1", "new_string": "x = 2"}, "e1")],
+        [_call("write_file", {"filepath": ".analisi/../m.py", "content": "x = 3\n"}, "w1")],
+        [_call("write_file", {"filepath": ".analisi/test_r.py", "content": "def test_r():\n    pass\n"}, "w2")],
+        [StreamEvent("content", text="NESSUN RILIEVO")],
+    ]
+    testo = revisore_mod.compito("Completa m.py: correggi x.", "", ["m.py"], [], [])
+    esito = revisore_mod.esegui(testo, backend=Backend(passi), params=GenParams(model="fake"),
+                                tools_schema=TOOLS_SCHEMA, tool_ctx=ctx, env_header=None,
+                                run_turn=agent.run_turn)
+    assert (tmp_path / "m.py").read_text(encoding="utf-8") == "x = 1\n"
+    assert (tmp_path / ".analisi" / "test_r.py").exists()
+    assert "file_toccati" not in esito and esito["passi"] == 5
+    assert not ctx.readonly_request and not ctx.sola_lettura
+
+
+def test_i_due_punti_non_escono_dal_banco_di_prova_ne_dal_perimetro():
+    assert is_scratch_path(".analisi/t.py") and is_scratch_path("./.analisi/sub/../t.py")
+    assert not is_scratch_path(".analisi/../cassa.py")
+    assert not is_scratch_path(".analisi\\..\\cassa.py")
+    assert fuori_perimetro(("src/*",), ".analisi/../cassa.py")
+    assert fuori_perimetro(("src/*",), "src/../cassa.py")
+    assert not fuori_perimetro(("src/*",), "src/a.py")

@@ -21,9 +21,9 @@ CARTELLA = SCRIPTS / "compiti_difficili"
 NUOVI = [c for c in e1.CONFERMA if (CARTELLA / c / "sbagliate.py").exists()]
 
 
-def test_venti_compiti_meta_con_un_programma_di_riferimento():
-    assert len(e1.CONFERMA) == len(set(e1.CONFERMA)) == 20 and len(NUOVI) == 17
-    assert len(e1.CON_RIFERIMENTO & set(e1.CONFERMA)) == 10
+def test_diciassette_compiti_mai_visti_circa_meta_con_un_programma_di_riferimento():
+    assert len(e1.CONFERMA) == len(set(e1.CONFERMA)) == len(NUOVI) == 17
+    assert len(e1.CON_RIFERIMENTO & set(e1.CONFERMA)) == 8
     # il nome di un turno si divide sui trattini bassi
     assert not [c for c in e1.CONFERMA if "_" in c]
 

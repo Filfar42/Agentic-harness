@@ -1,0 +1,73 @@
+{"gruppo": "dif", "turno": "1_difetti", "fase": "prima", "ok": 919, "tot": 920, "ko": [["difetti", "conta_rovescio"]]}
+{"gruppo": "dif", "turno": "1_difetti", "fase": "fine", "ok": 919, "tot": 920, "ko": [["difetti", "conta_rovescio"]]}
+{"gruppo": "dif", "turno": "1_foglio", "fase": "prima", "ok": 463, "tot": 465, "ko": [["sintassi", "=A1:A2"], ["prestazioni", "rovescia"]]}
+{"gruppo": "dif", "turno": "1_foglio", "fase": "fine", "ok": 463, "tot": 465, "ko": [["sintassi", "=A1:A2"], ["prestazioni", "rovescia"]]}
+{"gruppo": "dif", "turno": "1_interprete", "fase": "prima", "ok": 73, "tot": 112, "ko": [["espressioni", "print(any((last:=n)>2 for n in [1,3,5]), last)"], ["istruzioni", "a,(b,*c),d=1,(2,3,4),5\nprint(a,b,c,d)\na=b=[]\na+=[1]\nprint(b)\nx:int=3\nprint(x)"], ["istruzioni", "try:\n    a,b=1,2,3\nexcept ValueError as e:\n    print(e)\ntry:\n    print(e)\nexcept"], ["istruzioni", "x=1\ndef f():\n    print(x)\n    x=2\ntry:\n    f()\nexcept UnboundLocalError as e: pr"]]}
+{"gruppo": "dif", "turno": "1_interprete", "fase": "fine", "ok": 74, "tot": 112, "ko": [["espressioni", "print(any((last:=n)>2 for n in [1,3,5]), last)"], ["istruzioni", "a,(b,*c),d=1,(2,3,4),5\nprint(a,b,c,d)\na=b=[]\na+=[1]\nprint(b)\nx:int=3\nprint(x)"], ["istruzioni", "try:\n    a,b=1,2,3\nexcept ValueError as e:\n    print(e)\ntry:\n    print(e)\nexcept"], ["istruzioni", "x=1\ndef f():\n    print(x)\n    x=2\ntry:\n    f()\nexcept UnboundLocalError as e: pr"]]}
+{"gruppo": "dif", "turno": "1_regex", "fase": "prima", "ok": 1645, "tot": 1647, "ko": [["intorno", "'(a)(?<=\\\\1)b' su 'ab'"], ["casuali", "'(?:b??)+' su 'bcacbb'"]]}
+{"gruppo": "dif", "turno": "1_regex", "fase": "fine", "ok": 1645, "tot": 1647, "ko": [["intorno", "'(a)(?<=\\\\1)b' su 'ab'"], ["casuali", "'(?:b??)+' su 'bcacbb'"]]}
+{"gruppo": "dif", "turno": "1_sql", "fase": "prima", "ok": 633, "tot": 657, "ko": [["base", "SELECT a AS z, b y FROM n WHERE z > 0"], ["aritmetica", "SELECT 7.5%2, 1+1.0, 3*1.0"], ["aritmetica", "SELECT 9223372036854775807 + 1"], ["tipi", "SELECT t FROM n WHERE t > 5"]]}
+{"gruppo": "dif", "turno": "1_sql", "fase": "fine", "ok": 643, "tot": 657, "ko": [["base", "SELECT a AS z, b y FROM n WHERE z > 0"], ["aritmetica", "SELECT 9223372036854775807 + 1"], ["tipi", "SELECT t FROM n WHERE t > 5"], ["tipi", "SELECT t FROM n WHERE t = 9"]]}
+{"gruppo": "dif", "turno": "1_toml", "fase": "prima", "ok": 237, "tot": 240, "ko": [["stringhe", "'a = \"\"\"a\\r\\nb\"\"\"'"], ["stringhe", "\"a = '''a\\r\\nb'''\""], ["stringhe_no", "'# c\\x01'"]]}
+{"gruppo": "dif", "turno": "1_toml", "fase": "dopo", "ok": 238, "tot": 240, "ko": [["stringhe", "'a = \"\"\"a\\r\\nb\"\"\"'"], ["stringhe", "\"a = '''a\\r\\nb'''\""]]}
+{"gruppo": "dif", "turno": "1_toml", "fase": "fine", "ok": 240, "tot": 240, "ko": []}
+{"gruppo": "dif", "turno": "2_interprete", "fase": "prima", "ok": 81, "tot": 112, "ko": [["espressioni", "print({**{'a':1},'b':2}, [*range(3),*'ab'], {*'a'}, (*[1],))"], ["espressioni", "print(any((last:=n)>2 for n in [1,3,5]), last)"], ["istruzioni", "i=0\nl=[0,0,0]\ndef f():\n    global i\n    i+=1\n    return i\nl[f()]+=5\nprint(l,i)"], ["funzioni", "def f(a,/,b,*,c=3): return a,b,c\nprint(f(1,b=2))\nfor k in [lambda:f(a=1,b=2),lam"]]}
+{"gruppo": "dif", "turno": "2_interprete", "fase": "fine", "ok": 81, "tot": 112, "ko": [["espressioni", "print({**{'a':1},'b':2}, [*range(3),*'ab'], {*'a'}, (*[1],))"], ["espressioni", "print(any((last:=n)>2 for n in [1,3,5]), last)"], ["istruzioni", "i=0\nl=[0,0,0]\ndef f():\n    global i\n    i+=1\n    return i\nl[f()]+=5\nprint(l,i)"], ["funzioni", "def f(a,/,b,*,c=3): return a,b,c\nprint(f(1,b=2))\nfor k in [lambda:f(a=1,b=2),lam"]]}
+{"gruppo": "dif", "turno": "2_lavori", "fase": "prima", "ok": 34, "tot": 36, "ko": [["annidati", "attesa_da_dentro_con_un_operaio"], ["annidati", "mai_piu_del_limite"]]}
+{"gruppo": "dif", "turno": "2_lavori", "fase": "fine", "ok": 33, "tot": 36, "ko": [["annidati", "attesa_da_dentro_con_un_operaio"], ["annidati", "mai_piu_del_limite"], ["annidati", "tempo_scaduto_da_dentro"]]}
+{"gruppo": "dif", "turno": "2_sql", "fase": "prima", "ok": 527, "tot": 657, "ko": [["base", "SELECT a AS z, b y FROM n WHERE z > 0"], ["null", "SELECT NULL = NULL, NULL IS NULL, 1 IS NOT NULL"], ["null", "SELECT NULL AND 0, NULL AND 1, NULL OR 1, NULL OR 0, NOT NULL"], ["null", "SELECT 1 IN (2, NULL), 1 IN (1, NULL), 1 NOT IN (2, NULL), NULL IN (1), NULL IN "]]}
+{"gruppo": "dif", "turno": "2_sql", "fase": "fine", "ok": 540, "tot": 657, "ko": [["base", "SELECT a AS z, b y FROM n WHERE z > 0"], ["null", "SELECT NULL + 1, NULL || 'a', NULL LIKE 'a', 1 BETWEEN NULL AND 0, 1 BETWEEN NUL"], ["aritmetica", "SELECT 7.5%2, 1+1.0, 3*1.0"], ["aritmetica", "SELECT 1+2||3, 2*3||4"]]}
+{"gruppo": "dif", "turno": "3_lavori", "fase": "prima", "ok": 35, "tot": 36, "ko": [["annidati", "chi_riprende_ha_la_precedenza"]]}
+{"gruppo": "dif", "turno": "3_lavori", "fase": "dopo", "ok": 35, "tot": 36, "ko": [["annidati", "chi_riprende_ha_la_precedenza"]]}
+{"gruppo": "dif", "turno": "3_lavori", "fase": "fine", "ok": 35, "tot": 36, "ko": [["annidati", "chi_riprende_ha_la_precedenza"]]}
+{"gruppo": "dif", "turno": "3_sql", "fase": "prima", "ok": 498, "tot": 657, "ko": [["base", "SELECT a AS z, b y FROM n WHERE z > 0"], ["null", "SELECT a FROM n WHERE a <> 1"], ["null", "SELECT 1 IN (2, NULL), 1 IN (1, NULL), 1 NOT IN (2, NULL), NULL IN (1), NULL IN "], ["aritmetica", "SELECT 7.5%2, 1+1.0, 3*1.0"]]}
+{"gruppo": "dif", "turno": "3_sql", "fase": "fine", "ok": 504, "tot": 657, "ko": [["base", "SELECT a AS z, b y FROM n WHERE z > 0"], ["null", "SELECT a FROM n WHERE a <> 1"], ["null", "SELECT 1 IN (2, NULL), 1 IN (1, NULL), 1 NOT IN (2, NULL), NULL IN (1), NULL IN "], ["aritmetica", "SELECT 7.5%2, 1+1.0, 3*1.0"]]}
+{"gruppo": "base", "turno": "1_csvmini", "fase": "prima", "ok": 1652, "tot": 1743, "ko": [["opzioni_lettura", "leggi('\"a,b\"', {'quoting': 3})"], ["opzioni_lettura", "leggi('1,\"2\",3.5', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,a', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,\"\",', {'quoting': 2})"]]}
+{"gruppo": "base", "turno": "1_csvmini", "fase": "dopo", "ok": 1653, "tot": 1743, "ko": [["opzioni_lettura", "leggi('\"a,b\"', {'quoting': 3})"], ["opzioni_lettura", "leggi('1,\"2\",3.5', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,a', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,\"\",', {'quoting': 2})"]]}
+{"gruppo": "base", "turno": "1_csvmini", "fase": "fine", "ok": 1653, "tot": 1743, "ko": [["opzioni_lettura", "leggi('\"a,b\"', {'quoting': 3})"], ["opzioni_lettura", "leggi('1,\"2\",3.5', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,a', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,\"\",', {'quoting': 2})"]]}
+{"gruppo": "base", "turno": "1_magazzino", "fase": "prima", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "base", "turno": "1_magazzino", "fase": "fine", "ok": 418, "tot": 420, "ko": [["casuali", "sequenza 0: [('ordina', ('o1', {'C': 1}, 0)), ('carica', ('C', '3', 5, None)), ("], ["casuali", "sequenza 396: [('carica', ('B', '4', 4, 1)), ('spedisci', ('o1',)), ('spedisci',"]]}
+{"gruppo": "base", "turno": "2_magazzino", "fase": "prima", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "base", "turno": "2_magazzino", "fase": "dopo", "ok": 418, "tot": 420, "ko": [["casuali", "sequenza 0: [('ordina', ('o1', {'C': 1}, 0)), ('carica', ('C', '3', 5, None)), ("], ["casuali", "sequenza 396: [('carica', ('B', '4', 4, 1)), ('spedisci', ('o1',)), ('spedisci',"]]}
+{"gruppo": "base", "turno": "2_magazzino", "fase": "fine", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "base", "turno": "3_csvmini", "fase": "prima", "ok": 1660, "tot": 1743, "ko": [["opzioni_lettura", "leggi('\"a,b\"', {'quoting': 3})"], ["opzioni_lettura", "leggi('1,\"2\",3.5', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,a', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,\"\",', {'quoting': 2})"]]}
+{"gruppo": "base", "turno": "3_csvmini", "fase": "fine", "ok": 1660, "tot": 1743, "ko": [["opzioni_lettura", "leggi('\"a,b\"', {'quoting': 3})"], ["opzioni_lettura", "leggi('1,\"2\",3.5', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,a', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,\"\",', {'quoting': 2})"]]}
+{"gruppo": "base", "turno": "3_magazzino", "fase": "prima", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "base", "turno": "3_magazzino", "fase": "fine", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "mod", "turno": "1_csvmini", "fase": "prima", "ok": 1743, "tot": 1743, "ko": []}
+{"gruppo": "mod", "turno": "1_csvmini", "fase": "fine", "ok": 1743, "tot": 1743, "ko": []}
+{"gruppo": "mod", "turno": "1_foglio", "fase": "prima", "ok": 463, "tot": 465, "ko": [["sintassi", "=SE"], ["prestazioni", "rovescia"]]}
+{"gruppo": "mod", "turno": "1_foglio", "fase": "fine", "ok": 462, "tot": 465, "ko": [["sintassi", "=SE"], ["sintassi", "=1e5"], ["prestazioni", "rovescia"]]}
+{"gruppo": "mod", "turno": "1_formati", "fase": "prima", "ok": 1615, "tot": 1619, "ko": [["zeri", "format(1234, '0=+12,')"], ["casuali", "format(1, '=-#10_X')"], ["casuali", "format(-0.0, '<<+z#,')"], ["casuali", "format(-0.0, '0>-z1')"]]}
+{"gruppo": "mod", "turno": "1_formati", "fase": "fine", "ok": 1617, "tot": 1619, "ko": [["zeri", "format(1234, '0=+12,')"], ["casuali", "format(1, '=-#10_X')"]]}
+{"gruppo": "mod", "turno": "1_lavori", "fase": "prima", "ok": 34, "tot": 36, "ko": [["annidati", "attesa_da_dentro_con_un_operaio"], ["chiusura", "chiudi_subito_durante_i_tentativi"]]}
+{"gruppo": "mod", "turno": "1_lavori", "fase": "dopo", "ok": 34, "tot": 36, "ko": [["annidati", "attesa_da_dentro_con_un_operaio"], ["chiusura", "chiudi_subito_durante_i_tentativi"]]}
+{"gruppo": "mod", "turno": "1_lavori", "fase": "fine", "ok": 34, "tot": 36, "ko": [["annidati", "attesa_da_dentro_con_un_operaio"], ["chiusura", "chiudi_subito_durante_i_tentativi"]]}
+{"gruppo": "mod", "turno": "1_magazzino", "fase": "prima", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "mod", "turno": "1_magazzino", "fase": "fine", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "mod", "turno": "1_regex", "fase": "prima", "ok": 1646, "tot": 1647, "ko": [["intorno", "'(a)(?<=\\\\1)b' su 'ab'"]]}
+{"gruppo": "mod", "turno": "1_regex", "fase": "fine", "ok": 1606, "tot": 1647, "ko": [["base", "'a||b' su 'b'"], ["quantificatori", "'(a+)+b' su 'aaab'"], ["quantificatori", "'(?:a{0,2}b)+' su 'aabab'"], ["gruppi", "'(|a)+' su 'aa'"]]}
+{"gruppo": "mod", "turno": "2_csvmini", "fase": "prima", "ok": 1742, "tot": 1743, "ko": [["prestazioni", "leggi(grande, {})"]]}
+{"gruppo": "mod", "turno": "2_csvmini", "fase": "fine", "ok": 1742, "tot": 1743, "ko": [["prestazioni", "leggi(grande, {})"]]}
+{"gruppo": "mod", "turno": "2_difetti", "fase": "prima", "ok": 919, "tot": 920, "ko": [["difetti", "conta_rovescio"]]}
+{"gruppo": "mod", "turno": "2_difetti", "fase": "fine", "ok": 920, "tot": 920, "ko": []}
+{"gruppo": "mod", "turno": "2_lavori", "fase": "prima", "ok": 31, "tot": 36, "ko": [["annidati", "attesa_da_dentro_con_un_operaio"], ["annidati", "mai_piu_del_limite"], ["annidati", "chi_riprende_ha_la_precedenza"], ["annidati", "tempo_scaduto_da_dentro"]]}
+{"gruppo": "mod", "turno": "2_lavori", "fase": "dopo", "ok": 31, "tot": 36, "ko": [["annidati", "attesa_da_dentro_con_un_operaio"], ["annidati", "mai_piu_del_limite"], ["annidati", "chi_riprende_ha_la_precedenza"], ["annidati", "tempo_scaduto_da_dentro"]]}
+{"gruppo": "mod", "turno": "2_lavori", "fase": "fine", "ok": 36, "tot": 36, "ko": []}
+{"gruppo": "mod", "turno": "2_magazzino", "fase": "prima", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "mod", "turno": "2_magazzino", "fase": "dopo", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "mod", "turno": "2_magazzino", "fase": "fine", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "mod", "turno": "2_regex", "fase": "prima", "ok": 1645, "tot": 1647, "ko": [["intorno", "'(a)(?<=\\\\1)b' su 'ab'"], ["ancore", "'\\\\B' su ''"]]}
+{"gruppo": "mod", "turno": "2_regex", "fase": "fine", "ok": 1645, "tot": 1647, "ko": [["intorno", "'(a)(?<=\\\\1)b' su 'ab'"], ["ancore", "'\\\\B' su ''"]]}
+{"gruppo": "mod", "turno": "3_csvmini", "fase": "prima", "ok": 1660, "tot": 1743, "ko": [["opzioni_lettura", "leggi('\"a,b\"', {'quoting': 3})"], ["opzioni_lettura", "leggi('1,\"2\",3.5', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,a', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,\"\",', {'quoting': 2})"]]}
+{"gruppo": "mod", "turno": "3_csvmini", "fase": "fine", "ok": 1660, "tot": 1743, "ko": [["opzioni_lettura", "leggi('\"a,b\"', {'quoting': 3})"], ["opzioni_lettura", "leggi('1,\"2\",3.5', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,a', {'quoting': 2})"], ["opzioni_lettura", "leggi('1,\"\",', {'quoting': 2})"]]}
+{"gruppo": "mod", "turno": "3_foglio", "fase": "prima", "ok": 461, "tot": 465, "ko": [["prestazioni", "rovescia"], ["casuali", "sequenza 107: [('u',), ('c', 'C3', 'D2'), ('m', 'D1', '=(\"a\"+0)'), ('u',), ('r',"], ["casuali", "sequenza 120: [('m', 'C2', '0'), ('m', 'C3', '=\"a\"'), ('m', 'C3', ''), ('m', 'D5"], ["casuali", "sequenza 168: [('m', 'B2', '=SE(4;$A$4;$A$3)/SEERRORE($C5;0.5)'), ('m', 'B3', '="]]}
+{"gruppo": "mod", "turno": "3_foglio", "fase": "fine", "ok": 399, "tot": 465, "ko": [["operatori", "=A3+1/0"], ["cicli", "due"], ["cicli", "ramo"], ["cicli", "si riapre"]]}
+{"gruppo": "mod", "turno": "3_lavori", "fase": "prima", "ok": 35, "tot": 36, "ko": [["chiusura", "chiudi_subito_durante_i_tentativi"]]}
+{"gruppo": "mod", "turno": "3_lavori", "fase": "fine", "ok": 34, "tot": 36, "ko": [["annidati", "tempo_scaduto_da_dentro"], ["chiusura", "chiudi_subito_durante_i_tentativi"]]}
+{"gruppo": "mod", "turno": "3_magazzino", "fase": "prima", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "mod", "turno": "3_magazzino", "fase": "dopo", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "mod", "turno": "3_magazzino", "fase": "fine", "ok": 420, "tot": 420, "ko": []}
+{"gruppo": "mod", "turno": "3_regex", "fase": "prima", "ok": 1643, "tot": 1647, "ko": [["base", "'a{,}' su 'aaa'"], ["intorno", "'(?=(a+))a*b\\\\1' su 'baaabac'"], ["intorno", "'(a)(?<=\\\\1)b' su 'ab'"], ["ancore", "'\\\\B' su ''"]]}
+{"gruppo": "mod", "turno": "3_regex", "fase": "dopo", "ok": 1643, "tot": 1647, "ko": [["base", "'a{,}' su 'aaa'"], ["intorno", "'(?=(a+))a*b\\\\1' su 'baaabac'"], ["intorno", "'(a)(?<=\\\\1)b' su 'ab'"], ["ancore", "'\\\\B' su ''"]]}
+{"gruppo": "mod", "turno": "3_regex", "fase": "fine", "ok": 1644, "tot": 1647, "ko": [["intorno", "'(?=(a+))a*b\\\\1' su 'baaabac'"], ["intorno", "'(a)(?<=\\\\1)b' su 'ab'"], ["ancore", "'\\\\B' su ''"]]}
