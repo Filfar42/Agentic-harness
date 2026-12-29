@@ -48,7 +48,16 @@ from .config import Budgets
 from .memory import add_memory, remove_memory
 from .notes import NoteError, Notes
 from . import deposito as deposito_mod
-from .plan import Plan, PlanError, contratto_da, mancanti_contratto
+from .plan import (
+    DONE,
+    MAX_NOTE_CHARS,
+    SKIPPED,
+    TAGLIO_NOTA,
+    Plan,
+    PlanError,
+    contratto_da,
+    mancanti_contratto,
+)
 from .textutils import smart_truncate, truncate_lines
 from .tool_validation import validate_arguments
 
@@ -2799,6 +2808,12 @@ def tool_manage_plan(
         "punti": len(ctx.plan.steps),
         "current": ctx.plan.current.id if ctx.plan.current else None,
     }
+    if chiuso_ora is not None and chiuso_ora.note.endswith(TAGLIO_NOTA):
+        avvisi.append(
+            f"La nota superava {MAX_NOTE_CHARS} caratteri: la fine non e' stata "
+            "salvata. Se conteneva un fatto che serve ancora, richiama complete "
+            "(o skip) sullo stesso punto con una nota piu' corta."
+        )
     if chiuso_ora is not None:
         # Con lo step_id sottinteso il modello non sa da solo su cosa ha agito:
         # senza questa riga dovrebbe dedurlo dal blocco di coda al passo dopo,
