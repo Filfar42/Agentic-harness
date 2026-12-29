@@ -1,5 +1,7 @@
 # Controprove automatiche su cinque bug storici
 
+> Archivio. Il codice misurato qui e gli script per rifare le prove sono usciti da `main` il 29/12/2026: si trovano nel commit `2a92353`.
+
 Il primo confronto completo con Qwen comprende 20 turni. La configurazione automatica ha generato sonde senza che il messaggio utente le richiedesse e senza alcuna chiamata a `prova_patch`. **Non abbiamo misurato un guadagno di qualità.** Le aspettative sbagliate hanno generato lavoro aggiuntivo.
 
 | Misura | E · pytest corretto | F · pytest corretto e controprove automatiche |

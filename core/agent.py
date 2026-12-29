@@ -12,9 +12,8 @@ import json
 import re
 import time
 import logging
-import os
 from dataclasses import dataclass, field, replace
-from pathlib import Path, PurePath
+from pathlib import PurePath
 from typing import Any
 from collections.abc import Callable, Generator, Iterator, Sequence
 
@@ -38,15 +37,12 @@ from .limiti import MARGINE_FINESTRA, tetto_compattazione_effettivo
 
 from . import delega as delega_mod
 from . import revisore as revisore_mod
-from . import sandbox as sandbox_mod
 from . import lavoratore as lavoratore_mod
 from . import deposito as deposito_mod
 from . import libreria
 from . import pensiero
 from . import regia_pensiero as regia
 from .ciclo import specifica as specifica_mod
-from .ciclo import regole as regole_mod
-from .ciclo import test_partenza as test_partenza_mod
 from . import spec_delega as spec_delega_mod
 from . import memoria_progetto as memoria_mod
 from . import progetto as progetto_mod
@@ -60,7 +56,6 @@ from .prompts import (
     DELEGA_ESEMPIO,
     RIAPERTA_SUFFISSO,
     REVISIONE_NOTA,
-    TEST_PARTENZA_NOTA,
     PROMPT_RIEPILOGO_FINALE,
     PROMPT_RIEPILOGO_STALLO,
     render_promemoria_batch,
@@ -83,9 +78,7 @@ from .tools import (
     ToolContext,
     dispatch,
     esito_comando_finito,
-    is_scratch_path,
     looks_like_readonly_request,
-    looks_like_test_file,
     normalise_question,
     preview_kind,
     preview_root,
@@ -99,11 +92,9 @@ from .tools import (
 # si ri-esportano con gli stessi nomi, perche' test e script li importano da
 # ``core.agent``.
 from .ciclo import reti as reti_mod
-from .ciclo.controprove import Controprove
 from .ciclo import ripresa as ripresa_mod
 from .strumenti import attesa as attesa_mod
 from .ciclo import profilo as profilo_mod
-from . import selezione as selezione_mod
 from .ciclo.avanzamento import Chiamata, leggi_esito
 from .ciclo.visibilita import VistaLetture
 from .ciclo.reti import (  # noqa: F401 - ri-esportati
@@ -179,7 +170,6 @@ from .ciclo.domande import (  # noqa: F401 - ri-esportati
 from .ciclo.cronologia import (  # noqa: F401 - ri-esportati
     context_pressure,
     compatta_cronologia,
-    proponi_selezione,
     MARGINE_SCARTO,
     drop_oldest_turns,
 )
@@ -721,7 +711,6 @@ def run_turn(
     env_header: str | None,
     max_steps: int = 12,
     strip_thinking: bool = True,
-    compact_old_tools: bool = True,
     budgets: Any | None = None,
     enable_nudge: bool = True,
     require_summary: bool = True,
@@ -746,18 +735,10 @@ def run_turn(
     images: list[str] | None = None,
     allow_text_tool_calls: bool = False,
     initialize_workspace: bool = True,
-    # Il monitor di avanzamento (``core/ciclo/avanzamento.py``): misura se i
-    # passi producono qualcosa di verificabile e, se no, riorienta e poi chiude.
-    monitor_avanzamento: bool = True,
     # L'istantanea con cui si e' chiuso il turno precedente (``TurnFinished.
     # checkpoint``, salvata dal server nella sessione). Serve alla ripresa dopo
     # un turno rimasto a meta': vedi ``core/ciclo/ripresa.py``.
     checkpoint_precedente: dict[str, Any] | None = None,
-    # Compattazione selettiva (``core/selezione.py``), tentata prima del
-    # riassunto: "spenta" | "regole" | "valutatore". Con "valutatore" serve
-    # ``valutatore_selezione`` (client /v1/systemone: Laya locale o Jev).
-    selezione: str = "spenta",
-    valutatore_selezione: Any = None,
     # La memoria del progetto scritta dall'harness a fine turno (vedi
     # ``core/memoria_progetto.py``). Agisce solo se ``tool_ctx.progetto_dir``
     # c'e', cioe' se la chat sta in un progetto.
@@ -765,21 +746,11 @@ def run_turn(
     # Quanto l'harness guida il modello: "guidato" (di serie) o "capace".
     # Vedi ``core/ciclo/profilo.py`` per cosa cambia e le misure che lo motivano.
     profilo: str = profilo_mod.GUIDATO,
-    # Il revisore dei casi limite (``core/revisore.py``): l'interruttore. Gira
-    # solo se anche il profilo lo prevede (oggi: "capace").
+    # Il revisore dei casi limite (``core/revisore.py``): lo chiede il turno
+    # dell'utente, non i sotto-turni, e gira solo nel profilo "capace".
     revisore: bool = False,
     inserisci_correzioni: Callable[[], None] | None = None,
     correzioni_in_attesa: Callable[[], bool] | None = None,
-    # Prefisso stabile per i server che non riavvolgono la cache: vedi la voce
-    # omonima in ``core/config.py``.
-    livello_pensiero_fisso: bool = False,
-    # Ai controlli di chiusura, i test nuovi girano sul codice com'era
-    # all'inizio del turno: quelli che passano lo stesso non provano le
-    # correzioni. Vedi ``core/ciclo/test_partenza.py``.
-    test_sul_codice_di_partenza: bool = False,
-    # Le regole della richiesta senza un test, e i valori attesi chiesti al
-    # programma preso a modello (``core/ciclo/regole.py``). Solo nel "capace".
-    controllo_regole: bool = False,
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -801,7 +772,7 @@ def run_turn(
     turno = _Turno(
         backend=backend, params=params, tools_schema=tools_schema, tool_ctx=tool_ctx,
         ui_messages=ui_messages, system_prompt=system_prompt, env_header=env_header,
-        max_steps=max_steps, strip_thinking=strip_thinking, compact_old_tools=compact_old_tools,
+        max_steps=max_steps, strip_thinking=strip_thinking,
         budgets=budgets, enable_nudge=enable_nudge, require_summary=require_summary,
         require_plan=require_plan, think_watchdog=think_watchdog, auto_preview=auto_preview,
         compact_history=compact_history, soglia=soglia, compact_max_tokens=compact_max_tokens,
@@ -809,14 +780,10 @@ def run_turn(
         blocco_coda=blocco_coda, spec_delega=spec_delega, plan_gate=plan_gate,
         skills_block=skills_block, abilita_delega=abilita_delega, should_stop=should_stop,
         images=images, allow_text_tool_calls=allow_text_tool_calls,
-        initialize_workspace=initialize_workspace, monitor_avanzamento=monitor_avanzamento,
-        checkpoint_precedente=checkpoint_precedente, selezione=selezione,
-        valutatore_selezione=valutatore_selezione, memoria_progetto=memoria_progetto,
+        initialize_workspace=initialize_workspace,
+        checkpoint_precedente=checkpoint_precedente, memoria_progetto=memoria_progetto,
         profilo=profilo_mod.risolvi(profilo), revisore=revisore,
         inserisci_correzioni=inserisci_correzioni, correzioni_in_attesa=correzioni_in_attesa,
-        livello_pensiero_fisso=livello_pensiero_fisso,
-        test_sul_codice_di_partenza=test_sul_codice_di_partenza,
-        controllo_regole=controllo_regole,
     )
     yield from turno.esegui()
 
@@ -883,16 +850,11 @@ class _Turno:
 
     def __init__(self, **kw: Any) -> None:
         self.__dict__.update(kw)
-        self.livello_pensiero_fisso = bool(kw.get("livello_pensiero_fisso"))
-        self.test_sul_codice_di_partenza = bool(kw.get("test_sul_codice_di_partenza"))
-        self.partenza: test_partenza_mod.Partenza | None = None
-        self.riferimento: regole_mod.Riferimento | None = None
-        # Il profilo spegne alcune reti: qui si combinano con gli interruttori
-        # delle impostazioni, cosi' il resto del ciclo legge un flag solo.
+        # Il profilo spegne alcune reti: qui si combinano con quello che chiede
+        # il chiamante, cosi' il resto del ciclo legge un flag solo.
         self.profilo = profilo_mod.risolvi(kw.get("profilo"))
         self.think_watchdog = bool(self.think_watchdog and self.profilo.watchdog_pensiero)
         self.revisore = bool(kw.get("revisore")) and self.profilo.revisore
-        self.controllo_regole = bool(kw.get("controllo_regole")) and self.profilo.controllo_regole
         self.reti_senza_tool = tuple(
             r for r in reti_mod.RETI_SENZA_TOOL if r.__name__ not in self.profilo.reti_spente
         )
@@ -924,7 +886,6 @@ class _Turno:
             max_passi_di_servizio=max(2, self.max_steps // 3),
         )
         self.total_usage: dict[str, Any] = {}
-        self.controprove = Controprove()
         self.stopped = self.should_stop or (lambda: False)
         tool_ctx = self.tool_ctx
         ui_messages = self.ui_messages
@@ -991,10 +952,7 @@ class _Turno:
         # La potatura del deposito sta qui e non a ogni scrittura. Il deposito
         # **non** si svuota come il banco di prova: un handle imbucato in un
         # turno deve restare valido per tutta la conversazione.
-        if (
-            self.initialize_workspace and getattr(tool_ctx, "deposito_attivo", False)
-            and getattr(tool_ctx, "base", None)
-        ):
+        if self.initialize_workspace and getattr(tool_ctx, "base", None):
             deposito_mod.pota(tool_ctx.base, int(getattr(tool_ctx, "deposito_max_mb", 0)),
                               protetti=deposit_references(ui_messages))
         self.verification = VerificationTracker(
@@ -1181,7 +1139,6 @@ class _Turno:
             system_prompt=self.system_prompt,
             env_header=self.env_header,
             strip_thinking=self.strip_thinking,
-            compact_old_tools=self.compact_old_tools,
             images=self.images,
             budgets=self.budgets,
             # ``max_steps - step`` e non ``- step + 1``: e' quanti passi
@@ -1260,7 +1217,6 @@ class _Turno:
         elapsed = telemetry["turn_wall_ms"]
         read_ms = round(self.read_seconds * 1000, 3)
         telemetry["tools_deferred_by_steering"] = self.deferred_tools
-        telemetry["controprove"] = self.controprove.events
         telemetry["file_reads"] = {
             "calls": self.read_calls, "wall_ms": read_ms,
             "percent": round(100 * read_ms / elapsed, 3) if elapsed else 0.0,
@@ -1315,18 +1271,7 @@ class _Turno:
         nel cruscotto), e chi guarda vede il turno finire quando e' finito
         davvero. ``fine()`` si rifa' per la stessa ragione.
         """
-        tool_ctx = self.tool_ctx
-        if (
-            self.test_sul_codice_di_partenza
-            and tool_ctx.sandbox == "docker"
-            and not tool_ctx.readonly_request
-            and tool_ctx.perimetro is None
-        ):
-            partenza = test_partenza_mod.Partenza()
-            if partenza.fotografa(tool_ctx.base):
-                self.partenza = partenza
         try:
-            yield from self._cerca_riferimento()
             for evento in self._ciclo():
                 if isinstance(evento, TurnFinished):
                     # Un comando in background appartiene al turno: chi lo
@@ -1339,96 +1284,6 @@ class _Turno:
                 yield evento
         finally:
             attesa_mod.annulla_tutti(self.tool_ctx)
-            if self.partenza is not None:
-                self.partenza.chiudi()
-
-    # ------------------------------------------------------------------
-    # REGOLE DELLA RICHIESTA (``core/ciclo/regole.py``)
-    # ------------------------------------------------------------------
-    def _cerca_riferimento(self) -> Iterator[AgentEvent]:
-        """Prima del primo passo: se c'e' un programma modello, si dice subito."""
-        ctx = self.tool_ctx
-        if (not self.controllo_regole or ctx.sandbox != "docker" or ctx.readonly_request
-                or ctx.perimetro is not None):
-            return
-
-        def disponibile(comando: str) -> bool:
-            try:
-                return sandbox_mod.run(
-                    comando, ctx.workspace, timeout_s=20, image=ctx.docker_image,
-                    network=ctx.sandbox_network, ports=ctx.preview_ports).returncode == 0
-            except sandbox_mod.SandboxError:
-                return False
-
-        rif = regole_mod.trova_riferimento(
-            last_user_request(self.ui_messages), backend=self.backend.scope("regole"),
-            params=self.params, disponibile=disponibile, should_stop=self.should_stop)
-        if rif is None:
-            return
-        self.riferimento = rif
-        self.conta("riferimento")
-        self.ui_messages.append({
-            "role": "user", "hidden": True, "rete": "riferimento",
-            "content": regole_mod.NOTA_RIFERIMENTO.format(nome=rif.nome, come=rif.come)})
-        yield AvvisoHarness(f"La richiesta prende a modello {rif.nome}, che nella sandbox c'e': "
-                            "i valori attesi si chiedono a lui.")
-
-    def _sorgenti_del_turno(self) -> list[str]:
-        """Prove e test su disco, piu' il codice passato ai tool in questo turno."""
-        sorgenti = [t for _, t in self._file_di_prova(anche_scratch=True)]
-        for m in reversed(self.ui_messages):
-            if m.get("role") == "user" and not m.get("hidden"):
-                break
-            if m.get("role") == "tool":
-                args = m.get("args") or {}
-                sorgenti += [str(args[k]) for k in ("command", "code", "content") if args.get(k)]
-        return sorgenti
-
-    def _file_di_prova(self, *, anche_scratch: bool = False) -> list[tuple[str, str]]:
-        base = self.tool_ctx.base
-        toccati = {str(p) for p in getattr(self.tool_ctx, "touched_files", set()) or set()}
-        trovati = []
-        for cartella, sotto, nomi in os.walk(base):
-            sotto[:] = sorted(d for d in sotto if d not in
-                              ("node_modules", ".git", ".venv", "venv", "__pycache__"))
-            for nome in sorted(nomi):
-                p = Path(cartella, nome)
-                rel = p.relative_to(base).as_posix()
-                scratch = is_scratch_path(rel)
-                if not rel.lower().endswith(revisore_mod.ESTENSIONI_CODICE) or not (
-                        anche_scratch if scratch else looks_like_test_file(rel)):
-                    continue
-                try:
-                    trovati.append((rel, p.read_text(encoding="utf-8", errors="replace")))
-                except OSError:
-                    continue
-        # Prima i test di questo turno: in un progetto grande il resto si taglia.
-        return sorted(trovati, key=lambda t: t[0] not in toccati)
-
-    def _voci_regole(self) -> tuple[list[str], list[str], bool]:
-        """Note e titoli per la chiusura, e se la lettura delle regole c'e' stata."""
-        st = self.st
-        if not self.controllo_regole or st.scattata("regole") or not self._file_di_codice_scritti():
-            return [], [], False
-        st.segna("regole")
-        richiesta, rif = last_user_request(self.ui_messages), self.riferimento
-        voci, brevi = [], []
-        if rif is not None:
-            moduli = [Path(f).stem for f in self._file_di_codice_scritti()
-                      if not looks_like_test_file(f)]
-            if not regole_mod.confronto_fatto(rif, moduli, self._sorgenti_del_turno()):
-                self.conta("confronto_mancante")
-                voci.append(regole_mod.NOTA_CONFRONTO_MANCANTE.format(nome=rif.nome, come=rif.come))
-                brevi.append(f"manca un confronto con {rif.nome} su ingressi generati")
-        test = "\n\n".join(f"# {n}\n{t}" for n, t in self._file_di_prova())
-        scoperte = regole_mod.regole_scoperte(
-            richiesta, test, documenti=regole_mod.documenti_nominati(richiesta, self.tool_ctx.base),
-            backend=self.backend.scope("regole"), params=self.params, should_stop=self.should_stop)
-        if scoperte:
-            self.conta("regole_scoperte")
-            voci.append(regole_mod.nota_regole(scoperte, rif))
-            brevi.append(f"{len(scoperte)} regole della richiesta senza un test")
-        return voci, brevi, scoperte is not None
 
     def _ciclo(self) -> Iterator[AgentEvent]:
         for step in range(1, self.max_steps + 1):
@@ -1457,11 +1312,11 @@ class _Turno:
             if transizione == PROSSIMO:
                 continue
             vista = None
-            if self.monitor_avanzamento and any(
+            if any(
                 c["name"] in ("read_file", "read_files", "run_command") for c in gen.tool_calls
             ):
-                # La vista preparata include già compattazione, selezione e
-                # taglio d'emergenza. Non contiene i risultati del passo in corso.
+                # La vista preparata include già compattazione e taglio
+                # d'emergenza. Non contiene i risultati del passo in corso.
                 vista = VistaLetture.dal_prompt(prep.api_messages)
                 vista.limita_cache(self.tool_ctx.base, self.tool_ctx.read_cache)
             transizione = yield from self._esegui_tool(step, gen)
@@ -1543,12 +1398,7 @@ class _Turno:
             api_messages, finestra_compat, reserved_tokens=self.schema_tokens,
         ) * st.fattore_stima > self.soglia:
             prima_tok = estimate_messages_tokens(api_messages)
-            selezionata = None
-            if self.selezione in ("regole", "valutatore"):
-                selezionata, api_messages = yield from self._selezione(
-                    step, blocco_piano, api_messages, finestra_compat, prima_tok,
-                )
-            esito = None if selezionata is not None else compatta_cronologia(
+            esito = compatta_cronologia(
                 self.ui_messages,
                 backend=self.backend.scope("compaction"),
                 params=params,
@@ -1558,7 +1408,7 @@ class _Turno:
                 schedario=self.schedario,
                 should_stop=self.stopped,
             )
-            if esito is None and selezionata is None and not self.stopped():
+            if esito is None and not self.stopped():
                 st.compattazione_ferma_fino_a = step + PAUSA_COMPATTAZIONE_FALLITA
                 self.conta("compattazione_rinviata")
             if esito is not None:
@@ -1608,13 +1458,12 @@ class _Turno:
 
         # La soglia si ricalcola ad ogni passo: il primo di un turno ha diritto
         # a piu' pensiero degli altri.
-        params_passo = params_for_step(
+        # Con il livello fisso (profilo capace) ogni passo usa quello
+        # configurato: su glimmer il livello sta nel prompt di sistema e ogni
+        # cambio costa il ricalcolo di tutto il prompt.
+        params_passo = params if self.profilo.livello_pensiero_fisso else params_for_step(
             params, tool_ctx.plan, st.phase_step, regia_passo.tipo_effettivo
         )
-        if self.livello_pensiero_fisso:
-            # Il livello configurato per tutto il turno: su glimmer ogni cambio
-            # riscrive il prompt di sistema e costa il ricalcolo intero.
-            params_passo = params
         # Il tetto si taglia **dopo** la compattazione e il drop dei turni
         # vecchi: prima di quelli il prompt non e' ancora quello che partira'.
         tetto_passo, spazio_finestra = tetto_per_la_finestra(
@@ -2079,38 +1928,6 @@ class _Turno:
             st.avanzamento.passo_a_vuoto(f"sollecito {intervento.rete}")
             return (yield from self._applica(step, intervento, answer, reasoning))
 
-        if self.controprove.fragments and step < self.max_steps and not self.verification.unresolved:
-            report = self._controprova(None)
-            if self.stopped():
-                yield from self.halt(step, reasoning, answer)
-                return FINE
-            if report and report["stato"] == "controesempio":
-                riaperta = _riaperta(answer, "controprova")
-                _registra_il_detto(ui_messages, reasoning, answer, riaperta)
-                ui_messages.append({
-                    "role": "user", "hidden": True, "rete": "controprova",
-                    "content": PREFISSO_NOTA_HARNESS + "Nella copia isolata una sonda generata "
-                    "fallisce. Valuta l'aspettativa sul requisito, correggi solo se pertinente "
-                    "e verifica con pytest. Dati della sonda: " + json.dumps(report, ensure_ascii=False),
-                })
-                yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False,
-                                    riaperta=riaperta)
-                self.conta("controprova")
-                return PROSSIMO
-
-        # Chi chiude senza un piano arriva qui e non ai controlli di chiusura.
-        voci = self._voci_regole()[0] if (
-            step < self.max_steps and self.verification.stato() == "verde") else []
-        if voci:
-            riaperta = _riaperta(answer, "regole")
-            _registra_il_detto(ui_messages, reasoning, answer, riaperta)
-            ui_messages.append({"role": "user", "hidden": True, "rete": "regole",
-                                "content": "\n\n".join(voci)
-                                + (RIAPERTA_SUFFISSO if riaperta else "")})
-            yield AssistantTurn(content=answer, reasoning=reasoning, has_tool_calls=False,
-                                riaperta=riaperta)
-            return PROSSIMO
-
         if self._serve_revisione(step):
             rilievi, cambiati = yield from self._revisione()
             if rilievi:
@@ -2162,20 +1979,12 @@ class _Turno:
                                       args={"command": c.comando, "notifica": c.id})
                 attesa_mod.aspetta(c, None, self.stopped)
         for c in attesa_mod.finiti(tool_ctx):
-            result = self._controprova(esito_comando_finito(tool_ctx, c))
+            result = esito_comando_finito(tool_ctx, c)
             riuscito = _comando_riuscito(result)
             if not (riuscito and '"da_rifare"' in result):
                 self.verification.record("run_command", result)
                 self._dopo_verifica()
             self.notifiche_comandi.append((c.id, c.comando, result))
-
-    def _controprova(self, result: str | None) -> str | dict[str, Any] | None:
-        if self.tool_ctx.step >= self.max_steps:
-            return result
-        return self.controprove.completa(
-            result, self.tool_ctx, self.backend, self.params,
-            last_user_request(self.ui_messages), self.stopped,
-        )
 
     def _consegna_comandi(self) -> Iterator[AgentEvent]:
         """All'inizio del passo: gli esiti pronti diventano notifiche."""
@@ -2236,11 +2045,8 @@ class _Turno:
                 # quello il lavoro da fare, e i controlli si rifanno.
                 st.controlli_chiusura_fatti = self.stopped()
                 return
-        voci, brevi, lette = self._voci_regole()
-        if lette:
-            # Prende il posto del controllo sui simboli: quello chiedeva test
-            # di funzioni interne, questo della regola che nessuno prova.
-            st.segna("copertura")
+        voci: list[str] = []
+        brevi: list[str] = []
         if (
             self.enable_nudge
             and reti_mod.rete_copertura in self.reti_senza_tool
@@ -2253,18 +2059,6 @@ class _Turno:
                 elenco = ", ".join(f"{n} (in {f})" for n, f in scoperti[:5])
                 voci.append(COVERAGE_NUDGE.format(symbols=elenco))
                 brevi.append(f"funzioni nuove senza test ({elenco})")
-        if self.partenza is not None and not st.scattata("test_partenza"):
-            st.segna("test_partenza")
-            verdi = self.partenza.controlla(
-                self.tool_ctx.base, str(getattr(self.tool_ctx, "docker_image", "") or "")
-            )
-            if verdi:
-                self.conta("test_partenza")
-                elenco = "\n".join(f"- {n}" for n in verdi[:test_partenza_mod.MAX_RIPORTATE])
-                if len(verdi) > test_partenza_mod.MAX_RIPORTATE:
-                    elenco += f"\n- ... e altri {len(verdi) - test_partenza_mod.MAX_RIPORTATE}"
-                voci.append(TEST_PARTENZA_NOTA.format(test=elenco))
-                brevi.append(f"{len(verdi)} test nuovi passano anche sul codice di partenza")
         cambiati = False
         if self._serve_revisione(step):
             rilievi, cambiati = yield from self._revisione()
@@ -2312,7 +2106,6 @@ class _Turno:
         testo = revisore_mod.compito(
             last_user_request(self.ui_messages), str(contratto.get("fatto_quando") or ""),
             file, sorted(getattr(tool_ctx, "new_symbols", {}) or {}), verdi,
-            self.riferimento.nome if self.riferimento else "",
         )
         call_id = f"revisore-{int(time.time() * 1000)}"
         args = {"file": file}
@@ -2660,10 +2453,6 @@ class _Turno:
 
             started = time.perf_counter()
             result = dispatch(tool_ctx, call["name"], args)
-            if call["name"] == "run_command" and not _in_corso(result):
-                result = self._controprova(result)
-            elif _esito_del_tool(result):
-                self.controprove.modifica(call["name"], args)
             duration = time.perf_counter() - started
             if call["name"] in ("read_file", "read_files"):
                 self.read_seconds += duration
@@ -2845,7 +2634,6 @@ class _Turno:
             tool_ctx=tool_ctx, require_plan=self.require_plan and self.profilo.nota_piano,
             enable_nudge=self.enable_nudge,
             abilita_delega=self.abilita_delega and self.profilo.nota_delega,
-            monitor=self.monitor_avanzamento,
             esempio_delega=self._esempio_delega,
         )):
             self.conta(nota.conteggio)
@@ -2865,11 +2653,7 @@ class _Turno:
             )})
 
         # --- monitor di avanzamento: la chiusura ---------------------------
-        if (
-            self.monitor_avanzamento
-            and st.avanzamento.da_chiudere
-            and step < self.max_steps
-        ):
+        if st.avanzamento.da_chiudere and step < self.max_steps:
             self.conta("stallo_chiuso")
             yield AgentError(
                 f"Turno fermato: {st.avanzamento.senza_progresso} passi di fila senza "
@@ -2880,58 +2664,6 @@ class _Turno:
             yield self.fine("stallo", step)
             return FINE
         return AVANTI
-
-    # ------------------------------------------------------------------
-    # COMPATTAZIONE SELETTIVA (``core/selezione.py``)
-    # ------------------------------------------------------------------
-    def _selezione(
-        self, step: int, blocco_piano: str, api_messages: list[dict[str, Any]],
-        finestra: int, prima_tok: int,
-    ) -> Iterator[AgentEvent]:
-        """Prova a liberare contesto togliendo chiamate vecchie; None se non basta.
-
-        Generatore con valore di ritorno (``yield from``): emette l'evento di
-        compattazione solo se la selezione resta, e torna la selezione (o
-        None) con la vista da usare.
-        """
-        piano = "; ".join(
-            f"{p.id}. {p.text}" for p in (self.tool_ctx.plan.open_steps if self.tool_ctx.plan else [])
-        )
-        valutatore = self.valutatore_selezione if self.selezione == "valutatore" else None
-
-        def pressione(messaggi: list[dict[str, Any]]) -> float:
-            return context_pressure(self._costruisci(step, blocco_piano, messaggi), finestra,
-                                    reserved_tokens=self.schema_tokens)
-
-        proposta = proponi_selezione(
-            self.ui_messages, budgets=self.budgets, strip_thinking=self.strip_thinking,
-            finestra=finestra, valutatore=valutatore, piano=piano, pressione=pressione,
-        )
-        if proposta is None:
-            self.conta("selezione_impossibile")
-            return None, api_messages
-        fine, sel = proposta
-        self.ui_messages.insert(fine, sel.record)
-        prova = self._costruisci(step, blocco_piano)
-        if context_pressure(prova, finestra, reserved_tokens=self.schema_tokens) > (
-            selezione_mod.QUOTA_OBIETTIVO
-        ):
-            # Non basta: si toglie e si riassume come prima. Stessa regola di
-            # fast-jev (``minReductionRatio``): meglio un riassunto che una
-            # selezione che riscatta al passo dopo.
-            del self.ui_messages[fine]
-            self.conta("selezione_insufficiente")
-            return None, api_messages
-        self.tool_ctx.read_cache.clear()
-        self.conta("compattazione_selettiva")
-        if sel.errore:
-            self.conta("valutatore_giu")
-        yield HistoryCompacted(
-            messages=sel.candidati, tokens_before=prima_tok,
-            tokens_after=estimate_messages_tokens(prova),
-            summary=sel.record["descrizione"],
-        )
-        return sel, prova
 
     # ------------------------------------------------------------------
     # MEMORIA DEL PROGETTO (``core/memoria_progetto.py``)
@@ -2972,7 +2704,6 @@ class _Turno:
             system_prompt=self.system_prompt,
             env_header=self.env_header,
             strip_thinking=self.strip_thinking,
-            compact_old_tools=self.compact_old_tools,
             images=self.images,
             budgets=self.budgets,
             nota_comunicazione=False,

@@ -518,100 +518,16 @@ DEFAULTS: dict[str, Any] = {
     # rosse su sonde e installazioni, watchdog del pensiero, "fatto" senza
     # scritture. Le misure e l'elenco stanno in ``core/ciclo/profilo.py``.
     "profilo_agente": "guidato",
-    # Il tool ``script``: il modello scrive un programma Python che chiama
-    # read/write/edit/search/run come funzioni, gira nella sandbox, e nel
-    # contesto torna solo cio' che stampa. Vedi ``core/strumenti/script.py``.
-    "tool_script": True,
-    # Il revisore dei casi limite: a fine turno, se il modello ha scritto
-    # codice e ha una verifica verde, un sotto-turno senza la conversazione
-    # cerca i casi che i test non coprono. Solo nel profilo "capace".
-    # Vedi ``core/revisore.py``.
-    "revisore": True,
-    # A chiusura, le regole della richiesta che nessun test prova tornano al
-    # modello; se la richiesta prende a modello un programma che nella sandbox
-    # c'e', i valori attesi si chiedono a lui. Solo nel profilo "capace" e per
-    # richieste lunghe. Spento finche' E1 non dice se serve
-    # (docs/esperimenti/E1_REGOLE_E_PROGRAMMA_VERO.md). Vedi ``core/ciclo/regole.py``.
-    "controllo_regole": False,
-    # ``processo`` (server e worker in background con un nome) e ``simboli``
-    # (definizioni, usi, elenco). Vedi ``core/strumenti/processi.py`` e
-    # ``core/strumenti/simboli.py``.
-    "strumenti_ricchi": True,
-    # Dopo ogni scrittura di un .py, ruff sulle sole regole dei difetti certi
-    # (sintassi, nomi non definiti). Tace se ruff non c'e'.
-    "diagnostica_scritture": True,
-    # Il tool ``lavoratore``: sotto-turni che scrivono dentro un perimetro di
-    # file (``core/lavoratore.py``). Solo nel profilo "capace".
-    "lavoratori": True,
-    # Oltre qualche secondo ``run_command`` lascia il comando in background e
-    # il modello prosegue; l'esito arriva come notifica. Spento di serie per
-    # confrontare i benchmark. Vedi ``core/strumenti/attesa.py``.
-    "comandi_in_background": False,
-    # ``prova_patch``: confronta 1-3 modifiche su copie Docker prima di applicarle.
-    # Spento di serie: sui benchmark del 19-20/12/2026 Qwen non lo ha mai scelto
-    # da solo (0 turni su 10) e lo schema costa token a ogni passo. Vedi
-    # ``docs/research/BENCHMARK_QWEN_PROVA_PATCH.md``.
-    "prova_patch": False,
-    # Controprove automatiche: dopo una modifica Python una sonda generata dal
-    # modello gira su una copia Docker. Spente di serie: nessun guadagno misurato
-    # e falsi positivi con le sonde libere (``docs/research/BENCHMARK_CONTROPROVE.md``).
-    "controprove_automatiche": False,
-    # efficienza
-    # Se la richiesta ha piu' obiettivi e il modello lavora senza un piano,
-    # l'harness glielo chiede. Vedi core/plan.py per il perche'.
-    "require_plan": True,
+    # piano
     # Su un piano lungo il turno si ferma e te lo mostra prima di cominciare:
     # correggerlo costa dieci secondi, valutare trenta passi no.
     "plan_gate": True,
-    # Il primo manage_plan del turno pretende il compito riscritto dal modello:
-    # obiettivo, quando e' fatto, cosa e' ambiguo. Il 07/12/2026 Qwen4 ha letto
-    # "fai un stl con sculta" come "scrivi un generatore STL in Python" e
-    # l'utente ha dovuto chiederlo di nuovo: un "fatto quando" scritto avrebbe
-    # nominato sculta. Vedi ``core/plan.py``, ``Plan.contratto``.
-    "riformula_compito": True,
-    # Interrompe un ragionamento che supera il 55% del budget di generazione
-    # senza aver chiamato nessun tool. E' la difesa contro il modo di fallire
-    # piu' costoso osservato: ottomila token di pensiero e zero azioni.
-    "think_watchdog": True,
-    # Monitor di avanzamento (``core/ciclo/avanzamento.py``): conta i passi
-    # senza nessun effetto verificabile (una lettura nuova, una scrittura che
-    # cambia il file, un test che passa, un punto del piano chiuso). A 6 lo
-    # dice al modello e gli concede di chiudere spiegando cosa blocca; a 10
-    # chiude il turno con un riepilogo invece di arrivare al tetto dei passi.
-    "monitor_avanzamento": True,
-    "strip_think_from_context": True,
-    # Prefisso stabile per i server che non sanno riavvolgere la cache
-    # (modelli ibridi: Basalt con glimmer-1.5). Misura del 20/12/2026: cache al
-    # 9%, prefill pari a un terzo del turno. (Tenere la coda in cronologia
-    # riusava la cache ma gonfiava il prompt fino a 226k token: scartato.)
-    # ``livello_pensiero_fisso``: niente modulazione del livello di pensiero
-    # passo per passo. Il template di glimmer scrive il livello nel prompt di
-    # sistema: ogni cambio di livello costa il ricalcolo di tutto il prompt.
-    "livello_pensiero_fisso": False,
-    # Ai controlli di chiusura i test nuovi girano sul codice di inizio turno
-    # (copia Docker usa e getta): quelli che passano lo stesso non provano le
-    # correzioni e il modello lo sa prima del riepilogo. Benchmark estremo del
-    # 20/12/2026: 10-11 difetti su 31 senza un test che li scoprisse.
-    "test_sul_codice_di_partenza": False,
-    "compact_old_tool_results": True,
+    # efficienza
     # Quando il contesto si riempie, il tratto vecchio viene riassunto da una
     # chiamata dedicata e tolto dalla vista del modello -- nella chat resta.
     # Costa una generazione e un ricalcolo del KV cache, per questo la soglia
     # e' alta: sotto non succede niente.
     "compact_history": True,
-    # Prima del riassunto, la compattazione selettiva (``core/selezione.py``,
-    # l'idea di fast-jev-compaction): si tolgono o si accorciano le chiamate
-    # vecchie, il testo resta parola per parola, e se basta il riassunto non
-    # si fa. spenta | laya (un ``laya-serve`` locale a ``laya_url`` decide
-    # chiamata per chiamata; se non risponde, decidono le regole). "regole"
-    # resta accettato ma non e' nella UI: sul replay del 26/09 evitava 0-2
-    # riassunti su 24-27 tentativi -- da sole le regole non bastano.
-    "compattazione_selettiva": "spenta",
-    "laya_url": "http://127.0.0.1:8000/v1/systemone",
-    # "multilingual": la conversazione e' in italiano. Di serie il checkpoint
-    # inglese legge 512 token e questo 1.024 (fino a 8.192 con ``max_len``,
-    # che pero' ``laya-serve`` non passa: vedi ``core/selezione.py``).
-    "laya_modello": "multilingual",
     "compact_threshold": HISTORY_COMPACT_THRESHOLD,
     # Tetto in token: si compatta al piu' tardi qui, anche se la percentuale
     # sopra non e' stata raggiunta. Serve perche' la finestra e' cresciuta piu'
@@ -619,18 +535,6 @@ DEFAULTS: dict[str, Any] = {
     # numeri misurati. 0 = nessun tetto, torna al solo comportamento a
     # percentuale.
     "compact_max_tokens": COMPACT_MAX_TOKENS,
-    # Ogni tratto compattato viene anche salvato in `<workspace>/.memoria/`,
-    # cosi' com'e' e per sempre. Serve a due cose: il riassunto smette di
-    # essere riassunto una seconda volta alla compattazione dopo, e il contesto
-    # ne tiene solo una riga d'indice invece del testo.
-    "libreria_concetti": True,
-    # Alla chiusura di un punto di piano, il ragionamento dei passi che gli
-    # sono appartenuti viene distillato in SCOPERTO/SCARTATO e archiviato in
-    # `.memoria/`. Costa una chiamata per punto chiuso; scrive nella stessa
-    # cartella della libreria, quindi senza `libreria_concetti` l'estratto
-    # verrebbe scritto e mai riletto -- percio' l'harness lo esegue solo con
-    # entrambe attive. Vedi `core/pensiero.py`.
-    "estratto_pensiero": True,
     # A fine turno, nei progetti, l'harness aggiorna da solo la memoria del
     # progetto: un passo in piu' in coda alla conversazione (senza pensiero,
     # cache riusata) che torna aggiunte, correzioni e voci da togliere. Solo
@@ -639,23 +543,9 @@ DEFAULTS: dict[str, Any] = {
     "memoria_progetto": True,
     # I risultati troppo lunghi (stdout/stderr di run_command, elenchi di
     # search_files) vengono scritti interi in `<workspace>/.deposito/` prima
-    # di essere troncati, e il risultato ne porta il percorso. Il costo in
-    # contesto non cambia di un token: cambia che la coda tagliata smette di
-    # essere perduta. Vedi `core/deposito.py`.
-    "deposito_risultati": True,
+    # di essere troncati, e il risultato ne porta il percorso. Quanto spazio
+    # possono occupare; oltre escono i piu' vecchi. Vedi `core/deposito.py`.
     "deposito_max_mb": 64,
-    # Git ombra: dopo ogni passo che ha toccato il workspace l'harness fa un
-    # commit in un repository nascosto (``chat_sessions/.ombra/``, mai nel
-    # progetto e mai nel suo `.git`). Serve all'undo vero, a sapere cosa e'
-    # cambiato fra un turno e l'altro e a misurare il progresso sul diff.
-    # Vedi ``core/ombra.py``.
-    "git_ombra": True,
-    # L'esploratore della delega sa a ogni passo quanti gliene restano, e
-    # l'esito di ogni esplorazione resta scritto in `.memoria/.deleghe.json`.
-    # Da quei fatti si ricavano al volo due frasi: l'avviso al figlio quando in
-    # questo workspace le esplorazioni finiscono spesso i passi, e un esempio
-    # vero di domanda ben posta in coda al sollecito. Vedi `core/spec_delega.py`.
-    "spec_delega": True,
     "auto_env_header": True,
     # UI
     "theme_mode": "light",  # light | dark

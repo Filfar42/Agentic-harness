@@ -19,6 +19,7 @@ i due bracci.
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import os
 import statistics
@@ -43,6 +44,16 @@ MAX_PASSI = 40
 MAX_SECONDI = 900
 # Esclusi in tutti e due i bracci: servono a una persona, o alla rete.
 SENZA = {"manage_memory", "preview", "processo", "sculta", "ask_user_question", "wiki_search"}
+
+
+def accettate(funzione: Any, **opzioni: Any) -> dict[str, Any]:
+    """Le opzioni che il checkout sotto prova conosce ancora.
+
+    I banchi girano anche su commit vecchi (``--repo``), dove si accendeva a
+    mano quello che dal 29/12/2026 e' fisso, o che allora e' stato tolto.
+    """
+    firma = inspect.signature(funzione).parameters
+    return {k: v for k, v in opzioni.items() if k in firma}
 
 
 def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None:
@@ -73,8 +84,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
         nomi = [t["function"]["name"] for t in schema]
         ctx = tools.ToolContext(
             workspace=str(ws), sandbox="docker", docker_image=immagine, sandbox_network=False,
-            timeout_s=60, tool_consentiti=frozenset(nomi), controprove_automatiche=True,
-            soglia_background_s=attesa.SOGLIA_S,
+            timeout_s=60, tool_consentiti=frozenset(nomi),
+            soglia_background_s=attesa.SOGLIA_S, **accettate(tools.ToolContext, controprove_automatiche=True),
         )
         messaggi: list[dict[str, Any]] = [{"role": "user", "content": c.richiesta}]
         traccia: list[dict[str, Any]] = []
@@ -87,7 +98,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
                 ui_messages=messaggi,
                 system_prompt=profilo.prompt_per_watchdog(state.system_prompt(), False),
                 env_header=prompts.build_env_header(str(ws), tool_names=nomi, sandbox="docker"),
-                max_steps=MAX_PASSI, profilo="capace", revisore=True, livello_pensiero_fisso=True,
+                max_steps=MAX_PASSI, profilo="capace", revisore=True, **accettate(agent.run_turn, livello_pensiero_fisso=True),
                 plan_gate=False, auto_preview=False, libreria_attiva=False, memoria_progetto=False,
                 should_stop=lambda: time.perf_counter() - inizio > MAX_SECONDI,
             ):

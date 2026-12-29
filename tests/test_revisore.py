@@ -12,7 +12,7 @@ from core import revisore as revisore_mod
 from core.agent import StepStarted
 from core.backend import StreamEvent
 from core.ciclo import profilo as profilo_mod
-from core.config import DEFAULTS, GenParams
+from core.config import GenParams
 from core.tools import SCRIPT_TOOLS, TOOLS_SCHEMA, ToolContext, dispatch, fuori_perimetro, is_scratch_path
 
 
@@ -100,13 +100,12 @@ def test_nessun_rilievo_chiude_subito(tmp_path, monkeypatch):
     assert not any("<revisione>" in str(m.get("content")) for m in messaggi)
 
 
-def test_guidato_o_interruttore_spento_niente_revisore(tmp_path, monkeypatch):
+def test_guidato_o_parametro_spento_niente_revisore(tmp_path, monkeypatch):
     chiamate: list[str] = []
     monkeypatch.setattr(revisore_mod, "esegui", _finto_esegui("- rilievo", chiamate))
     _gira(tmp_path, _codice_e_test(), profilo="guidato", revisore=True)
     _gira(tmp_path, _codice_e_test(), profilo="capace", revisore=False)
     assert chiamate == []
-    assert DEFAULTS["revisore"] is True
     assert profilo_mod.PROFILO_CAPACE.revisore and not profilo_mod.PROFILO_GUIDATO.revisore
 
 

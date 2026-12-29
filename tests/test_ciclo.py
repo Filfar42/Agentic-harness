@@ -547,11 +547,3 @@ def test_il_monitor_chiude_un_turno_che_gira_a_vuoto(tmp_path):
     assert fine.steps < 40
     assert any(m.get("hidden") and "<avanzamento>" not in m.get("content", "")
                and "passi" in m.get("content", "") for m in messaggi)
-
-
-def test_senza_monitor_il_turno_arriva_al_tetto(tmp_path):
-    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
-    passi = [[_call("read_file", {"filepath": "a.py"}, f"r{i}")] for i in range(40)]
-    eventi, _messaggi, _ = _gira(tmp_path, passi, "trova il bug in a.py", max_steps=14,
-                                 require_summary=False, monitor_avanzamento=False)
-    assert eventi[-1].reason == "max_steps"

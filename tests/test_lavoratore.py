@@ -108,9 +108,8 @@ def test_verifica_non_verde_lo_dice(tmp_path):
     assert esito["verifica"] != "verde" and "nota" in esito
 
 
-def test_registro_e_impostazioni():
+def test_il_registro_degli_effetti():
     assert "lavoratore" in ripresa.EFFETTI
-    assert DEFAULTS["lavoratori"] is True
 
 
 def test_il_server_offre_il_lavoratore_solo_nel_capace(monkeypatch):
@@ -125,9 +124,7 @@ def test_il_server_offre_il_lavoratore_solo_nel_capace(monkeypatch):
 
     assert "lavoratore" in nomi(profilo_agente="capace")
     assert "lavoratore" not in nomi(profilo_agente="guidato")
-    assert "lavoratore" not in nomi(profilo_agente="capace", lavoratori=False)
     assert {"processo", "simboli"} <= nomi()
-    assert not {"processo", "simboli"} & nomi(strumenti_ricchi=False)
 
 
 def test_file_cambiati_dal_disco_non_dalle_letture(tmp_path):

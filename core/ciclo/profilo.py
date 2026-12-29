@@ -44,6 +44,10 @@ Da qui due profili:
     - niente ``senza_prova``, niente spinta al primo passo, niente nota che
       chiede il piano, niente nota che ricorda la delega.
 
+    In piu' il livello di pensiero resta quello configurato per tutto il
+    turno, il codice finito lo rilegge un revisore (``core/revisore.py``) e il
+    server offre il tool ``lavoratore``.
+
     Il monitor di avanzamento resta con le sue soglie: nei log non e' mai
     scattato, quindi a un modello che lavora bene non costa niente.
 
@@ -80,8 +84,11 @@ class ProfiloAgente:
     # nel guidato: costa un sotto-turno, e serve a modelli che chiudono con i
     # test verdi, non a quelli che faticano ad arrivarci.
     revisore: bool = False
-    # Le regole della richiesta senza un test (``core/ciclo/regole.py``).
-    controllo_regole: bool = False
+    # Il livello di pensiero configurato resta lo stesso per tutto il turno,
+    # invece di scendere passo per passo. Il template di glimmer lo scrive nel
+    # prompt di sistema: ogni cambio costa il ricalcolo di tutto il prompt
+    # (20/12/2026: cache al 9%, prefill pari a un terzo del turno).
+    livello_pensiero_fisso: bool = False
 
     @property
     def reti_spente(self) -> frozenset[str]:
@@ -104,7 +111,7 @@ PROFILO_CAPACE = ProfiloAgente(
     watchdog_pensiero=False,
     solo_verifiche_vere=True,
     revisore=True,
-    controllo_regole=True,
+    livello_pensiero_fisso=True,
 )
 
 _PER_NOME = {GUIDATO: PROFILO_GUIDATO, CAPACE: PROFILO_CAPACE}

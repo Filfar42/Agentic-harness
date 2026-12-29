@@ -788,18 +788,6 @@ function renderHistory(messages, opzioni = {}) {
       return;
     }
 
-    if (msg.role === 'selezione') {
-      // Compattazione selettiva: nessun riassunto, alcune chiamate vecchie
-      // tolte o accorciate nella vista del modello. Stesso cartello del
-      // riassunto, con la riga che dice cosa e' stato deciso.
-      closeTurn();
-      thread().appendChild(compactedNode({
-        messages: msg.candidati || 0,
-        summary: String(msg.descrizione || ''),
-      }));
-      return;
-    }
-
     if (msg.role === 'pending_question') {
       state.pending = msg;
       currentTurn().append(renderQuestion(msg, null));

@@ -2,7 +2,7 @@
 
 Protocollo del 24 dicembre 2026, **accorciato il 28 dicembre, prima di qualunque turno di E1**: il piano da 180 turni occupava glimmer troppo a lungo. Viene dalla scheda E1 del rapporto di ricerca del 24/12/2026; dove me ne scosto, è detto nella sezione 8.
 
-> **Esito del 29/12/2026: NO-GO dopo il primo giro.** Falsi successi: 2 su 17 senza controllo, 3 su 17 con il controllo (p = 1). `controllo_regole` resta spento. Senza controllo gli errori erano troppo pochi perché un GO fosse raggiungibile: il risultato vale per compiti di questa difficoltà, non per quelli più duri.
+> **Esito del 29/12/2026: NO-GO dopo il primo giro.** Falsi successi: 2 su 17 senza controllo, 3 su 17 con il controllo (p = 1). `controllo_regole` resta spento, e il 29/12/2026 è uscito dal codice: per rifare il braccio C serve il commit `2a92353`. Senza controllo gli errori erano troppo pochi perché un GO fosse raggiungibile: il risultato vale per compiti di questa difficoltà, non per quelli più duri.
 
 ## 1. Domanda
 

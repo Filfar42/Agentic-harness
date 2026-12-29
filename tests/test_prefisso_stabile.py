@@ -3,7 +3,7 @@
 Misura del 20/12/2026, glimmer-1.5 su Basalt: cache al 9% e prefill pari a un
 terzo del turno. Il template di glimmer scrive il livello di pensiero nel
 prompt di sistema: modularlo passo per passo costa il ricalcolo di tutto il
-prompt -> ``livello_pensiero_fisso``.
+prompt -> nel profilo capace il livello resta fisso.
 """
 
 from __future__ import annotations
@@ -46,9 +46,9 @@ def _turno(tmp_path, **kw) -> _Registra:
     return be
 
 
-def test_il_livello_fisso_non_cambia_fra_un_passo_e_l_altro(tmp_path):
-    assert set(_turno(tmp_path, livello_pensiero_fisso=True).livelli) == {"high"}
+def test_nel_capace_il_livello_non_cambia_fra_un_passo_e_l_altro(tmp_path):
+    assert set(_turno(tmp_path, profilo="capace").livelli) == {"high"}
 
 
-def test_senza_l_interruttore_il_livello_scende_come_prima(tmp_path):
+def test_nel_guidato_il_livello_scende_passo_per_passo(tmp_path):
     assert len(set(_turno(tmp_path).livelli)) > 1

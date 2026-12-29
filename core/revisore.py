@@ -25,8 +25,8 @@ Il perimetro
 Quando parte
 ------------
 Una volta per turno, quando il modello sta per chiudere e il turno ha scritto
-codice e ha una verifica verde. Solo nel profilo "capace", con l'interruttore
-``revisore`` acceso. Lo decide ``agent._forse_revisione``.
+codice e ha una verifica verde. Solo nel profilo "capace" e solo nel turno
+dell'utente. Lo decide ``agent._forse_revisione``.
 """
 
 from __future__ import annotations
@@ -142,7 +142,7 @@ def _richiesta_per_il_revisore(richiesta: str) -> str:
 
 
 def compito(richiesta: str, fatto_quando: str, file: list[str],
-            simboli: list[str], verifiche: list[str], riferimento: str = "") -> str:
+            simboli: list[str], verifiche: list[str]) -> str:
     """Il compito del revisore: cosa e' stato chiesto e cosa e' stato toccato."""
     righe = [f"Richiesta dell'utente:\n{_richiesta_per_il_revisore(richiesta)}"]
     if fatto_quando:
@@ -150,9 +150,6 @@ def compito(richiesta: str, fatto_quando: str, file: list[str],
     righe.append("File scritti in questo turno:\n" + "\n".join(f"- {f}" for f in file[:30]))
     if simboli:
         righe.append("Simboli nuovi: " + ", ".join(simboli[:40]))
-    if riferimento:
-        righe.append(f"La richiesta prende a modello {riferimento}, che qui c'e': ricava da li', "
-                     "eseguendolo, ogni valore atteso. Un rilievo basato sulla memoria non vale.")
     if verifiche:
         righe.append("Verifiche gia' verdi:\n" + "\n".join(f"- `{v}`" for v in verifiche[:6]))
     return "\n\n".join(righe)

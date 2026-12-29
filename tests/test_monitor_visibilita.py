@@ -214,8 +214,8 @@ def test_ciclo_reale_con_risultati_ridotti_e_senza(tmp_path, riduci):
         "leggi",
         max_steps=22,
         require_summary=False,
-        budgets=Budgets(tool_result_full_window=1, tool_result_full_tokens=0),
-        compact_old_tools=riduci,
+        budgets=Budgets(tool_result_full_window=1, tool_result_full_tokens=0) if riduci
+        else Budgets(tool_result_full_window=100, tool_result_full_tokens=100_000),
     )
     fine = eventi[-1]
     assert fine.reason == "stallo"

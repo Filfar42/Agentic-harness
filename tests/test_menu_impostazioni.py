@@ -144,18 +144,12 @@ def test_le_scelte_contengono_il_valore_di_serie():
 
 def test_le_opzioni_sono_quelle_che_il_codice_accetta():
     from core.config import THINK_LEVELS
-    from server.main import _selezione_da_impostazioni
 
     opzioni = {c["k"]: [v for v, _ in c["opzioni"]] for c in campi(contesto_js()) if c["opzioni"]}
     assert set(opzioni["transport"]) == {"auto", "ollama", "llamacpp", "openai"}
     assert set(opzioni["native_think"]) <= {"auto", "si", "no", *THINK_LEVELS}
     assert set(THINK_LEVELS) <= set(opzioni["native_think"])
     assert set(opzioni["sandbox"]) == {"docker", "host"}
-    for modo in opzioni["compattazione_selettiva"]:
-        # un valore che il server non riconosce ricadrebbe su "spenta" in silenzio
-        scelto, _ = _selezione_da_impostazioni({"compattazione_selettiva": modo,
-                                                 "laya_url": "http://127.0.0.1:1/v1/systemone"})
-        assert (scelto == "spenta") == (modo == "spenta"), (modo, scelto)
 
 
 def test_solo_nomina_server_che_esistono():
@@ -271,25 +265,6 @@ def test_il_cancello_del_piano_scatta_dove_dice_il_menu():
     assert f"Da {PUNTI_PER_IL_CANCELLO} punti" in _descr("plan_gate")
 
 
-def test_il_piano_si_chiede_sulle_richieste_lunghe():
-    """"Se una richiesta lunga elenca piu' passi, piu' azioni o piu' file"."""
-    from core.ciclo.segnali import looks_multi_step
-
-    assert not looks_multi_step("1. leggi a.py 2. correggi b.py")      # corta
-    assert looks_multi_step("Fai queste cose, con calma e controllando ogni passo.\n"
-                            "1. Leggi il modulo di configurazione e capisci come carica i valori.\n"
-                            "2. Correggi il caricamento dei default quando manca il file.\n"
-                            "3. Aggiungi un test che lo provi davvero.")
-    assert "richiesta lunga" in _descr("require_plan")
-
-
-def test_il_monitor_scatta_dove_dice_il_menu():
-    from core.ciclo.avanzamento import CHIUDI_DOPO, RIORIENTA_DOPO
-
-    descr = _descr("monitor_avanzamento")
-    assert f"A {RIORIENTA_DOPO} lo dice" in descr and f"a {CHIUDI_DOPO} chiude" in descr
-
-
 def test_la_soglia_di_serie_e_quella_citata():
     from core.config import HISTORY_COMPACT_THRESHOLD
 
@@ -333,17 +308,34 @@ def test_il_profilo_mostra_le_chiavi_che_applica():
     assert set(re.findall(r"'([a-z_]+)'", mostrate)) == chiavi
 
 
-def test_la_regia_del_pensiero_continua_solo_dove_dice_il_menu():
-    """"Con Ollama il pensiero si chiude e il modello passa all'azione; con gli
-    altri server si interrompe solo oltre il 55%, e il passo si rifa'"."""
-    from core.agent import WATCHDOG_RATIO
-    from core.backend import LlamaCppBackend, OllamaBackend, OpenAICompatBackend
+# Tolte dal menu il 29/12/2026: dieci fisse accese, otto decise dal codice,
+# sette eliminate. Le prove si accendono dagli script, non da qui.
+TOLTE = frozenset({
+    "controllo_regole", "controprove_automatiche", "prova_patch", "test_sul_codice_di_partenza",
+    "compattazione_selettiva", "laya_url", "laya_modello", "livello_pensiero_fisso",
+    "comandi_in_background", "tool_script", "diagnostica_scritture", "revisore", "monitor_avanzamento",
+    "compact_old_tool_results", "deposito_risultati", "git_ombra", "think_watchdog",
+    "strip_think_from_context", "lavoratori", "strumenti_ricchi", "spec_delega", "require_plan",
+    "riformula_compito", "estratto_pensiero", "libreria_concetti",
+})
 
-    assert getattr(OllamaBackend, "supports_think_continuation", False) is True
-    for altro in (LlamaCppBackend, OpenAICompatBackend):
-        assert getattr(altro, "supports_think_continuation", False) is not True, altro
-    descr = _descr("think_watchdog")
-    assert "Con Ollama" in descr and f"{round(WATCHDOG_RATIO * 100)}%" in descr
+
+def test_le_voci_tolte_non_tornano():
+    ctx = contesto_js()
+    fuori = set(json.loads(ctx.eval("JSON.stringify(Object.keys(IMP_FUORI_MENU))")))
+    assert not TOLTE & (set(DEFAULTS) | {c["k"] for c in campi(ctx)} | fuori)
+
+
+def test_un_file_salvato_con_le_voci_tolte_si_apre(tmp_path):
+    """Chi aggiorna ha ancora le vecchie chiavi su disco: si ignorano, e le
+    altre scelte restano."""
+    from core.settings import load_settings
+
+    percorso = tmp_path / "agent_settings.json"
+    percorso.write_text(json.dumps({**dict.fromkeys(TOLTE, False), "max_agent_loops": 77}), encoding="utf-8")
+    lette = load_settings(percorso)
+    assert lette["max_agent_loops"] == 77
+    assert not TOLTE & set(lette)
 
 
 # ---------------------------------------------------------------------------
