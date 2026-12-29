@@ -2,6 +2,8 @@
 
 Protocollo del 24 dicembre 2026, **accorciato il 28 dicembre, prima di qualunque turno di E1**: il piano da 180 turni occupava glimmer troppo a lungo. Viene dalla scheda E1 del rapporto di ricerca del 24/12/2026; dove me ne scosto, è detto nella sezione 8.
 
+> **Esito del 29/12/2026: NO-GO dopo il primo giro.** Falsi successi: 2 su 17 senza controllo, 3 su 17 con il controllo (p = 1). `controllo_regole` resta spento. Senza controllo gli errori erano troppo pochi perché un GO fosse raggiungibile: il risultato vale per compiti di questa difficoltà, non per quelli più duri.
+
 ## 1. Domanda
 
 Su 19 turni difficili del 23/12, 16 si sono chiusi con "fatto" e verifica verde su un lavoro sbagliato (`docs/audit/PERCHE_GLIMMER_FALLISCE_2026-12-23.md`). Si chiede:
