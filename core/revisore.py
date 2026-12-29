@@ -205,6 +205,7 @@ def esegui(
         budgets=budgets,
         tool_consentiti=frozenset(TOOL_REVISORE),
         readonly_request=True,
+        sola_lettura=True,
         filtro_comandi=comando_di_sola_verifica,
         on_delega=None,
         on_wiki_search=None,
