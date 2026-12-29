@@ -20,6 +20,7 @@ from .nomi import (
     PLAN_TOOL,
     PREVIEW_TOOL,
     SCULTA_TOOL,
+    WEB_FETCH_TOOL,
     WEB_SEARCH_TOOL,
     WIKI_SEARCH_TOOL,
 )
@@ -755,7 +756,31 @@ WEB_SEARCH_TOOLS: list[dict[str, Any]] = [
                 "required": ["query"],
             },
         },
-    }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": WEB_FETCH_TOOL,
+            "description": (
+                "Legge una pagina web pubblica e ne torna il testo pulito "
+                "(titoli, elenchi, tabelle, codice). Usalo dopo web_search, "
+                "sull'URL piu' promettente: i frammenti dei risultati spesso "
+                "non bastano per rispondere. Se la pagina e' lunga il testo "
+                "intero, con i link, sta nel file indicato in 'deposito'. Non "
+                "legge PDF ne' pagine che richiedono l'accesso."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string",
+                        "description": "Indirizzo completo, es. 'https://docs.python.org/3/'.",
+                    },
+                },
+                "required": ["url"],
+            },
+        },
+    },
 ]
 
 # Sculta, come la ricerca online, non sta in TOOLS_SCHEMA: il server aggiunge
@@ -1108,6 +1133,10 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
     WEB_SEARCH_TOOL: (
         "Cerca sul web e torna titolo, URL e snippet dei primi risultati. "
         "Per fatti attuali o esterni al workspace."
+    ),
+    WEB_FETCH_TOOL: (
+        "Legge una pagina web pubblica e ne torna il testo. Per andare oltre i "
+        "frammenti di web_search; il testo intero, con i link, e' in 'deposito'."
     ),
     WIKI_SEARCH_TOOL: (
         "Interroga la wiki di un altro progetto: torna solo la risposta "

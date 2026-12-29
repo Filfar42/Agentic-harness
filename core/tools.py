@@ -74,6 +74,7 @@ from .strumenti.nomi import (
     DELEGA_TOOL as DELEGA_TOOL,
     WIKI_SEARCH_TOOL as WIKI_SEARCH_TOOL,
     NOTES_TOOL as NOTES_TOOL,
+    WEB_FETCH_TOOL as WEB_FETCH_TOOL,
     WEB_SEARCH_TOOL as WEB_SEARCH_TOOL,
     ASK_USER_TOOL as ASK_USER_TOOL,
     SCULTA_TOOL as SCULTA_TOOL,
@@ -112,6 +113,7 @@ from .strumenti.anteprima import (
     tool_preview as tool_preview,
 )
 from .strumenti import immagini as immagini_mod
+from .strumenti.pagina_web import tool_web_fetch as tool_web_fetch
 from .strumenti.ricerca_web import (
     _DDG_ENDPOINT as _DDG_ENDPOINT,
     _DDG_UA as _DDG_UA,
@@ -3399,6 +3401,7 @@ _CON_DIAGNOSTICA = frozenset({"write_file", "edit_file", "edit_files", SCRIPT_TO
 TOOL_IMPLS: dict[str, Callable[..., str]] = {
     "list_files": tool_list_files,
     "web_search": tool_web_search,
+    WEB_FETCH_TOOL: tool_web_fetch,
     "read_file": tool_read_file,
     "write_file": tool_write_file,
     "edit_file": tool_edit_file,
@@ -3437,6 +3440,7 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
                    "width", "height"},
     ASK_USER_TOOL: {"question", "options", "allow_multiple"},
     WEB_SEARCH_TOOL: {"query", "max_results"},
+    WEB_FETCH_TOOL: {"url"},
     SCULTA_TOOL: {"action", "file", "script", "out", "scene", "view", "unit", "topic"},
     SCRIPT_TOOL: {"code", "timeout_sec"},
     "edit_files": {"edits"},

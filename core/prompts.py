@@ -105,11 +105,12 @@ def build_system_prompt(base: str, *, native_think: bool) -> str:
 WEB_SEARCH_CLAUSE = """\
 
 # Ricerca online (attiva per questo turno)
-Hai a disposizione anche il tool ``web_search``: interroga un motore di \
-ricerca e restituisce titolo, URL e snippet dei risultati. Usalo quando la \
+Hai a disposizione anche ``web_search``, che interroga i motori di ricerca e \
+restituisce titolo, URL e snippet, e ``web_fetch``, che legge una di quelle \
+pagine: se lo snippet non basta, apri la pagina prima di rispondere. Usali quando la \
 risposta dipende da fatti attuali o esterni al workspace (notizie, versioni \
 recenti, documentazione non presente nel progetto), con query brevi e \
-specifiche; se citi un risultato indica l'URL. Non serve per cio' che sai \
+specifiche; se citi un risultato indica l'URL. Non servono per cio' che sai \
 gia' o che sta nel workspace: li' usi list_files/read_file come sempre.\
 """
 

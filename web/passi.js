@@ -178,6 +178,11 @@
       icona: 'web', verbo: 'Cerca sul web', oggetto: (a) => `"${tronca(a.query, 60)}"`,
       frase: (a) => `cerca sul web "${tronca(a.query, 22)}"`,
     },
+    web_fetch: {
+      icona: 'web', verbo: 'Legge sul web', titolo: (a) => a.url,
+      oggetto: (a) => tronca(String(a.url || '').replace(/^https?:\/\/(www\.)?/, ''), 60),
+      frase: (a) => `legge ${tronca(String(a.url || '').replace(/^https?:\/\/(www\.)?/, '').split('/')[0], 30)}`,
+    },
     ask_user_question: {
       icona: 'domanda', verbo: 'Chiede', oggetto: (a) => tronca(a.question, 90),
       frase: () => 'ti fa una domanda',
