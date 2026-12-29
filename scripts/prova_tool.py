@@ -3,10 +3,12 @@
     python scripts/prova_tool.py controllo --api http://HOST:8090
     python scripts/prova_tool.py immagini  --vecchio CHECKOUT_MAIN --api ... --image IMMAGINE --out CARTELLA
     python scripts/prova_tool.py web       --vecchio CHECKOUT_MAIN --api ... --image IMMAGINE --out CARTELLA
+    python scripts/prova_tool.py impronta  --vecchio CHECKOUT_CONFERMA --api ... --image IMMAGINE
     python scripts/prova_tool.py unione    --vecchi CARTELLA_CONFERMA --out CARTELLA_NUOVA
 
 ``controllo`` guarda, senza chiamare il modello, che ricerca, pagine, browser e
-visione funzionino su questa macchina. ``immagini`` e ``web`` fanno girare gli
+visione funzionino su questa macchina. ``impronta`` dice, senza modello, se i
+turni ``oggi`` partirebbero con le stesse impostazioni di quelli gia' fatti. ``immagini`` e ``web`` fanno girare gli
 stessi compiti su due checkout: main e questo ramo. ``unione`` confronta due
 raccolte di turni di ``prova_campagna.py conferma``. Una richiesta alla volta;
 un turno salvato non si rifa'.
@@ -291,6 +293,38 @@ def unione(a: argparse.Namespace) -> None:
           + " | rifiutate " + " -> ".join(f"{sum(c[i]['file_ko'] for c in coppie)}/{sum(c[i]['file'] for c in coppie)}" for i in (0, 1)))
 
 
+def impronta(a: argparse.Namespace) -> str:
+    """L'impronta di un turno ``oggi`` col codice della conferma: si arriva fino
+    alla partenza del turno e ci si ferma li', prima di chiamare il modello."""
+    repo = a.vecchio.resolve()
+    sys.path[:0] = [str(repo), str(repo / "scripts")]
+    sys.modules.pop("ab_affidabilita", None)
+    import esperimento_difficile as base
+    import harness_leggero
+    from core import agent
+
+    class Fermo(Exception):
+        pass
+
+    def fermati(**_: Any) -> Any:
+        raise Fermo
+
+    base.BRACCI.update(harness_leggero.BRACCI)
+    agent.run_turn, vera = fermati, agent.run_turn
+    # ``turno`` legge la firma di run_turn per sapere quali opzioni passare.
+    fermati.__signature__ = __import__("inspect").signature(vera)  # type: ignore[attr-defined]
+    with tempfile.TemporaryDirectory(prefix="impronta-", ignore_cleanup_errors=True) as d:
+        try:
+            base.turno(repo, "foglio", a.api, a.image, Path(d) / "x", braccio="oggi")
+        except Fermo as e:
+            tb = e.__traceback__
+            while tb:
+                if "impronta" in tb.tb_frame.f_locals:
+                    return str(tb.tb_frame.f_locals["impronta"])
+                tb = tb.tb_next
+    raise SystemExit("Il turno non e' arrivato alla partenza.")
+
+
 # --- il controllo dal vivo ------------------------------------------------------------------
 
 
@@ -320,7 +354,7 @@ def controllo(a: argparse.Namespace) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("prova", choices=["controllo", "immagini", "web", "unione"])
+    ap.add_argument("prova", choices=["controllo", "impronta", "immagini", "web", "unione"])
     ap.add_argument("--vecchio", type=Path, help="checkout di main")
     ap.add_argument("--vecchi", type=Path, help="cartella della conferma, per unione")
     ap.add_argument("--api", default="")
@@ -333,6 +367,11 @@ def main() -> int:
     a = ap.parse_args()
     if a.prova == "controllo":
         return controllo(a)
+    if a.prova == "impronta":
+        if a.vecchio is None:
+            ap.error("serve --vecchio")
+        print(impronta(a))
+        return 0
     if a.out is None or (a.prova == "unione" and a.vecchi is None):
         ap.error("servono --out e, per unione, --vecchi")
     if a.prova == "unione":
