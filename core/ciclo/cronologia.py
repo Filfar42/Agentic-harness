@@ -176,7 +176,7 @@ def compatta_cronologia(
     if fonte_precedente:
         # Catena recuperabile anche quando uno stato eccedente il budget e'
         # stato abbreviato nel checkpoint precedente.
-        archivio += f"\n[Stato precedente: read_file {fonte_precedente}]"
+        archivio += f"\n[Stato precedente: read_files {fonte_precedente}]"
     voce = libreria.archivia(
         schedario, riassunto=archivio, richieste=richieste_utente(vecchi)
     ) if schedario else None
@@ -299,7 +299,7 @@ def drop_oldest_turns(
         "content": (
             f"{PREFISSO_NOTA_HARNESS} i turni piu' vecchi di questa conversazione "
             "sono stati rimossi dal contesto per rientrare nella finestra. Se ti "
-            "serve un'informazione precedente, rileggila dal disco con read_file."
+            "serve un'informazione precedente, rileggila dal disco con read_files."
         ),
     }
     return head + ancora + [nota] + resto[i:]

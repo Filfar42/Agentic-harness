@@ -48,7 +48,7 @@ MAX_USCITA_PROVA = 1_200
 MAX_RICHIESTA_CHARS = 40_000
 
 TOOL_REVISORE = ("list_files", "read_file", "read_files", "search_files",
-                 "write_file", "edit_file", "run_command")
+                 "write_file", "edit_file", "edit_files", "run_command")
 
 ESTENSIONI_CODICE = (".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".go", ".rs",
                      ".java", ".kt", ".cs", ".c", ".cc", ".cpp", ".h", ".hpp", ".rb",

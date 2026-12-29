@@ -174,7 +174,7 @@ class _PingPong:
 
 def test_il_ping_pong_sulle_modifiche_riceve_un_sollecito(tmp_path):
     (tmp_path / "m.py").write_text("x = 1\n", encoding="utf-8")
-    schema = [t for t in TOOLS_SCHEMA if t["function"]["name"] in ("read_file", "edit_file")]
+    schema = [t for t in TOOLS_SCHEMA if t["function"]["name"] in ("read_files", "edit_files")]
     ui = [{"role": "user", "content": "sistema m.py"}]
     list(agent_mod.run_turn(
         backend=_PingPong(), params=GenParams(model="f", num_ctx=32_768),

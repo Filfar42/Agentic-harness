@@ -49,6 +49,8 @@ from .memory import add_memory, remove_memory
 from .notes import NoteError, Notes
 from . import deposito as deposito_mod
 from .plan import DONE, SKIPPED, Plan, PlanError, contratto_da, mancanti_contratto
+from .context import lettura_nel_budget
+from .numeri_riga import senza_numeri
 from .textutils import smart_truncate, truncate_lines
 from .tool_validation import validate_arguments
 
@@ -113,6 +115,7 @@ from .strumenti.anteprima import (
     tool_preview as tool_preview,
 )
 from .strumenti import immagini as immagini_mod
+from .strumenti.argomenti import normalizza_argomenti as normalizza_argomenti
 from .strumenti.pagina_web import tool_web_fetch as tool_web_fetch
 from .strumenti.ricerca_web import (
     _DDG_ENDPOINT as _DDG_ENDPOINT,
@@ -129,6 +132,8 @@ from .strumenti.ricerca_web import (
 )
 from .strumenti.schemi import (
     TOOLS_SCHEMA as TOOLS_SCHEMA,
+    SINGOLARI as SINGOLARI,
+    SINGOLARI_TOOLS as SINGOLARI_TOOLS,
     WEB_SEARCH_TOOLS as WEB_SEARCH_TOOLS,
     SCULTA_TOOLS as SCULTA_TOOLS,
     _TOOL_PARAMETER_SCHEMAS as _TOOL_PARAMETER_SCHEMAS,
@@ -1094,7 +1099,7 @@ def tool_list_files(
     if root.is_file():
         return _err(
             f"'{subfolder}' e' un file, non una cartella.",
-            hint="Usa read_file per leggerne il contenuto.",
+            hint="Usa read_files per leggerne il contenuto.",
         )
 
     if pattern:
@@ -1267,8 +1272,8 @@ def tool_write_file(ctx: ToolContext, filepath: str, content: str = "") -> str:
                 f"'{filepath}' esiste gia' e non l'hai ancora letto in questa "
                 "conversazione: sovrascriverlo ne cancellerebbe il contenuto.",
                 hint=(
-                    f"Chiama prima read_file su '{filepath}'. Se ti serve solo "
-                    "cambiare una parte, usa edit_file: e' piu' sicuro e costa "
+                    f"Chiama prima read_files su '{filepath}'. Se ti serve solo "
+                    "cambiare una parte, usa edit_files: e' piu' sicuro e costa "
                     "molti meno token."
                 ),
             )
@@ -1349,6 +1354,10 @@ def _calcola_sostituzione(
     aggancio, ambiguita' e rientro devono essere le stesse, in una copia sola.
     """
     occurrences = text.count(old_string)
+    if not occurrences and (puliti := senza_numeri(old_string, new_string or "")):
+        # Copiato dalla lettura con i numeri di riga davanti.
+        old_string, new_string = puliti
+        occurrences = text.count(old_string)
     # Aggancio tollerante (``core/aggancio.py``): solo spazi, solo tratto unico.
     tollerante: aggancio.Aggancio | None = None
     if occurrences and not replace_all and aggancio.dentro_il_rientro(text, old_string):
@@ -1390,7 +1399,7 @@ def _calcola_sostituzione(
                     "old_string da li' ('-' e' il file, '+' e' il tuo testo), senza "
                     "rileggere il file."
                     if vicino else
-                    "Rileggi il file con read_file e copia il testo esatto, "
+                    "Rileggi il file con read_files e copia il testo esatto, "
                     "inclusi indentazione e a capo."
                 ),
                 piu_vicino=vicino,
@@ -1576,7 +1585,10 @@ def tool_edit_files(ctx: ToolContext, edits: list[dict[str, Any]]) -> str:
                                         replace_all)
         if isinstance(calcolo, str):
             dettaglio = json.loads(calcolo)
-            dettaglio["error"] = f"Modifica {indice} di {len(edits)}: {dettaglio.get('error', '')}"
+            if len(edits) > 1:
+                dettaglio["error"] = (
+                    f"Modifica {indice} di {len(edits)}: {dettaglio.get('error', '')}"
+                )
             dettaglio["nessuna_scrittura"] = True
             return _ok(dettaglio)
         stato["dopo"] = calcolo.nuovo_testo
@@ -1685,7 +1697,7 @@ def tool_read_files(ctx: ToolContext, files: list[dict[str, Any]]) -> str:
     risultato = _ok({"files": esiti})
     # Il budget della busta API comprende anche i metadati. Se rischia di
     # tagliare il batch non promettere la disponibilita' del testo integrale.
-    if len(risultato) >= originale.read_file_max_chars:
+    if not lettura_nel_budget(esiti, originale):
         ctx.read_cache.clear()
     return risultato
 
@@ -1743,6 +1755,7 @@ def tool_search_files(
     subfolder: str = ".",
     output_mode: str = "content",
     context_lines: int = 0,
+    case_sensitive: bool = False,
 ) -> str:
     """Ricerca testuale ricorsiva dentro il workspace.
 
@@ -1765,7 +1778,7 @@ def tool_search_files(
         return _err(str(exc))
 
     try:
-        regex = re.compile(pattern, re.IGNORECASE)
+        regex = re.compile(pattern, 0 if case_sensitive else re.IGNORECASE)
     except re.error as exc:
         return _err(f"Regex non valida: {exc}", hint="Usa una ricerca letterale semplice.")
 
@@ -1894,7 +1907,7 @@ def tool_search_files(
             comune["deposito"] = percorso
             comune["nota"] = (
                 f"In contesto ci sono le prime {tetto}. L'elenco intero e' in "
-                f"`{percorso}`: leggilo con read_file o restringi la ricerca."
+                f"`{percorso}`: leggilo con read_files o restringi la ricerca."
             )
 
     if modo == "files":
@@ -2243,7 +2256,7 @@ def _esito_comando(ctx: ToolContext, command: str, proc: Any, elapsed: float) ->
             ctx, command, f"{proc.stdout or ''}\n{proc.stderr or ''}"
         ) or (
             "La verifica NON passa. Leggi stderr qui sotto, individua il file e "
-            "la riga, correggi con edit_file, poi riesegui esattamente questo "
+            "la riga, correggi con edit_files, poi riesegui esattamente questo "
             "stesso comando. Non passare ad altro e non dichiarare il lavoro "
             "finito finche' non torna esito 'ok'."
         )
@@ -2330,7 +2343,7 @@ def tool_script(ctx: ToolContext, code: str, timeout_sec: int | None = None) -> 
         if blocco is not None:
             return _err(blocco[0], hint=blocco[1])
     if ctx.filtro_comandi is not None:
-        return _err("Qui script non e' disponibile: usa read_file e run_command.")
+        return _err("Qui script non e' disponibile: usa read_files e run_command.")
     programma = script_mod.componi(
         code, conosciuti=frozenset(ctx.known_files), sola_lettura=ctx.readonly_request,
         perimetro=ctx.perimetro,
@@ -2370,7 +2383,7 @@ def tool_script(ctx: ToolContext, code: str, timeout_sec: int | None = None) -> 
         return _err(
             f"Script interrotto dopo {timeout}s (timeout): i file che aveva gia' "
             "scritto restano scritti, ma l'harness non sa quali.",
-            hint="Controlla lo stato con git status o read_file prima di rilanciarlo, "
+            hint="Controlla lo stato con git status o read_files prima di rilanciarlo, "
             "e spezza il lavoro in programmi piu' corti.",
         )
 
@@ -2537,7 +2550,7 @@ def _consiglio_deposito(percorso: str | None) -> str | None:
     if not percorso:
         return None
     return (
-        f"il testo intero e' in `{percorso}`: leggilo con read_file "
+        f"il testo intero e' in `{percorso}`: leggilo con read_files "
         "o cercaci dentro con search_files"
     )
 
@@ -2898,7 +2911,7 @@ def tool_esplora(ctx: ToolContext, compito: str = "") -> str:
     if ctx.on_delega is None:
         return _err(
             "La delega non e' disponibile in questa sessione.",
-            hint="Cerca da solo con search_files e read_file.",
+            hint="Cerca da solo con search_files e read_files.",
         )
     compito = str(compito or "").strip()
     if len(compito) < 12:
@@ -3145,7 +3158,7 @@ def tool_sculta(
     if bool(file) == bool(script):
         raise WorkspaceError(
             "Passa esattamente uno fra 'file' (un .sculta del workspace, da "
-            "preferire: lo correggi con edit_file) e 'script' (codice al volo)."
+            "preferire: lo correggi con edit_files) e 'script' (codice al volo)."
         )
     if file:
         sorgente = resolve_path(ctx.workspace, file)
@@ -3209,7 +3222,7 @@ def tool_sculta(
     elif proc.returncode == 1:
         risultato["hint"] = (
             "Leggi la riga indicata nell'errore e correggi il file con "
-            "edit_file. Se non ricordi la sintassi, action='spec'."
+            "edit_files. Se non ricordi la sintassi, action='spec'."
         )
     elif proc.returncode == 0 and any(p.suffix.lower() == ".png" for p in scritti):
         risultato["hint"] = (
@@ -3429,7 +3442,7 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     "read_file": {"filepath", "start_line", "end_line"},
     "write_file": {"filepath", "content"},
     "edit_file": {"filepath", "old_string", "new_string", "replace_all"},
-    "search_files": {"pattern", "glob", "subfolder", "output_mode", "context_lines"},
+    "search_files": {"pattern", "glob", "subfolder", "output_mode", "context_lines", "case_sensitive"},
     "run_command": {"command", "timeout_sec"},
     "manage_memory": {"action", "content"},
     PLAN_TOOL: {"action", "steps", "step_id", "note", "ignore_red", "obiettivo", "fatto_quando", "ambiguita"},
@@ -3468,8 +3481,11 @@ def validate_tool_arguments(name: str, args: Any) -> dict[str, Any] | None:
             value = args.get(field_name)
             if isinstance(value, str) and "\0" in value:
                 details.append({"path": f"$.{field_name}", "message": "Carattere NUL vietato."})
-        if name == "read_file" and args.get("start_line", 1) > args.get("end_line", 2**63):
-            details.append({"path": "$.end_line", "message": "Deve essere >= start_line."})
+        letture = {"read_file": [args], "read_files": args.get("files")}.get(name) or []
+        for i, voce in enumerate(letture):
+            if voce.get("start_line", 1) > voce.get("end_line", 2**63):
+                dove = f"$.files[{i}].end_line" if name == "read_files" else "$.end_line"
+                details.append({"path": dove, "message": "Deve essere >= start_line."})
     if not details:
         return None
     return {"error": f"Argomenti non validi per '{name}'.", "error_code": "invalid_arguments",
@@ -3498,6 +3514,7 @@ def dispatch(ctx: ToolContext, name: str, args: dict[str, Any]) -> str:
             hint="Strumenti di questo turno: "
             + ", ".join(sorted(ctx.tool_consentiti or ())),
         )
+    args = normalizza_argomenti(name, args)
     invalid = validate_tool_arguments(name, args)
     if invalid is not None:
         return _ok(invalid)
@@ -3559,7 +3576,7 @@ def _file_scritti_dall_esito(name: str, result: str) -> list[str]:
 # intervalli (``start_line``/``end_line``), e chi deposita gia' da se' porta il
 # suo handle. Per gli altri il taglio in contesto (``compact_result``) era una
 # difesa con perdita senza indirizzo.
-_SENZA_DEPOSITO_GENERICO = frozenset({"read_file", "run_command", "search_files"})
+_SENZA_DEPOSITO_GENERICO = frozenset({"read_file", "read_files", "run_command", "search_files"})
 
 
 def _deposita_risultato_lungo(ctx: ToolContext, name: str, result: str) -> str:

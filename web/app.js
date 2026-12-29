@@ -349,7 +349,7 @@ function fileIcon(path) {
 // Come si chiama, per chi legge, l'azione dichiarata dal tool di scrittura.
 const FILE_ACTION = { creato: 'creato', sovrascritto: 'riscritto', modificato: 'modificato' };
 
-/** Il file toccato da una chiamata a tool, se ne ha toccato uno.
+/** I file toccati da una chiamata a tool: nessuno, uno, o quelli di edit_files.
  *
  * La lista dei file di fine turno NON la scrive il modello: l'harness ha gia'
  * visto passare ogni write_file ed edit_file, e chiedergliela costerebbe token
@@ -358,14 +358,18 @@ const FILE_ACTION = { creato: 'creato', sovrascritto: 'riscritto', modificato: '
  * sull'evento tool_end e alla riapertura di una sessione salvata: una copia
  * sola non puo' divergere dall'altra.
  */
-function fileTocca(name, args, content, ok) {
-  if (!ok || (name !== 'write_file' && name !== 'edit_file')) return null;
+function fileToccati(name, args, content, ok) {
+  if (!ok || !['write_file', 'edit_file', 'edit_files'].includes(name)) return [];
   let payload;
-  try { payload = JSON.parse(content); } catch { return null; }
-  if (!payload || payload.status !== 'ok') return null;
+  try { payload = JSON.parse(content); } catch { return []; }
+  if (!payload || payload.status !== 'ok') return [];
+  if (name === 'edit_files') {
+    return (Array.isArray(payload.files) ? payload.files : [])
+      .filter((f) => f && f.filepath)
+      .map((f) => ({ path: String(f.filepath), action: 'modificato' }));
+  }
   const path = String(payload.filepath || (args || {}).filepath || '');
-  if (!path) return null;
-  return { path, action: FILE_ACTION[String(payload.action)] || 'modificato' };
+  return path ? [{ path, action: FILE_ACTION[String(payload.action)] || 'modificato' }] : [];
 }
 
 function fileChips(files) {
@@ -565,10 +569,11 @@ function makeTurn() {
 
     addTool(node) { this.append(node); },
 
-    /** Registra il file toccato da una chiamata, se ne ha toccato uno. */
+    /** Registra i file toccati da una chiamata, se ne ha toccati. */
     noteFile(name, args, content, ok) {
-      const file = fileTocca(name, args, content, ok);
-      if (file && !this._files.has(file.path)) this._files.set(file.path, file);
+      for (const file of fileToccati(name, args, content, ok)) {
+        if (!this._files.has(file.path)) this._files.set(file.path, file);
+      }
     },
 
     /** Segna che questa risposta l'ha chiesta l'harness, non il modello.
@@ -1357,9 +1362,9 @@ function handleEvent(event, turn, status, setStatus) {
       forseRicarica(event.name, event.args, event.result, event.ok);
       if (typeof window !== 'undefined') window.Cruscotto?.toolFine(event.name, event.duration_s);
       // La scheda dei file toccati si aggiorna adesso, non a fine turno: la
-      // stessa regola delle gocce (``fileTocca``), un file per volta.
-      const toccato = fileTocca(event.name, event.args, event.result, event.ok);
-      if (toccato) aggiungiToccato(toccato.path);
+      // stessa regola delle gocce (``fileToccati``).
+      fileToccati(event.name, event.args, event.result, event.ok)
+        .forEach((toccato) => aggiungiToccato(toccato.path));
       break;
     }
     case 'plan':

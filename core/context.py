@@ -58,6 +58,20 @@ def _bounded(value: Any, limit: int, depth: int = 0) -> Any:
     return value
 
 
+def caratteri_letti(voci: Any) -> int:
+    """Quanto testo di file porta una lettura multipla."""
+    return sum(
+        len(v["content"]) for v in voci or ()
+        if isinstance(v, dict) and isinstance(v.get("content"), str)
+    )
+
+
+def lettura_nel_budget(voci: Any, budgets: Budgets) -> bool:
+    """Il tool ha diviso il budget fra i file e ha gia' tagliato. Il margine e'
+    per il marcatore di ``smart_truncate``, che puo' sforare di qualche carattere."""
+    return caratteri_letti(voci) <= budgets.read_file_max_chars + 300
+
+
 def compact_result(raw: str, *, full: bool, budgets: Budgets) -> str:
     """I budget tagliano i corpi, mai il JSON serializzato o gli handle.
 
@@ -102,6 +116,11 @@ def compact_result(raw: str, *, full: bool, budgets: Budgets) -> str:
                 estratti.append(voce)
         kept["files"] = _bounded(estratti, 1200)
         changed = True
+    if lettura_batch and full and lettura_nel_budget(payload["files"], budgets):
+        # Il tool ha gia' diviso il budget fra i file: un secondo taglio, sulla
+        # busta, toglierebbe il centro proprio alla lettura piu' comune.
+        kept["files"] = payload["files"]
+        payload = {k: v for k, v in payload.items() if k != "files"}
     is_read = lettura_batch or ("content" in payload and "filepath" in payload)
     limit = budgets.read_file_max_chars if is_read else budgets.tool_result_max_chars
     remaining = max(0, limit) if full else 1500

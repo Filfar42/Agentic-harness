@@ -33,6 +33,7 @@ import httpx
 
 from .config import GenParams
 from .jsonsafe import JsonBoundaryError, loads_object
+from .numeri_riga import con_numeri_di_riga
 
 # ``battito``: il server sta generando (o sta leggendo il prompt) e questo e'
 # quanto ne sappiamo adesso -- i ``timings`` di llama.cpp token per token, il
@@ -811,7 +812,7 @@ def to_ollama_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
             })
             viste.clear()
 
-    for msg in messages:
+    for msg in con_numeri_di_riga(messages):
         role = msg.get("role")
         if role != "tool":
             consegna_viste()
@@ -1762,7 +1763,9 @@ class OpenAICompatBackend:
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "model": params.model,
-            "messages": con_immagini_openai(messaggi_per_il_filo(messages)),
+            "messages": con_immagini_openai(
+                messaggi_per_il_filo(con_numeri_di_riga(messages))
+            ),
             "temperature": params.temperature,
             "top_p": params.top_p,
             "max_tokens": params.max_tokens,

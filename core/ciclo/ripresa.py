@@ -306,7 +306,7 @@ def _esito_orfano(call: dict[str, Any], record: dict[str, Any] | None, workspace
             "retryable": False,
             "hint": (
                 "Non si sa se e' stata eseguita. Se aveva un effetto, controlla lo "
-                "stato (read_file, git status) prima di ripeterla."
+                "stato (read_files, git status) prima di ripeterla."
             ),
         }
     else:
@@ -332,7 +332,7 @@ def _esito_orfano(call: dict[str, Any], record: dict[str, Any] | None, workspace
             else:
                 corpo["effetto"] = "avvenuto: il file e' cambiato dopo la chiamata"
                 corpo["hint"] = (
-                    "Rileggi il file con read_file prima di rifare la modifica: "
+                    "Rileggi il file con read_files prima di rifare la modifica: "
                     "potrebbe essere gia' applicata."
                 )
         elif impronte:

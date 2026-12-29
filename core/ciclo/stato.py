@@ -24,7 +24,7 @@ from .avanzamento import Avanzamento
 
 # I tool con cui si guarda e basta. Un passo fatto solo di questi e' una mossa
 # di esplorazione, e l'esplorazione e' esattamente cio' che si puo' delegare.
-TOOL_ESPLORATIVI = ("read_file", "search_files", "list_files")
+TOOL_ESPLORATIVI = ("read_file", "read_files", "search_files", "list_files")
 
 
 @dataclass

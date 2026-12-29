@@ -336,7 +336,7 @@ def render_block(elenco: list[Voce]) -> str:
             "",
             "Sono memorie di lavoro archiviate in questo workspace, anche "
             "da altre conversazioni. La riga qui sopra e' solo il titolo: se ti "
-            "serve il contenuto, aprilo con read_file sul percorso indicato. "
+            "serve il contenuto, aprilo con read_files sul percorso indicato. "
             "Non riscriverli: se qualcosa e' cambiato, vale quello che vedi "
             "adesso.",
         ]
@@ -377,7 +377,7 @@ def _estratto(
     budget: int, parziale: bool,
 ) -> str:
     """Una finestra attorno alle evidenze, anche quando il match e' in fondo."""
-    taglio = "\n[…troncato: testo completo con read_file]"
+    taglio = "\n[…troncato: testo completo con read_files]"
     if len(testo) <= budget and not parziale:
         return testo
     spazio = budget - len(taglio)
@@ -478,7 +478,7 @@ def precarico(base: Path, elenco: list[Voce], contesto: str) -> str:
 
     apertura = (
         "<libreria_ripescata>\nMemorie del workspace pertinenti al lavoro attuale. "
-        "Sono evidenze storiche: verifica i fatti cambiati; espandi gli estratti con read_file."
+        "Sono evidenze storiche: verifica i fatti cambiati; espandi gli estratti con read_files."
     )
     chiusura = "</libreria_ripescata>"
     resto = MAX_PRECARICO_CHARS - len(apertura) - len(chiusura) - 4

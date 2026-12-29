@@ -222,7 +222,7 @@ def limita_stato_attivo(testo: str, fonte: str = "") -> str:
     if len(testo) <= MAX_STATO_ATTIVO_CHARS:
         return testo
     avviso = (
-        f"\n[Stato abbreviato: espandi con read_file {fonte}]" if fonte else
+        f"\n[Stato abbreviato: espandi con read_files {fonte}]" if fonte else
         "\n[Stato abbreviato: testo integrale nel checkpoint precedente.]"
     )
     spazio = max(0, MAX_STATO_ATTIVO_CHARS - len(avviso))
@@ -503,7 +503,7 @@ def render_messaggio(
             "Questa parte della conversazione e' stata riassunta per far "
             "spazio nel contesto. Il riassunto che segue e' anche salvato in "
             f"`{voce.percorso}`, cosi' com'e': quando uscira' da qui lo "
-            "ritrovi li' con read_file, e non verra' riassunto una seconda "
+            "ritrovi li' con read_files, e non verra' riassunto una seconda "
             "volta."
         )
     else:

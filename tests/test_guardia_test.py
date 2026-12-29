@@ -263,12 +263,12 @@ def test_ogni_argomento_consentito_e_dichiarato_nello_schema():
     in silenzio.
     """
     from core.tools import (
-        _ALLOWED_ARGS, LAVORATORE_TOOLS, RICCHI_TOOLS, SCRIPT_TOOLS, SCULTA_TOOLS, TOOLS_SCHEMA, WEB_SEARCH_TOOLS, con_immagini,
+        _ALLOWED_ARGS, LAVORATORE_TOOLS, RICCHI_TOOLS, SCRIPT_TOOLS, SCULTA_TOOLS, SINGOLARI_TOOLS, TOOLS_SCHEMA, WEB_SEARCH_TOOLS, con_immagini,
     )
 
     schemi = {
         s["function"]["name"]: set(s["function"]["parameters"].get("properties") or {})
-        for s in [*con_immagini(TOOLS_SCHEMA), *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS]
+        for s in [*con_immagini(TOOLS_SCHEMA), *SINGOLARI_TOOLS, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS]
     }
     disallineati = {}
     for nome, consentiti in _ALLOWED_ARGS.items():
