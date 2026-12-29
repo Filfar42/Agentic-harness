@@ -640,8 +640,6 @@ def start_turn(
                 profilo=str(turn_state.settings["profilo_agente"]),
                 revisore=bool(turn_state.settings["revisore"]),
                 controllo_regole=bool(turn_state.settings["controllo_regole"]),
-                rendi_pensiero=bool(turn_state.settings["rendi_pensiero"]),
-                livello_revisore=str(turn_state.settings["livello_revisore"] or ""),
             )
             # Le righe della timeline, dagli stessi eventi che vanno al
             # browser: a fine turno si salvano con la telemetria, e chi

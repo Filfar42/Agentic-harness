@@ -27,14 +27,17 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-os.environ.setdefault("MAX_SECONDI", "1200")
+# Un turno intero ha un'ora, una stesura o una rilettura venti minuti.
+os.environ.setdefault("MAX_SECONDI", "3600" if sys.argv[1:2] == ["conferma"] else "1200")
 QUI = Path(__file__).resolve().parent
 sys.path[:0] = [str(QUI), str(QUI / "compiti_difficili")]
 import controlla  # noqa: E402
 import esperimento_difficile as base  # noqa: E402
+import harness_leggero as leggero  # noqa: E402
 from ab_affidabilita import IMPOSTAZIONI, SENZA, libero  # noqa: E402
 
 LUNGO = {"max_tokens": 98304}
+base.BRACCI.update(leggero.BRACCI)
 base.BRACCI.update({
     # Come lavora oggi: livello alto, 34.560 token, valori di campionamento in uso.
     "ora": {"regole": False},
@@ -43,7 +46,8 @@ base.BRACCI.update({
     "meta": {"regole": False, "impostazioni": {"temperature": 1.0, "top_p": 0.95, "top_k": 64}},
 })
 PROVE: dict[str, list[str]] = {
-    "gemello": ["ora", "reso"], "revisore": ["ora", "alto"], "stesura": ["ora", "massimo", "meta"]}
+    "gemello": ["ora", "reso"], "revisore": ["ora", "alto"], "stesura": ["ora", "massimo", "meta"],
+    "conferma": list(leggero.BRACCI)}
 LIVELLI = {"ora": "", "basso": "low", "alto": "high", "massimo": "max"}
 # Lo stesso esame su un altro modello dello stesso server: ``--modello alias``, piu'
 # ``--imposta chiave=valore`` per i valori consigliati dalla sua scheda. Passano ai
@@ -140,8 +144,8 @@ def figlio(a: argparse.Namespace) -> None:
     compito = compito_di(corsa)
     if a.prova == "revisore":
         rivedi(a, compito, a.dati[raccolta] / corsa / "consegna", a.out)
-    elif a.prova == "stesura":
-        base.turno(a.repo, compito, a.api, a.image, a.out, braccio=a.braccio, fino_alla_stesura=True)
+    elif a.prova in ("stesura", "conferma"):
+        base.turno(a.repo, compito, a.api, a.image, a.out, braccio=a.braccio, fino_alla_stesura=a.prova == "stesura")
     else:
         m = json.loads((a.dati[raccolta] / corsa / "messaggi.json").read_text(encoding="utf-8"))
         base.turno(a.repo, compito, a.api, a.image, a.out, braccio=a.braccio, fino_alla_stesura=True,
@@ -149,8 +153,9 @@ def figlio(a: argparse.Namespace) -> None:
 
 
 def voci(a: argparse.Namespace) -> list[str]:
-    if a.prova == "stesura":
-        tutte = [f"{r}/{r}_{c}" for r in range(1, a.rip + 1) for c in COMPITI]
+    if a.prova in ("stesura", "conferma"):
+        compiti = COMPITI if a.prova == "stesura" else leggero.COMPITI_INTERI
+        tutte = [f"{r}/{r}_{c}" for r in range(1, a.rip + 1) for c in compiti]
     else:
         tutte = [f"{r}/{c}" for r, c in (STATI if a.prova == "gemello" else CONSEGNE)]
     return [v for v in tutte if not a.solo or v in a.solo or v.split("/")[1] in a.solo]
@@ -163,14 +168,46 @@ def misura(d: Path) -> dict[str, Any]:
         if (d / "telemetria.json").exists() else []
     g = json.loads((d / "giudizio.json").read_text(encoding="utf-8")) if (d / "giudizio.json").exists() else []
     uso = [c.get("usage") or {} for c in chiamate]
-    return {"secondi": t["secondi"], "stesa": t.get("stesura_s"), "motivo": t.get("motivo"),
+    return {"secondi": t["secondi"], "passi": t.get("passi"), "stesa": t.get("stesura_s"), "motivo": t.get("motivo"),
             "token": sum(u.get("completion_tokens") or 0 for u in uso),
             "tagliate": sum(u.get("done_reason") == "length" for u in uso),
             "rilettura_s": round(sum(u.get("prompt_eval_ms") or 0 for u in uso) / 1000, 1),
             "ok": sum(e["ok"] for e in g), "casi": len(g), "rilievi": t.get("rilievi"), "concluso": t.get("concluso")}
 
 
+def quota_fallita(x: dict[str, Any]) -> float:
+    return 1 - x["ok"] / x["casi"]
+
+
+def fattori(a: argparse.Namespace) -> None:
+    """L'effetto di ogni fattore su tutte le coppie, e i turni che non chiudono da soli."""
+    corse = {}
+    for v in voci(a):
+        for b in leggero.BRACCI:
+            d = a.out / f"{v.replace('/', '-')}.{b}"
+            if (d / "turno.json").exists():
+                x = corse[v, b] = misura(d)
+                print(f"{v:18} {b:21} {x['ok']:4}/{x['casi']:<4} {x['secondi'] / 60:5.1f} min  {x['passi']:3} passi  "
+                      f"{x['token']:7} token  {x['motivo']}")
+    for nome, coppie in leggero.FATTORI.items():
+        c = [(corse[v, p], corse[v, q]) for v in voci(a) for p, q in coppie
+             if (v, p) in corse and (v, q) in corse and corse[v, p]["casi"] and corse[v, q]["casi"]]
+        if not c:
+            continue
+        r = [(quota_fallita(x), quota_fallita(y)) for x, y in c]
+        rapporto = {k: statistics.median(y[k] / x[k] for x, y in c if x[k]) for k in ("secondi", "passi", "token")}
+        print(f"\n{nome}: {len(c)} coppie | meglio {sum(q < p for p, q in r)}, peggio {sum(q > p for p, q in r)}, "
+              f"pari {sum(q == p for p, q in r)} | pieni {sum(p == 0 for p, _ in r)} -> {sum(q == 0 for _, q in r)} | "
+              f"quota fallita {statistics.mean(p for p, _ in r):.3f} -> {statistics.mean(q for _, q in r):.3f} | "
+              f"non chiudono da soli {sum(x['motivo'] != 'completed' for x, _ in c)} -> "
+              f"{sum(y['motivo'] != 'completed' for _, y in c)} | mediane: tempo {rapporto['secondi']:.2f}, "
+              f"passi {rapporto['passi']:.2f}, token {rapporto['token']:.2f}")
+
+
 def riepilogo(a: argparse.Namespace) -> None:
+    if a.prova == "conferma":
+        fattori(a)
+        return
     bracci = a.bracci or PROVE[a.prova]
     coppie: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] = {b: [] for b in bracci[1:]}
     for v in voci(a):
@@ -251,7 +288,7 @@ def main() -> int:
     inizio = time.time()
     for n, v in enumerate(voci(a)):
         bracci = a.bracci or PROVE[a.prova]
-        for b in bracci if n % 2 == 0 else bracci[::-1]:
+        for b in leggero.ruota(bracci, n) if a.prova == "conferma" else bracci if n % 2 == 0 else bracci[::-1]:
             d = a.out / f"{v.replace('/', '-')}.{b}"
             if not (d / "turno.json").exists():
                 shutil.rmtree(d, ignore_errors=True)

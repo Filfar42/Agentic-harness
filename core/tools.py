@@ -270,6 +270,15 @@ class ToolContext:
     # turno (impronte di percorso + contenuto): la stessa, ripetuta identica,
     # passa. Vedi ``core/sintassi.py``.
     sintassi_insistite: set[str] = field(default_factory=set)
+    # In prova (docs/esperimenti/HARNESS_LEGGERO.md): li accendono solo gli script
+    # di prova, il server mai. Chi passa diventa il comportamento fisso, chi non
+    # passa si toglie. Il primo salva, con l'avviso, una riscrittura intera che
+    # non si compila: rifiutarla perdeva il testo, e il 29/12/2026 un file da
+    # circa 1.000 righe e' stato riscritto tre volte. Le modifiche puntuali
+    # restano protette. Il secondo toglie "chiudi adesso il turno" dopo una
+    # verifica verde.
+    sintassi_salva_riscritture: bool = False
+    senza_invito_a_chiudere: bool = False
     # Ricalcolato a ogni turno dal testo della richiesta. ``sola_lettura`` invece
     # lo decide chi crea il contesto e vale sempre.
     readonly_request: bool = False
@@ -1288,7 +1297,7 @@ def tool_write_file(ctx: ToolContext, filepath: str, content: str = "") -> str:
     verdetto = sintassi.valuta(
         filepath, previous_text if existed else None, content or "", ctx.sintassi_insistite
     )
-    if verdetto.rifiuta and verdetto.errore is not None:
+    if verdetto.rifiuta and verdetto.errore is not None and not ctx.sintassi_salva_riscritture:
         return sintassi.rifiuto(filepath, verdetto.errore)
 
     try:
@@ -1321,6 +1330,8 @@ def tool_write_file(ctx: ToolContext, filepath: str, content: str = "") -> str:
         # Scritto lo stesso (file nuovo, gia' rotto, o insistenza): il modello
         # deve saperlo adesso, non dal traceback di un test fra tre passi.
         esito["avviso_sintassi"] = verdetto.errore.come_dict()
+        if ctx.sintassi_salva_riscritture:
+            esito["next_step"] = sintassi.da_correggere(rel, verdetto.errore)
     return _ok(esito)
 
 
@@ -2248,7 +2259,7 @@ def _esito_comando(ctx: ToolContext, command: str, proc: Any, elapsed: float) ->
             "stesso comando. Non passare ad altro e non dichiarare il lavoro "
             "finito finche' non torna esito 'ok'."
         )
-    elif looks_like_verification(command):
+    elif looks_like_verification(command) and not ctx.senza_invito_a_chiudere:
         # Una verifica verde e' il punto in cui il turno di solito finisce, ed
         # e' anche il punto in cui il modello smette di scrivere: chiude in
         # silenzio e tocca all'harness spendere un'intera chiamata in piu' per

@@ -780,10 +780,13 @@ def run_turn(
     # Le regole della richiesta senza un test, e i valori attesi chiesti al
     # programma preso a modello (``core/ciclo/regole.py``). Solo nel "capace".
     controllo_regole: bool = False,
-    # Il ragionamento di questo turno torna al modello, e il livello del
-    # revisore: vedi le voci omonime in ``core/config.py``.
+    # In prova: il ragionamento dei passi di **questo turno** torna al modello
+    # nel campo ``reasoning_content``, dove il template di glimmer lo rimette al
+    # suo posto. E' un'altra cosa da ``strip_thinking`` spento, che lo lascia nel
+    # testo visibile. Lo accendono solo gli script di prova, il server mai: se la
+    # conferma passa diventa il comportamento fisso, se no si toglie
+    # (docs/esperimenti/HARNESS_LEGGERO.md).
     rendi_pensiero: bool = False,
-    livello_revisore: str = "",
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -821,7 +824,7 @@ def run_turn(
         livello_pensiero_fisso=livello_pensiero_fisso,
         test_sul_codice_di_partenza=test_sul_codice_di_partenza,
         controllo_regole=controllo_regole,
-        rendi_pensiero=rendi_pensiero, livello_revisore=livello_revisore,
+        rendi_pensiero=rendi_pensiero,
     )
     yield from turno.esegui()
 
@@ -890,7 +893,6 @@ class _Turno:
         self.__dict__.update(kw)
         self.livello_pensiero_fisso = bool(kw.get("livello_pensiero_fisso"))
         self.rendi_pensiero = bool(kw.get("rendi_pensiero"))
-        self.livello_revisore = str(kw.get("livello_revisore") or "")
         self.test_sul_codice_di_partenza = bool(kw.get("test_sul_codice_di_partenza"))
         self.partenza: test_partenza_mod.Partenza | None = None
         self.riferimento: regole_mod.Riferimento | None = None
@@ -2337,7 +2339,6 @@ class _Turno:
                 run_turn=run_turn,
                 build_messages=build_api_messages,
                 should_stop=self.should_stop,
-                livello=self.livello_revisore,
             )
         except Exception as exc:  # noqa: BLE001 - il revisore non deve rompere il turno
             logger.warning("revisore fallito: %s", exc)

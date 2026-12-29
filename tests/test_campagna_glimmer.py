@@ -1,7 +1,7 @@
 """Il ragionamento restituito dentro il turno e il livello del revisore.
 
-Tutti e due spenti di serie: finche' la campagna non li misura, il messaggio
-che parte e' quello di prima (docs/esperimenti/CAMPAGNA_GLIMMER.md).
+Si accendono solo dagli script di prova, e non sono impostazioni: finche' la
+campagna non li misura, il messaggio che parte e' quello di prima (docs/esperimenti/CAMPAGNA_GLIMMER.md).
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ def _api(**kw: Any) -> list[dict[str, Any]]:
 
 
 def test_spento_non_parte_niente_di_nuovo():
-    assert DEFAULTS["rendi_pensiero"] is False and DEFAULTS["livello_revisore"] == ""
+    assert not {"rendi_pensiero", "livello_revisore"} & set(DEFAULTS)
     assert _api() == _api(rendi_pensiero=False)
     assert not any("reasoning_content" in m for m in _api())
     assert "la regola" not in str(_api()) and "tagliato" not in str(_api())

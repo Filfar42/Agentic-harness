@@ -30,6 +30,7 @@ from typing import Any
 QUI = Path(__file__).resolve().parent
 sys.path[:0] = [str(QUI), str(QUI / "compiti_difficili")]
 import controlla  # noqa: E402
+import harness_leggero as leggero  # noqa: E402
 from ab_affidabilita import IMPOSTAZIONI, SENZA, libero  # noqa: E402
 
 # Come le impostazioni dell'utente; il tempo e' un tetto dell'esperimento.
@@ -107,21 +108,26 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
         shutil.copytree(partenza or origine / "partenza", ws, dirs_exist_ok=True)
         fissi = {p.name: p.read_bytes() for p in (origine / "partenza").iterdir() if p.name in ("test_base.py", "REGOLE.md")}
         state.settings["workspace_dir"] = str(ws)
-        schema = [t for t in state.tools_schema() if t["function"]["name"] not in SENZA]
+        testo = richiesta or (origine / "richiesta.md").read_text(encoding="utf-8")
+        schema = [t for t in state.tools_schema() if t["function"]["name"] not in scelta.get("senza", SENZA)]
+        if scelta.get("su_misura"):
+            schema = leggero.su_misura(schema, [{"role": "user", "content": testo}])
         nomi = [t["function"]["name"] for t in schema]
         ctx = tools.ToolContext(
             workspace=str(ws), sandbox="docker", docker_image=immagine, sandbox_network=False,
-            timeout_s=60, tool_consentiti=frozenset(nomi), controprove_automatiche=True,
-            soglia_background_s=attesa.SOGLIA_S,
+            timeout_s=60, tool_consentiti=frozenset(nomi),
+            soglia_background_s=attesa.SOGLIA_S, **{"controprove_automatiche": True, **scelta.get("ctx", {})},
         )
         messaggi: list[dict[str, Any]] = [
-            {"role": "user", "content": richiesta or (origine / "richiesta.md").read_text(encoding="utf-8")}]
+            {"role": "user", "content": testo}]
         if cronologia:
             messaggi = [dict(m) for m in cronologia]
             for m in messaggi:
                 for c in m.get("tool_calls") or []:
                     tools.dispatch(ctx, c["function"]["name"], json.loads(c["function"]["arguments"]))
         prompt = profilo.prompt_per_watchdog(state.system_prompt(), False)
+        if scelta.get("ricontrollo"):
+            prompt = leggero.con_ricontrollo(prompt)
         # Quello che dev'essere uguale in tutti i turni: impostazioni (comprese
         # quelle salvate dall'utente), prompt di partenza e strumenti.
         impronta = hashlib.sha256(json.dumps(

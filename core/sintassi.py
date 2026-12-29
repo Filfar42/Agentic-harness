@@ -165,6 +165,14 @@ def valuta(
     return Verdetto(True, errore)
 
 
+def da_correggere(percorso: str, errore: ErroreSintassi) -> str:
+    """Cosa fare quando il file e' stato salvato lo stesso, con l'errore dentro."""
+    return (
+        f"Il testo e' salvato in '{percorso}', ma non e' {errore.formato} valido (riga {errore.riga}: "
+        f"{errore.messaggio}). Correggi quel punto con edit_file, senza riscrivere il file."
+    )
+
+
 def rifiuto(percorso: str, errore: ErroreSintassi) -> str:
     """Il risultato del tool quando la scrittura e' respinta."""
     python = f"{sys.version_info.major}.{sys.version_info.minor}"
