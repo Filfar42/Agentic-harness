@@ -162,5 +162,29 @@ Un turno per compito, livello di pensiero fisso, `scripts/ab_affidabilita.py --b
 **Stima aggiornata per le sessioni lunghe: circa 25-30% di tempo in meno**, non 33%, perche' la 0.12.0 legge a 0,149
 ms per token contro 0,212. E' la simulazione riscalata, non una misura; va confermata sull'uso reale.
 
+## Quattro compiti lunghi, dal vivo (29/12/2026)
+
+Un turno per compito, braccio A di `scripts/esperimento_difficile.py`, contro gli stessi compiti della notte prima
+(E1, braccio A, Basalt 0.10.0 senza l'opzione, livello di pensiero gia' fisso). Dati in
+`risultati/prefisso_dal_vivo/compiti_lunghi.json`.
+
+| Compito | Secondi prima / ora | Passi | Prove passate prima / ora | Lettura prompt, s | Risparmio stimato |
+|---|---|---|---|---|---|
+| differenze | 495 / 237 | 28 / 31 | 2112 / 2112 su 2112 | 150 / 46 | 29% |
+| binari | 2160 / 730 | 70 / 70 | 2089 / 2089 su 2091 | 800 / 93 | 35% |
+| versioni | 738 / 458 | 36 / 18 | 4766 / 4766 su 4766 | 184 / 31 | 8% |
+| acapo | 3044 / 3600 (limite) | 73 / 155 | 1838 / 1576 su 1838 | 674 / 220 | 25% |
+
+- **Risparmio stimato dal riuso: 26% del tempo complessivo**, in linea con la stima di 25-30%. Conta i token riusati
+  oltre i primi 6.000 (gia' riusati prima), al ritmo di lettura dello stesso turno. Non e' una misura A/B.
+- I tempi totali non misurano l'opzione: cambiano anche la versione di Basalt e la strada presa dal modello.
+- `acapo` e' stato interrotto a 60 minuti senza dichiararsi finito: 571.000 token scritti dall'autore contro 225.000. Il
+  tempo se n'e' andato nella scrittura, non nella lettura. La notte prima lo stesso compito era riuscito in 3044 s
+  (braccio A) e 1221 s (braccio C). Con una sola esecuzione non si puo' dire se il peggioramento sia un caso o un
+  effetto della versione nuova o dell'opzione.
+- `binari` resta un falso successo, con lo stesso punteggio di prima.
+- L'impronta delle impostazioni e' diversa (`e5e31379ef` contro `c5378e9590`): da allora si sono aggiunti tre
+  interruttori sperimentali, tutti spenti. Non ho verificato che siano l'unica differenza.
+
 **Raccomandazione:** tenere Basalt con `--prompt-cache-every 4096` e accendere "Livello di pensiero fisso per tutto il
 turno". Si torna indietro spegnendo l'interruttore e riavviando Basalt senza l'opzione.

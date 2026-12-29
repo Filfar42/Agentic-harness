@@ -213,7 +213,7 @@ def main() -> int:
                 with tempfile.TemporaryDirectory(prefix="dif-cwd-") as cwd:
                     r = subprocess.run(
                         [sys.executable, str(Path(__file__).resolve()), "--figlio", nome, "--repo", str(a.repo.resolve()),
-                         "--api", a.api, "--image", a.image, "--out", str(d)],
+                         "--api", a.api, "--image", a.image, "--out", str(d), "--braccio", a.braccio],
                         cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                         env={**os.environ, "PYTHONUTF8": "1"}, timeout=MAX_SECONDI + 1800)
                 if r.returncode or not (d / "turno.json").exists():

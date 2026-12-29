@@ -1,0 +1,138 @@
+{
+ "nota": "risparmio stimato: token riusati oltre i primi 6000, passi dell autore, al ritmo di lettura dello stesso turno",
+ "risparmio_complessivo": 0.258,
+ "compiti": [
+  {
+   "compito": "differenze",
+   "prima": {
+    "secondi": 495.1,
+    "passi": 28,
+    "motivo": "completed",
+    "dichiarato": true,
+    "prove_ok": 2112,
+    "prove": 2112,
+    "token_ingresso": 907387,
+    "token_cache": 198551,
+    "token_uscita": 70297,
+    "lettura_s": 149.5,
+    "scrittura_s": 311.7,
+    "impronta": "c5378e9590"
+   },
+   "ora": {
+    "secondi": 237.3,
+    "passi": 31,
+    "motivo": "completed",
+    "dichiarato": true,
+    "prove_ok": 2112,
+    "prove": 2112,
+    "token_ingresso": 1092087,
+    "token_cache": 816092,
+    "token_uscita": 37889,
+    "lettura_s": 45.6,
+    "scrittura_s": 172.2,
+    "impronta": "e5e31379ef"
+   },
+   "risparmio_stimato_s": 96,
+   "risparmio_stimato": 0.289
+  },
+  {
+   "compito": "binari",
+   "prima": {
+    "secondi": 2159.8,
+    "passi": 70,
+    "motivo": "completed",
+    "dichiarato": true,
+    "prove_ok": 2089,
+    "prove": 2091,
+    "token_ingresso": 3880104,
+    "token_cache": 455932,
+    "token_uscita": 193861,
+    "lettura_s": 800.0,
+    "scrittura_s": 1306.9,
+    "impronta": "c5378e9590"
+   },
+   "ora": {
+    "secondi": 729.8,
+    "passi": 70,
+    "motivo": "completed",
+    "dichiarato": true,
+    "prove_ok": 2089,
+    "prove": 2091,
+    "token_ingresso": 3030108,
+    "token_cache": 2529897,
+    "token_uscita": 125286,
+    "lettura_s": 92.5,
+    "scrittura_s": 601.2,
+    "impronta": "e5e31379ef"
+   },
+   "risparmio_stimato_s": 390,
+   "risparmio_stimato": 0.348
+  },
+  {
+   "compito": "versioni",
+   "prima": {
+    "secondi": 738.0,
+    "passi": 36,
+    "motivo": "completed",
+    "dichiarato": true,
+    "prove_ok": 4766,
+    "prove": 4766,
+    "token_ingresso": 1221174,
+    "token_cache": 270876,
+    "token_uscita": 75494,
+    "lettura_s": 184.4,
+    "scrittura_s": 509.1,
+    "impronta": "c5378e9590"
+   },
+   "ora": {
+    "secondi": 457.9,
+    "passi": 18,
+    "motivo": "completed",
+    "dichiarato": true,
+    "prove_ok": 4766,
+    "prove": 4766,
+    "token_ingresso": 636329,
+    "token_cache": 444114,
+    "token_uscita": 72165,
+    "lettura_s": 30.8,
+    "scrittura_s": 412.0,
+    "impronta": "e5e31379ef"
+   },
+   "risparmio_stimato_s": 42,
+   "risparmio_stimato": 0.084
+  },
+  {
+   "compito": "acapo",
+   "prima": {
+    "secondi": 3043.6,
+    "passi": 73,
+    "motivo": "completed",
+    "dichiarato": true,
+    "prove_ok": 1838,
+    "prove": 1838,
+    "token_ingresso": 3545353,
+    "token_cache": 469103,
+    "token_uscita": 228637,
+    "lettura_s": 674.0,
+    "scrittura_s": 1709.7,
+    "impronta": "c5378e9590"
+   },
+   "ora": {
+    "secondi": 3600.0,
+    "passi": 155,
+    "motivo": "stopped",
+    "dichiarato": false,
+    "prove_ok": 1576,
+    "prove": 1838,
+    "token_ingresso": 7921085,
+    "token_cache": 6851878,
+    "token_uscita": 573245,
+    "lettura_s": 219.6,
+    "scrittura_s": 3248.9,
+    "impronta": "e5e31379ef"
+   },
+   "risparmio_stimato_s": 1222,
+   "risparmio_stimato": 0.253
+  }
+ ]
+}
