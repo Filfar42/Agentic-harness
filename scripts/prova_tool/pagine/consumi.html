@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><title>Consumi</title><style>
+body { margin: 0; font: 16px sans-serif; background: #fff; color: #222; } main { padding: 30px; }
+svg { background: #f6f8fa; }
+</style></head><body><main><h1>Consumi per linea (kWh)</h1><svg id="g" width="640" height="300"></svg></main>
+<script>
+const dati = [['Linea A', 62], ['Linea B', 88], ['Linea C', 141], ['Linea D', 97]];
+const svg = document.getElementById('g'), base = 260, scala = 2.2;
+dati.forEach(([nome, valore], i) => {
+  const x = 50 + i * 145, alto = valore * scala;
+  svg.innerHTML += `<rect x="${x}" y="${base - alto}" width="80" height="${alto}" fill="#4a7fb5"/>`
+    + `<text id="c${i}" x="${x + 40}" y="${base - alto - 8}" text-anchor="middle">${valore}</text>`
+    + `<text x="${x + 40}" y="${base + 24}" text-anchor="middle">${nome}</text>`;
+});
+</script></body></html>
