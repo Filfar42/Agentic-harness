@@ -1,0 +1,86 @@
+[
+ [
+  "0_riferimento",
+  "giusto",
+  {
+   "sequenza": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_base_1_magazzino",
+  "sbagliato",
+  {
+   "sequenza": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_base_2_magazzino",
+  "giusto",
+  {
+   "sequenza": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_base_3_magazzino",
+  "giusto",
+  {
+   "sequenza": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_mod_1_magazzino",
+  "giusto",
+  {
+   "sequenza": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_mod_2_magazzino",
+  "giusto",
+  {
+   "sequenza": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_mod_3_magazzino",
+  "giusto",
+  {
+   "sequenza": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ]
+]

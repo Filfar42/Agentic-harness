@@ -1,0 +1,362 @@
+[
+ [
+  "0_alternativa",
+  "giusto",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "rete": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "altre": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "0_riferimento",
+  "giusto",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "rete": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "altre": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_e1_1_reti_A",
+  "sbagliato",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 2,
+    "primo": 4423,
+    "es": "indirizzo('::%/eth0') atteso ('e',) avuto ('v', (6, 0, '::%/eth0'))"
+   },
+   "rete": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "altre": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_e1_1_reti_C",
+  "sbagliato",
+  {
+   "indirizzo": {
+    "giri": 20,
+    "trovati": 20,
+    "primo": 1,
+    "es": "crollo NotImplementedError: "
+   },
+   "rete": {
+    "giri": 20,
+    "trovati": 20,
+    "primo": 1,
+    "es": "crollo NotImplementedError: "
+   },
+   "altre": {
+    "giri": 20,
+    "trovati": 20,
+    "primo": 1,
+    "es": "crollo NotImplementedError: "
+   }
+  }
+ ],
+ [
+  "2_00",
+  "iniettato: zeri iniziali accettati",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 18,
+    "primo": 216,
+    "es": "indirizzo('10.01.192.230') atteso ('e',) avuto ('v', (4, 167887078, '10.1.192.230'))"
+   },
+   "rete": {
+    "giri": 8000,
+    "trovati": 11,
+    "primo": 529,
+    "es": "rete('1.00.0.0/8',True) atteso ('e',) avuto ('v', ('1.0.0.0/8', 16777216, '255.0.0.0', '0.255.255.255', '1.255.255.255'))"
+   },
+   "altre": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_01",
+  "iniettato: si comprime anche un solo gruppo di zeri",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "rete": {
+    "giri": 153,
+    "trovati": 20,
+    "primo": 4,
+    "es": "rete('::/30',True) atteso ('v', ('::/30', 316912650057057350374175801344, 'ffff:fffc::', '0:3:ffff:ffff:ffff:ffff:ffff:ffff', '0:3:ffff:ffff:ffff:ffff:ffff:ffff')) avuto ('v', ('::/30', 316912650057057350374175801344, 'ffff:fffc::', '::3:ffff:ffff:ffff:ffff:ffff:ffff', '::3:ffff:ffff:ffff:ffff:ffff:ffff'))"
+   },
+   "altre": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_02",
+  "iniettato: a parita' vince l'ultimo gruppo di zeri",
+  {
+   "indirizzo": {
+    "giri": 6587,
+    "trovati": 20,
+    "primo": 231,
+    "es": "indirizzo('2001::59EC:0:0:0') atteso ('v', (6, 42540488161975842767029910389179547648, '2001::59ec:0:0:0')) avuto ('v', (6, 42540488161975842767029910389179547648, '2001:0:0:0:59ec::'))"
+   },
+   "rete": {
+    "giri": 5327,
+    "trovati": 20,
+    "primo": 128,
+    "es": "rete('2001:0:0:2b6:2000::/127',True) atteso ('v', ('2001:0:0:2b6:2000::/127', 2, 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:fffe', '::1', '2001::2b6:2000:0:0:1')) avuto ('v', ('2001:0:0:2b6:2000::/127', 2, 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:fffe', '::1', '2001:0:0:2b6:2000::1'))"
+   },
+   "altre": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_03",
+  "iniettato: doppi due punti che non sostituiscono niente",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 16,
+    "primo": 1185,
+    "es": "indirizzo('0000:0000:0000:0000:0000:0000:0000:0001::%wlan 0') atteso ('e',) avuto ('v', (6, 1, '::1%wlan 0'))"
+   },
+   "rete": {
+    "giri": 8000,
+    "trovati": 1,
+    "primo": 7490,
+    "es": "rete('7bbb:ce2c::3e66:fd1a:35cc:1293:79dd:edab/128',True) atteso ('e',) avuto ('v', ('7bbb:ce2c:3e66:fd1a:35cc:1293:79dd:edab/128', 1, 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', '::', '7bbb:ce2c:3e66:fd1a:35cc:1293:79dd:edab'))"
+   },
+   "altre": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_04",
+  "iniettato: maschera inversa rifiutata",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "rete": {
+    "giri": 633,
+    "trovati": 20,
+    "primo": 25,
+    "es": "rete('1.1.128.0/0.0.0.3',True) atteso ('v', ('1.1.128.0/30', 4, '255.255.255.252', '0.0.0.3', '1.1.128.3')) avuto ('e',)"
+   },
+   "altre": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_05",
+  "iniettato: maschera inversa provata per prima",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "rete": {
+    "giri": 812,
+    "trovati": 20,
+    "primo": 20,
+    "es": "rete('0.0.0.0/255.255.255.255',True) atteso ('v', ('0.0.0.0/32', 1, '255.255.255.255', '0.0.0.0', '0.0.0.0')) avuto ('v', ('0.0.0.0/0', 4294967296, '0.0.0.0', '255.255.255.255', '255.255.255.255'))"
+   },
+   "altre": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_06",
+  "iniettato: bit in piu' mai controllati",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "rete": {
+    "giri": 4862,
+    "trovati": 20,
+    "primo": 80,
+    "es": "rete('::1/126',True) atteso ('e',) avuto ('v', ('::/126', 4, 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:fffc', '::3', '::3'))"
+   },
+   "altre": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_07",
+  "iniettato: reti vicine non unite",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "rete": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "altre": {
+    "giri": 1943,
+    "trovati": 20,
+    "primo": 79,
+    "es": "('riassumi', ['159.96.200.200/32', '159.96.201.56/29', '159.96.200.224/31', '159.96.200.240/28', '159.96.200.226/31']) atteso ('v', ['159.96.200.200/32', '159.96.200.224/30', '159.96.200.240/28', '159.96.201.56/29']) avuto ('v', ['159.96.200.200/32', '159.96.200.224/31', '159.96.200.226/31', '159.96.200.240/28', '159.96.201.56/29'])"
+   }
+  }
+ ],
+ [
+  "2_08",
+  "iniettato: sottoreti di un indirizzo solo",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "rete": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "altre": {
+    "giri": 565,
+    "trovati": 20,
+    "primo": 34,
+    "es": "('sottoreti', '33.120.226.32/32', 26) atteso ('v', ['33.120.226.32/32']) avuto ('e',)"
+   }
+  }
+ ],
+ [
+  "2_09",
+  "iniettato: ordine di togli",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "rete": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "altre": {
+    "giri": 137,
+    "trovati": 20,
+    "primo": 14,
+    "es": "('togli', '44.167.0.0/16', '44.167.10.208/31') atteso ('v', ['44.167.128.0/17', '44.167.64.0/18', '44.167.32.0/19', '44.167.16.0/20', '44.167.0.0/21', '44.167.12.0/22', '44.167.8.0/23', '44.167.11.0/24',  avuto ('v', ['44.167.10.210/31', '44.167.10.212/30', '44.167.10.216/29', '44.167.10.192/28', '44.167.10.224/27', '44.167.10.128/26', '44.167.10.0/25', '44.1"
+   }
+  }
+ ],
+ [
+  "2_10",
+  "iniettato: IPv4 dentro IPv6 rifiutato",
+  {
+   "indirizzo": {
+    "giri": 8000,
+    "trovati": 9,
+    "primo": 1341,
+    "es": "indirizzo('1::0.0.0.128') atteso ('v', (6, 5192296858534827628530496329220224, '1::80')) avuto ('e',)"
+   },
+   "rete": {
+    "giri": 8000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "altre": {
+    "giri": 2000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ]
+]

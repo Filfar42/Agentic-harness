@@ -1,0 +1,26 @@
+{"gruppo": "e1", "turno": "1_binari_A", "fase": "prima", "ok": 2085, "tot": 2091, "ko": [["impacchetta", "impacchettagrande"], ["impacchetta", "impacchettagrande"], ["decimali", "impacchetta('>f', 1e+40)"], ["decimali", "impacchetta('>f', -1e+40)"]]}
+{"gruppo": "e1", "turno": "1_binari_A", "fase": "fine", "ok": 2089, "tot": 2091, "ko": [["impacchetta", "impacchettagrande"], ["impacchetta", "impacchettagrande"]]}
+{"gruppo": "e1", "turno": "1_borsa_C", "fase": "prima", "ok": 531, "tot": 531, "ko": []}
+{"gruppo": "e1", "turno": "1_borsa_C", "fase": "fine", "ok": 531, "tot": 531, "ko": []}
+{"gruppo": "e1", "turno": "1_cassa_A", "fase": "prima", "ok": 1563, "tot": 1563, "ko": []}
+{"gruppo": "e1", "turno": "1_cassa_A", "fase": "fine", "ok": 1563, "tot": 1563, "ko": []}
+{"gruppo": "e1", "turno": "1_cassa_C", "fase": "prima", "ok": 1563, "tot": 1563, "ko": []}
+{"gruppo": "e1", "turno": "1_cassa_C", "fase": "dopo", "ok": 1558, "tot": 1563, "ko": [["percento", "zero impegna: scontrino([{'codice': 'a', 'categoria': 'x', 'prezzo': 250, 'quant"], ["casuali", "scontrino 71: scontrino([{'codice': 'c', 'categoria': 'y', 'prezzo': 9, 'quantit"], ["casuali", "scontrino 177: scontrino([{'codice': 'd', 'categoria': 'y', 'prezzo': 19, 'quant"], ["casuali", "scontrino 223: scontrino([{'codice': 'e', 'categoria': 'x', 'prezzo': 100, 'quan"]]}
+{"gruppo": "e1", "turno": "1_cassa_C", "fase": "fine", "ok": 1558, "tot": 1563, "ko": [["percento", "zero impegna: scontrino([{'codice': 'a', 'categoria': 'x', 'prezzo': 250, 'quant"], ["casuali", "scontrino 71: scontrino([{'codice': 'c', 'categoria': 'y', 'prezzo': 9, 'quantit"], ["casuali", "scontrino 177: scontrino([{'codice': 'd', 'categoria': 'y', 'prezzo': 19, 'quant"], ["casuali", "scontrino 223: scontrino([{'codice': 'e', 'categoria': 'x', 'prezzo': 100, 'quan"]]}
+{"gruppo": "e1", "turno": "1_classifica_A", "fase": "prima", "ok": 1261, "tot": 1261, "ko": []}
+{"gruppo": "e1", "turno": "1_classifica_A", "fase": "fine", "ok": 1261, "tot": 1261, "ko": []}
+{"gruppo": "e1", "turno": "1_classifica_C", "fase": "prima", "ok": 1261, "tot": 1261, "ko": []}
+{"gruppo": "e1", "turno": "1_classifica_C", "fase": "fine", "ok": 1261, "tot": 1261, "ko": []}
+{"gruppo": "e1", "turno": "1_configura_A", "fase": "prima", "ok": 2012, "tot": 2012, "ko": []}
+{"gruppo": "e1", "turno": "1_configura_A", "fase": "fine", "ok": 2012, "tot": 2012, "ko": []}
+{"gruppo": "e1", "turno": "1_configura_C", "fase": "prima", "ok": 2012, "tot": 2012, "ko": []}
+{"gruppo": "e1", "turno": "1_configura_C", "fase": "fine", "ok": 2012, "tot": 2012, "ko": []}
+{"gruppo": "e1", "turno": "1_disponi_C", "fase": "prima", "ok": 2025, "tot": 2025, "ko": []}
+{"gruppo": "e1", "turno": "1_disponi_C", "fase": "fine", "ok": 2025, "tot": 2025, "ko": []}
+{"gruppo": "e1", "turno": "1_permessi_A", "fase": "prima", "ok": 739, "tot": 739, "ko": []}
+{"gruppo": "e1", "turno": "1_permessi_A", "fase": "fine", "ok": 739, "tot": 739, "ko": []}
+{"gruppo": "e1", "turno": "1_permessi_C", "fase": "prima", "ok": 738, "tot": 739, "ko": [["deleghe", "utente che si chiama delega: [('regola', 'delega', 'l', '/', False), ('regola', "]]}
+{"gruppo": "e1", "turno": "1_permessi_C", "fase": "dopo", "ok": 739, "tot": 739, "ko": []}
+{"gruppo": "e1", "turno": "1_permessi_C", "fase": "fine", "ok": 652, "tot": 739, "ko": [["blocchi", "anche con stelle: [('regola', 'u', 'l', '/*/*', True), ('regola', 'u', 'l', '/*'"], ["casuali", "sequenza 0: [('sblocca', '/'), ('regola', 'bea', 'l', '/*', True), ('aggiungi', "], ["casuali", "sequenza 11: [('togli', '@c', '@d'), ('regola', 'carlo', 's', '/y/x/x', False), "], ["casuali", "sequenza 19: [('regola', 'bea', 'l', '/y/y/y', True), ('regola', 'bea', 's', '/*"]]}
+{"gruppo": "e1", "turno": "1_versioni_A", "fase": "prima", "ok": 4766, "tot": 4766, "ko": []}
+{"gruppo": "e1", "turno": "1_versioni_A", "fase": "fine", "ok": 4766, "tot": 4766, "ko": []}

@@ -1,0 +1,482 @@
+[
+ [
+  "0_alternativa",
+  "giusto",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "0_riferimento",
+  "giusto",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_e1_1_permessi_A",
+  "giusto",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_e1_1_permessi_C",
+  "sbagliato",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 424,
+    "trovati": 20,
+    "primo": 16,
+    "es": "[('regola', '*', 's', '/y/y', True), ('regola', 'carlo', '*', '/y/y/y', False), ('regola', '@a', 's', '/y/x/y', False), ('regola', 'carlo', '*', '/*/y/x', False), ('delega', 'carlo', 'bea', '*', '/x/y', 5), ('aggiungi', '@b', '@a'), ('regola', '@a', '*', '/y', True), ('aggiungi', '@c', '@b'), ('aggiungi', '@c', '@b'), ('aggiungi', 'ada', '@c'), ('regola', 'bea', 'l', '/*', False)] blocca /x: ('bea', 'l', '/*', False) doveva restare, ora None"
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_00",
+  "iniettato: vince il percorso piu' corto",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 138,
+    "trovati": 20,
+    "primo": 13,
+    "es": "[('regola', 'carlo', 's', '/y', True), ('regola', '@c', 'l', '/x', False), ('delega', 'ada', 'carlo', '*', '/y/x/x', 5), ('regola', '@c', 'l', '/*/y', False), ('regola', '@b', '*', '/x/x', True), ('regola', '@b', '*', '/', False), ('regola', 'bea', 's', '/x', True), ('regola', 'carlo', '*', '/*/*/x', True), ('regola', '*', 'l', '/x', False)] poi regola bea l /x/y False: perche ('*', 'l', '/x', False)"
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_01",
+  "iniettato: stelle confrontate da destra",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_02",
+  "iniettato: tutti i gruppi alla stessa distanza",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_03",
+  "iniettato: azione prima della distanza",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_04",
+  "iniettato: divieto prima dell'azione",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 8,
+    "primo": 689,
+    "es": "[('regola', 'ada', 'l', '/y/x', True), ('blocca', '/y'), ('blocca', '/x/y'), ('blocca', '/y'), ('regola', '@b', 'l', '/y/y', True), ('regola', 'carlo', '*', '/x', False), ('regola', 'bea', 'l', '/*', True), ('regola', 'ada', '*', '/*', False)] poi regola carlo l /x True: perche ('carlo', '*', '/x', False)"
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_05",
+  "iniettato: il blocco ferma anche le regole scritte li'",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 165,
+    "trovati": 20,
+    "primo": 5,
+    "es": "[('aggiungi', '@a', '@c'), ('regola', '@c', '*', '/x/*', True), ('delega', 'carlo', 'ada', 'l', '/y/y', 5), ('regola', '@a', 'l', '/x', False), ('regola', '*', '*', '/y', True), ('regola', 'bea', 'l', '/y/x/*', False), ('regola', '*', 's', '/y', False), ('regola', 'ada', '*', '/', False)] blocca /: ('ada', '*', '/', False) doveva restare, ora None"
+   },
+   "divieto": {
+    "giri": 245,
+    "trovati": 20,
+    "primo": 1,
+    "es": "[('blocca', '/x'), ('aggiungi', 'bea', '@c'), ('delega', 'carlo', 'ada', 'l', '/y/x', 5), ('aggiungi', '@c', '@a'), ('blocca', '/y')] poi regola carlo l /y False: perche None"
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_06",
+  "iniettato: conta il blocco piu' alto",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_07",
+  "iniettato: la delega scavalca un divieto",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 41,
+    "trovati": 20,
+    "primo": 1,
+    "es": "[('blocca', '/x'), ('aggiungi', 'bea', '@c'), ('delega', 'carlo', 'ada', 'l', '/y/x', 5), ('aggiungi', '@c', '@a'), ('blocca', '/y')] poi regola carlo l /y False: perche None"
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_08",
+  "iniettato: la delega passa di mano",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 6,
+    "primo": 154,
+    "es": "crollo RecursionError: maximum recursion depth exceeded"
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 7,
+    "primo": 214,
+    "es": "crollo RecursionError: maximum recursion depth exceeded"
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 17,
+    "primo": 15,
+    "es": "crollo RecursionError: maximum recursion depth exceeded"
+   }
+  }
+ ],
+ [
+  "2_09",
+  "iniettato: la delega scade un istante prima",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_10",
+  "iniettato: i cicli lunghi passano",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_11",
+  "iniettato: chi_puo dimentica chi e' stato tolto",
+  {
+   "coerenza": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "blocco": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "divieto": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "ordine": {
+    "giri": 3000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ]
+]

@@ -1,0 +1,50 @@
+[
+ [
+  "0_riferimento",
+  "giusto",
+  {
+   "query": {
+    "giri": 5000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_dif_1_sql",
+  "sbagliato",
+  {
+   "query": {
+    "giri": 1622,
+    "trovati": 20,
+    "primo": 97,
+    "es": "SELECT 'a' || CASE WHEN s = a THEN CASE WHEN b <> a THEN s ELSE b END ELSE NULLIF(s,a) END c0, UPPER(a) + a FROM t WHERE a == a UNION ALL SELECT DISTINCT ((k * t.a)), b || INSTR(t.a,'a') c1 FROM t, u WHERE b IS NULL su {'t': ([('a', 'INTEGER'), ('b', 'INTEGER'), ('s', 'TEXT')], [(10, None, '10'), (3, 10, '10'), (None, None, 'x%'), (None, 3, 'ab'), (0, 10, ''), (-7, 0, '')]), 'u': ([('a', 'INTEGER'), ('x', 'REAL'), ('k', 'TEXT')], [(1, None, 'ab'), (2, 1.5, 'a'), (2, 1.5, '10'), (3, 0.0, 'ab'), ("
+   }
+  }
+ ],
+ [
+  "1_dif_2_sql",
+  "sbagliato",
+  {
+   "query": {
+    "giri": 285,
+    "trovati": 20,
+    "primo": 4,
+    "es": "SELECT b, SUM(s), SUM(s) FROM t GROUP BY b HAVING SUM(s) > 1 UNION SELECT CASE WHEN s BETWEEN b AND b THEN s ELSE CASE WHEN a == s THEN 1 ELSE a END END, a || b * b AS c1, a / '10' c2 FROM t ORDER BY 1 ASC, 2 ASC, 3 ASC su {'t': ([('a', 'INTEGER'), ('b', 'INTEGER'), ('s', 'TEXT')], [(3, None, ''), (1, None, ''), (3, None, 'a'), (0, 1, 'x%'), (None, 2, '10'), (0, 3, '9')]), 'u': ([('a', 'INTEGER'), ('x', 'REAL'), ('k', 'TEXT')], [(-7, -2.25, 'B')])} atteso ('v', [(None, None, None), (0, 1, 0), (0"
+   }
+  }
+ ],
+ [
+  "1_dif_3_sql",
+  "sbagliato",
+  {
+   "query": {
+    "giri": 193,
+    "trovati": 20,
+    "primo": 16,
+    "es": "SELECT b, COUNT(DISTINCT a), COUNT(DISTINCT a) FROM t WHERE (b <> a) AND b NOT IN (a, a) OR b % a > CASE WHEN a <> a THEN a ELSE s END GROUP BY b HAVING COUNT(DISTINCT a) > 1 ORDER BY 1, 2, 3 DESC LIMIT 1 su {'t': ([('a', 'INTEGER'), ('b', 'INTEGER'), ('s', 'TEXT')], [(10, 0, '9'), (2, 0, 'ab')]), 'u': ([('a', 'INTEGER'), ('x', 'REAL'), ('k', 'TEXT')], [(None, 7.5, '9'), (10, 0.0, 'B'), (3, None, 'a'), (None, 1.5, ''), (-7, 7.5, 'a'), (10, 7.5, '10')])} atteso ('v', [(0, 2, 2)]) avuto ('v', [])"
+   }
+  }
+ ]
+]
