@@ -100,3 +100,17 @@ altro comando, basta aggiungere `--prompt-cache-every 4096` in fondo a quello.
 ```
 
 Se Basalt rifiuta l'opzione, si ferma all'avvio con un messaggio: basta ripartire con il comando di sempre.
+
+## Aggiornamento del 29/12/2026, prima di qualunque misura
+
+La misura "prima" non e' stata fatta. Filfar vuole riavviare Basalt e poi provare: si puo', con due confronti che non
+la richiedono.
+
+- **A caldo contro a freddo nella stessa corsa.** Per ogni lunghezza `prova_prefisso.py` ripete l'ultima domanda dopo
+  aver occupato lo slot con altro testo. Quella lettura a freddo e' circa il costo che si paga oggi a ogni passo.
+- **Le sessioni gia' registrate:** 0,212 ms per token letto, e in cache solo la testa o niente.
+
+Il criterio 1 diventa: la lettura mediana a caldo e' almeno del 60% piu' bassa di quella a freddo della stessa corsa.
+Gli altri criteri restano. Si perde il confronto diretto a parita' di richieste con la configurazione di oggi; se il
+risultato fosse dubbio, si misura tornando alla configurazione di sempre. Il passo 3, sui compiti facili, perde
+i 12 turni "prima": si confronta con i turni gia' fatti sugli stessi compiti, quindi e' piu' debole.
