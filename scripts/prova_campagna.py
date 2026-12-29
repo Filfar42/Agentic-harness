@@ -100,7 +100,9 @@ def rivedi(a: argparse.Namespace, compito: str, consegna: Path, dest: Path) -> N
 
     def gira(**kw: Any) -> Any:
         visti.append(kw["ui_messages"])
-        for ev in agent.run_turn(**kw):
+        # Il livello del braccio vale per tutto il sotto-turno: senza, il ciclo lo
+        # abbassa passo per passo e "alto" e' alto solo a tratti.
+        for ev in agent.run_turn(**{**kw, "livello_pensiero_fisso": True}):
             if isinstance(ev, agent.TurnFinished):
                 (dest / "telemetria.json").write_text(json.dumps(ev.telemetry, default=str), encoding="utf-8")
             yield ev

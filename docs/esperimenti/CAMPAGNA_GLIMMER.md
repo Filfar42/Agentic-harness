@@ -70,6 +70,8 @@ Impostazioni: quelle della [scheda](https://huggingface.co/mistralai/NemoChonk-N
 
 **Da revisore.** Gli stessi 16 lavori della prova 2, bracci `ora` (`low`) e `alto`, stessa verifica dei rilievi. Confronto con Glimmer `ora`: difetti veri in 6 lavori su 12, 12 rilievi veri e 5 falsi, 61 secondi.
 
+Il braccio `alto` tiene `high` per tutto il sotto-turno (vedi la correzione alla prova 2): Mistral non accetta `medium`. La finestra e' quella del server, 131.072 token.
+
 | Esito, per il braccio migliore | Quando |
 |---|---|
 | **GO** | difetti veri in almeno 9 lavori su 12, rilievi falsi non oltre i veri, mediana sotto i 6 minuti |
@@ -124,6 +126,8 @@ Un primo avvio alle 13:26 e' stato scartato dopo 7 lavori: lo script lasciava al
 | Mediana di tempo e di token | 61 s, 5.500 | 112 s, 11.800 |
 
 `alto` finisce i 10 passi senza una conclusione in 7 riletture. Vero vuol dire che l'ingresso del rilievo da' un risultato sbagliato sulla consegna e giusto sul riferimento. Rilievi falsi di `ora`: due su `interprete`, uno su `3_lavori`, due su `2_magazzino` (il riferimento si comporta allo stesso modo o e' piu' lento). Di `alto`: `=Ab1` in `3_foglio`, `giorni=[]` in `2_difetti`, il tempo in `2_magazzino`.
+
+**Correzione, 29/12/2026, 16:40.** Il braccio `alto` non era alto per tutto il sotto-turno: il ciclo abbassava il livello passo per passo e delle 159 chiamate 61 sono partite a `high`, 47 a `medium`, 51 a `low`. Il NO-GO vale per quella miscela, non per un revisore sempre a `high`. Lo script adesso tiene il livello fisso; il braccio `alto` di Glimmer va ripetuto. Il braccio `ora` non e' toccato (livello minimo a ogni passo), e nemmeno le prove 1 e 3, che giravano gia' a livello fisso.
 
 Non previsto: anche al livello minimo una rilettura da capo trova un difetto vero in meta' dei lavori gia' consegnati, compreso un errore grave (`foglio`, valori vecchi in memoria). Quei turni avevano gia' avuto un revisore. I bracci insieme arrivano a 7 lavori su 12.
 
