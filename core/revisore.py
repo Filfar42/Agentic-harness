@@ -169,8 +169,12 @@ def esegui(
     run_turn: Any,
     build_messages: Any = None,
     should_stop: Any = None,
+    livello: str = "",
 ) -> dict[str, Any]:
     """Esegue il sotto-turno del revisore.
+
+    ``livello`` impone il livello di ragionamento; vuoto, resta il pensiero
+    spento degli altri sotto-turni.
 
     Torna ``rilievi``, ``passi`` e ``concluso``. ``rilievi`` vuoto vuol dire
     "nessun rilievo" solo se ``concluso``: un revisore che finisce i passi o
@@ -185,6 +189,8 @@ def esegui(
     from .textutils import strip_think
 
     params_figlio = delega_mod.parametri_figlio(params, backend)
+    if livello:
+        params_figlio = replace(params_figlio, think=livello)
     budgets = delega_mod.budget_stretti(tool_ctx.budgets)
     ctx_figlio = replace(
         tool_ctx,

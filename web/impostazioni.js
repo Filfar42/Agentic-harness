@@ -796,6 +796,8 @@ const IMP_FUORI_MENU = {
   recent_workspaces: 'Si usano dal percorso in cima alla chat.',
   progetti: 'Si gestiscono dalla colonna di sinistra e dalla schermata di ogni progetto.',
   mobile_token: 'Chiave delle versioni precedenti, non più accettata. L’associazione si gestisce in Mobile.',
+  rendi_pensiero: 'In prova (campagna Glimmer, 29/12/2026): entra nel menu se la misura dice che conviene.',
+  livello_revisore: 'In prova (campagna Glimmer, 29/12/2026): entra nel menu se la misura dice che conviene.',
   agent_running: 'Stato del turno, non una preferenza.',
   pending_prompt: 'Stato del turno, non una preferenza.',
   last_usage: 'Stato del turno, non una preferenza.',

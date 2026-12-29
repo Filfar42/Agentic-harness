@@ -1,0 +1,84 @@
+# Campagna Glimmer: le prove brevi
+
+Protocollo del 29 dicembre 2026, scritto prima di qualunque corsa. **Nessuna prova è stata lanciata.** Script: `scripts/prova_campagna.py`. Gli interruttori nuovi, `rendi_pensiero` e `livello_revisore`, sono spenti di serie.
+
+## Da dove viene
+
+Analisi senza modello su 89 turni di dicembre (E1, 23/12, A/B/C) e 11 sessioni reali.
+
+| Che cosa si vede | Numero |
+|---|---|
+| Ragionamento sul totale scritto da Glimmer | circa 75% dei caratteri |
+| Ragionamento in passi che non scrivono file, tolto prima del passo dopo | 64% di 27 milioni di caratteri |
+| Ragionamento già fatto e tolto prima della prima stesura, mediana | 54.000 caratteri, circa 18.000 token |
+| Livello del revisore | `reasoning_effort: none`, che Basalt rende come `low`: 8 su 512 |
+| Livello mai provato | `xhigh` (512); oggi si usa `high` (256) |
+| Risposte tagliate dal tetto di 34.560 token | 5 turni su 18 difficili, 5 su 34 in E1 |
+
+Il template di Glimmer rimette il campo `reasoning_content` di ogni messaggio passato in un messaggio `to=self`. Oggi l'harness non lo manda.
+
+## Regole comuni
+
+- Basalt 0.12.0, stessa configurazione per tutti i bracci, corse contemporanee, ordine dei bracci invertito a ogni voce. Nessun confronto con i dati della 0.10.0.
+- Stati, lavori e compiti sono fissati nello script prima di partire.
+- Un esito positivo qui non accende niente di serie: apre solo la conferma su turni interi.
+- Una corsa caduta per la rete si rifà e si conta; una corsa senza stesura entro 20 minuti resta e conta come persa.
+
+## Prova 1. Ragionamento reso (`gemello`)
+
+16 stati registrati, tutti fermi al passo prima della prima stesura (dopo lettura e piano). Lo stesso passo riparte due volte: `ora`, come oggi, e `reso`, con il ragionamento già fatto in `reasoning_content`. La corsa si ferma quando il modulo è scritto e si compila, poi decide il giudice nascosto. Al massimo 80 minuti.
+
+| Esito | Quando |
+|---|---|
+| **GO** alla conferma | token mediani `reso`/`ora` ≤ 0,75 e coppie peggiorate non più di due oltre le migliorate; oppure migliorate meno peggiorate ≥ 5 con token ≤ 1,10 |
+| **NO-GO** | peggiorate più di due oltre le migliorate; oppure token > 0,90 e migliorate meno peggiorate < 3 |
+| **Incerto** | il resto: una sola replica |
+
+## Prova 2. Revisore che ragiona (`revisore`)
+
+12 lavori consegnati e sbagliati, 4 giusti. Il revisore dell'harness li rilegge a livello `ora` e `alto`. Ogni rilievo si verifica eseguendo il suo ingresso sulla consegna e sul riferimento. Circa 70 minuti.
+
+| Esito | Quando |
+|---|---|
+| **GO** alla conferma | `alto` trova un difetto vero in almeno 4 lavori sbagliati in più, i rilievi falsi non superano quelli veri, mediana sotto i 6 minuti |
+| **NO-GO** | meno di 2 lavori in più, oppure più rilievi falsi che veri |
+| **Incerto** | il resto: una sola replica |
+
+Relazione con E2, che è chiuso: qui non si verificano controesempi e non si aggiunge un passo. Si misura il revisore che c'è già, che finora ha sempre girato al livello minimo.
+
+## Prova 3. Prima stesura (`stesura`)
+
+8 compiti dalla richiesta alla prima stesura, tre bracci: `ora`, `massimo` (`xhigh`, 98.304 token), `meta` (temperatura 1,0, top-p 0,95, top-k 64). Circa 2 ore a replica.
+
+| Esito, per ogni braccio contro `ora` | Quando |
+|---|---|
+| **Seconda replica** | migliorate meno peggiorate ≥ 3 su 8 e non meno stesure piene |
+| **GO** alla conferma | sulle 16 coppie, migliorate meno peggiorate ≥ 5 |
+| **NO-GO** | il resto |
+
+`massimo` cambia insieme livello e tetto: con il tetto di oggi non ci starebbe.
+
+## Prova 4. Arbitro, solo se resta tempo
+
+Richiesta, un ingresso e due uscite diverse prese da due consegne registrate, una sola giusta. 40 domande, circa 45 minuti. Serve almeno l'80% di risposte giuste; il caso dà il 50%. Se passa, ha senso provare due stesure indipendenti confrontate su ingressi generati: nelle corse di dicembre, a seconda del compito, dal 28% all'85% degli errori di una consegna non c'è in un'altra dello stesso compito.
+
+## Conferma
+
+Le modifiche con GO, insieme, contro la configurazione di oggi: turni interi, 12 compiti, 2 ripetizioni, 2 bracci. Sono circa 12 ore e si fanno solo se Filfar le approva. Conta quanti turni passano tutto il giudice.
+
+## Limiti
+
+- La prima stesura è un indizio del risultato finale, non il risultato.
+- Con 16 coppie si vedono solo effetti grandi. Fra corse uguali la varianza è alta: `acapo`, stessa configurazione, ha dato 1576, 1837 e 1838 prove su 1838.
+- Il ragionamento reso allunga il prompt. Sui turni lunghi può far scattare prima la compattazione (98.304 token × 0,75): lo dirà solo la conferma.
+- Gli stati vengono da corse su Basalt 0.10.0, ma tutti e due i bracci ripartono dallo stesso stato.
+
+## Comandi
+
+```
+python scripts/prova_campagna.py gemello  --api http://HOST:8090 --image IMMAGINE --out CARTELLA --dati dif=... dif_mod=... dif_base=... e1=...
+python scripts/prova_campagna.py revisore --api http://HOST:8090 --image IMMAGINE --out CARTELLA --dati dif=... dif_mod=... dif_base=...
+python scripts/prova_campagna.py stesura  --api http://HOST:8090 --image IMMAGINE --out CARTELLA --rip 1
+```
+
+Si possono interrompere e riprendere. `--riepilogo` rilegge i risultati, `--a-secco` controlla gli stati senza modello.

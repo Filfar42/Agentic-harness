@@ -375,6 +375,7 @@ def estimate_messages_tokens(messages: Iterable[dict]) -> int:
         # cioe' sui messaggi piu' numerosi di una conversazione agentica.
         total += estimate_tokens(str(msg.get("name", "")))
         total += estimate_tokens(str(msg.get("tool_call_id", "")))
+        total += estimate_tokens(str(msg.get("reasoning_content") or ""))
         # Le immagini: contarle zero faceva credere libero uno spazio occupato.
         immagini = msg.get("images")
         if isinstance(immagini, list):

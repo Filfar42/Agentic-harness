@@ -780,6 +780,10 @@ def run_turn(
     # Le regole della richiesta senza un test, e i valori attesi chiesti al
     # programma preso a modello (``core/ciclo/regole.py``). Solo nel "capace".
     controllo_regole: bool = False,
+    # Il ragionamento di questo turno torna al modello, e il livello del
+    # revisore: vedi le voci omonime in ``core/config.py``.
+    rendi_pensiero: bool = False,
+    livello_revisore: str = "",
 ) -> Iterator[AgentEvent]:
     """Esegue un turno completo. Muta ``ui_messages`` in-place via append.
 
@@ -817,6 +821,7 @@ def run_turn(
         livello_pensiero_fisso=livello_pensiero_fisso,
         test_sul_codice_di_partenza=test_sul_codice_di_partenza,
         controllo_regole=controllo_regole,
+        rendi_pensiero=rendi_pensiero, livello_revisore=livello_revisore,
     )
     yield from turno.esegui()
 
@@ -884,6 +889,8 @@ class _Turno:
     def __init__(self, **kw: Any) -> None:
         self.__dict__.update(kw)
         self.livello_pensiero_fisso = bool(kw.get("livello_pensiero_fisso"))
+        self.rendi_pensiero = bool(kw.get("rendi_pensiero"))
+        self.livello_revisore = str(kw.get("livello_revisore") or "")
         self.test_sul_codice_di_partenza = bool(kw.get("test_sul_codice_di_partenza"))
         self.partenza: test_partenza_mod.Partenza | None = None
         self.riferimento: regole_mod.Riferimento | None = None
@@ -1178,6 +1185,7 @@ class _Turno:
             system_prompt=self.system_prompt,
             env_header=self.env_header,
             strip_thinking=self.strip_thinking,
+            rendi_pensiero=self.rendi_pensiero,
             compact_old_tools=self.compact_old_tools,
             images=self.images,
             budgets=self.budgets,
@@ -2326,6 +2334,7 @@ class _Turno:
                 run_turn=run_turn,
                 build_messages=build_api_messages,
                 should_stop=self.should_stop,
+                livello=self.livello_revisore,
             )
         except Exception as exc:  # noqa: BLE001 - il revisore non deve rompere il turno
             logger.warning("revisore fallito: %s", exc)

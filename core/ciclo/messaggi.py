@@ -18,7 +18,7 @@ from ..config import Budgets
 from ..evidenze import mostra_registro
 from ..context import compact_result
 from ..jsonsafe import JsonBoundaryError, loads_object
-from ..textutils import estimate_tokens, strip_think
+from ..textutils import estimate_tokens, estrai_think, strip_think
 from ..strumenti.nomi import ASK_USER_TOOL
 
 
@@ -393,6 +393,7 @@ def build_api_messages(
     verifiche_block: str = "",
     avanzamento_block: str = "",
     nota_comunicazione: bool = True,
+    rendi_pensiero: bool = False,
 ) -> list[dict[str, Any]]:
     """Costruisce l'array da inviare al modello a partire dal log della UI.
 
@@ -405,6 +406,10 @@ def build_api_messages(
     messaggio **visibile** dell'utente: i solleciti che l'harness accoda sono
     nascosti e non devono portarsi dietro le immagini, o l'agente le rivedrebbe
     ad ogni passo come se fossero nuove.
+
+    ``rendi_pensiero`` rimette nel campo ``reasoning_content`` il ragionamento
+    dei passi del turno in corso, cioe' dopo l'ultimo messaggio visibile
+    dell'utente. Quello dei turni gia' chiusi resta fuori.
     """
     budgets = budgets or Budgets()
     api: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}]
@@ -475,6 +480,10 @@ def build_api_messages(
             if failure.get("error_code") == "invalid_json":
                 invalid_json_ids.add(str(message.get("tool_call_id") or ""))
 
+    inizio_turno = max(
+        (i for i, m in enumerate(ui_messages)
+         if m.get("role") == "user" and not m.get("hidden")), default=0,
+    )
     for idx, msg in enumerate(ui_messages):
         role = msg.get("role")
 
@@ -520,8 +529,14 @@ def build_api_messages(
                     if str(call.get("id") or "") in invalid_json_ids else call
                     for call in entry["tool_calls"]
                 ]
+            if rendi_pensiero and strip_thinking and idx > inizio_turno:
+                pensiero = estrai_think(msg.get("content") or "")
+                if pensiero:
+                    entry["reasoning_content"] = pensiero
             # Un assistant senza contenuto ne' tool call non aggiunge nulla.
-            if entry["content"] or entry.get("tool_calls"):
+            # Con il ragionamento reso si': un passo tagliato dal tetto dei
+            # token ha solo quello, ed e' il lavoro che andrebbe rifatto.
+            if entry["content"] or entry.get("tool_calls") or entry.get("reasoning_content"):
                 api.append(entry)
 
         elif role == "tool":

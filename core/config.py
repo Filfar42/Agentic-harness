@@ -533,6 +533,11 @@ DEFAULTS: dict[str, Any] = {
     # richieste lunghe. Spento finche' E1 non dice se serve
     # (docs/esperimenti/E1_REGOLE_E_PROGRAMMA_VERO.md). Vedi ``core/ciclo/regole.py``.
     "controllo_regole": False,
+    # A che livello ragiona il revisore. "" = come sempre: pensiero spento, che
+    # per glimmer su Basalt vuol dire il livello minimo (8 su 512). Un livello
+    # della scala lo impone. Vuoto finche' la prova non dice se trova di piu'
+    # (docs/esperimenti/CAMPAGNA_GLIMMER.md).
+    "livello_revisore": "",
     # ``processo`` (server e worker in background con un nome) e ``simboli``
     # (definizioni, usi, elenco). Vedi ``core/strumenti/processi.py`` e
     # ``core/strumenti/simboli.py``.
@@ -588,6 +593,14 @@ DEFAULTS: dict[str, Any] = {
     # passo per passo. Il template di glimmer scrive il livello nel prompt di
     # sistema: ogni cambio di livello costa il ricalcolo di tutto il prompt.
     "livello_pensiero_fisso": False,
+    # Il ragionamento dei passi di **questo turno** torna al modello nel campo
+    # ``reasoning_content``, dove il template di glimmer lo rimette al suo posto
+    # (un messaggio "to=self"). E' un'altra cosa da ``strip_think_from_context``
+    # spento, che lo lascia dentro il testo visibile. Nelle corse di dicembre
+    # 2026 il 64% del ragionamento stava in passi senza scritture e spariva
+    # prima di servire. Spento finche' la prova non dice se conviene
+    # (docs/esperimenti/CAMPAGNA_GLIMMER.md).
+    "rendi_pensiero": False,
     # Ai controlli di chiusura i test nuovi girano sul codice di inizio turno
     # (copia Docker usa e getta): quelli che passano lo stesso non provano le
     # correzioni e il modello lo sa prima del riepilogo. Benchmark estremo del

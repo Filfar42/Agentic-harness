@@ -13,6 +13,7 @@ non si rifa'.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import inspect
 import json
@@ -51,8 +52,21 @@ def taglia_per_il_revisore(revisore: Any, caratteri: int) -> None:
     revisore.compito = lambda richiesta, *a, **k: intero(richiesta.strip()[:caratteri], *a, **k)
 
 
+def si_compila(codice: bytes) -> bool:
+    try:
+        ast.parse(codice)
+    except (SyntaxError, ValueError):
+        return False
+    return True
+
+
 def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
-          partenza: Path | None = None, richiesta: str = "", braccio: str = "C") -> None:
+          partenza: Path | None = None, richiesta: str = "", braccio: str = "C",
+          cronologia: list[dict[str, Any]] | None = None, fino_alla_stesura: bool = False) -> None:
+    """Un turno. ``cronologia`` lo fa ripartire da uno stato registrato (richiesta
+    compresa): le chiamate gia' fatte si rieseguono, cosi' piano e file letti sono
+    quelli di allora. ``fino_alla_stesura`` lo ferma appena il modulo e' scritto e
+    si compila."""
     scelta = BRACCI[braccio]
     sys.path.insert(0, str(repo))
     import core
@@ -67,6 +81,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
     state = AppState()
     state.memories = []
     state.settings.update(IMPOSTAZIONI, api_base=api, docker_image=immagine)
+    state.settings.update(scelta.get("impostazioni", {}))
     if scelta.get("taglio_revisore"):
         taglia_per_il_revisore(revisore, scelta["taglio_revisore"])
     dest.mkdir(parents=True, exist_ok=True)
@@ -85,6 +100,11 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
         )
         messaggi: list[dict[str, Any]] = [
             {"role": "user", "content": richiesta or (origine / "richiesta.md").read_text(encoding="utf-8")}]
+        if cronologia:
+            messaggi = [dict(m) for m in cronologia]
+            for m in messaggi:
+                for c in m.get("tool_calls") or []:
+                    tools.dispatch(ctx, c["function"]["name"], json.loads(c["function"]["arguments"]))
         prompt = profilo.prompt_per_watchdog(state.system_prompt(), False)
         # Quello che dev'essere uguale in tutti i turni: impostazioni (comprese
         # quelle salvate dall'utente), prompt di partenza e strumenti.
@@ -96,6 +116,15 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
             prompt += "\n\n" + scelta["frase"]
         errori: list[dict[str, Any]] = []
         inizio, passo, copie, ultima, fine = time.perf_counter(), 0, 0, b"", None
+        di_partenza = (ws / controlla.MODULI[compito]).read_bytes() if (ws / controlla.MODULI[compito]).is_file() else b""
+        stesa: list[float] = []
+        ciclo: dict[str, Any] = {
+            "max_steps": MAX_PASSI, "profilo": "capace", "revisore": True, "livello_pensiero_fisso": True,
+            "compact_max_tokens": 98304, "plan_gate": False, "auto_preview": False, "libreria_attiva": False,
+            "memoria_progetto": False, **scelta.get("ciclo", {})}
+        # I bracci di prima del 23/12/2026 non hanno questo interruttore.
+        if "controllo_regole" in inspect.signature(agent.run_turn).parameters:
+            ciclo["controllo_regole"] = scelta["regole"]
 
         def segna(tipo: str, **k: Any) -> None:
             diario.write(json.dumps({"t": round(time.perf_counter() - inizio, 1), "passo": passo, "tipo": tipo, **k},
@@ -108,11 +137,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
                 ui_messages=messaggi,
                 system_prompt=prompt,
                 env_header=prompts.build_env_header(str(ws), tool_names=nomi, sandbox="docker"),
-                max_steps=MAX_PASSI, profilo="capace", revisore=True, livello_pensiero_fisso=True,
-                compact_max_tokens=98304, plan_gate=False, auto_preview=False, libreria_attiva=False,
-                # I bracci di prima del 23/12/2026 non hanno questo interruttore.
-                **({"controllo_regole": scelta["regole"]} if "controllo_regole" in inspect.signature(agent.run_turn).parameters else {}),
-                memoria_progetto=False, should_stop=lambda: time.perf_counter() - inizio > MAX_SECONDI,
+                should_stop=lambda: bool(stesa) or time.perf_counter() - inizio > MAX_SECONDI,
+                **ciclo,
             ):
                 if isinstance(ev, eventi.StepStarted):
                     passo = ev.step
@@ -130,6 +156,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
                         for p in ws.glob("*.py"):
                             shutil.copy(p, c)
                         segna("copia", nome=c.name)
+                        if fino_alla_stesura and adesso != di_partenza and si_compila(adesso):
+                            stesa.append(time.perf_counter() - inizio)
                 elif isinstance(ev, eventi.HistoryCompacted):
                     segna("compattata", prima=ev.tokens_before, dopo=ev.tokens_after, riassunto=ev.summary)
                 elif isinstance(ev, eventi.AvvisoHarness):
@@ -156,7 +184,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
             "compito": compito, "braccio": braccio, "impronta": impronta, "errori": errori,
             "guasto_server": fine.reason == "error" and bool(errori) and errori[-1]["server"],
             "cache": totali.get("cached_tokens"), "motivo": fine.reason, "passi": fine.steps, "secondi": round(secondi, 1),
-            "tempo_finito": secondi > MAX_SECONDI, "input": totali.get("usage_input_tokens"),
+            "tempo_finito": secondi > MAX_SECONDI, "stesura_s": round(stesa[0], 1) if stesa else None, "input": totali.get("usage_input_tokens"),
             "output": totali.get("usage_output_tokens"), "chiamate_modello": totali.get("calls"),
             "stato": fine.qualita.get("stato"), "qualita": fine.qualita,
             "dichiarato": fine.reason == "completed" and fine.qualita.get("stato") == "verde",
