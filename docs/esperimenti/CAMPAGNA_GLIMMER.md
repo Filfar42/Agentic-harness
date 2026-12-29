@@ -195,3 +195,34 @@ Il braccio migliore e' `ora`: 10 su 12, falsi sotto i veri, mediana sotto i 6 mi
 Migliorate 2, peggiorate 5, pari 1: -3, serviva +3. **NO-GO.** Tempo mediano 1,16 volte quello di Glimmer. Lo zero di `orari` e' un file di 18 righe lasciato a meta', che si compila ma non definisce la funzione: in un turno intero lo avrebbe ripreso. Senza `orari` il conto e' 2 a 4, l'esito non cambia. In `borsa` i casi piu' corti cadono tutti per lo stesso errore: la quantita' eseguita di chi era gia' sul libro resta a zero.
 
 **Non previsto: le reti dell'autore parlano anche al revisore.** Il revisore deve scrivere prove che falliscono, ma quando una fallisce l'harness gli risponde "non e' finito, correggi con edit_file", e quando passano tutte "chiudi". Nelle 64 riletture dei due modelli il messaggio sul rosso arriva 23 volte. Mistral in piu' ragionamenti lo tratta come un'istruzione estranea da ignorare; in `2_lavori` a livello `high` ha ubbidito a "hai letto per 4 passi di fila, chiudi il punto con una nota" (`core/regia_pensiero.py`): ha chiuso con la nota, senza eseguire una prova, e la revisione risulta conclusa. Tutti e due i modelli hanno provato a correggere il codice, cosa che al revisore e' vietata (Glimmer 4 volte, Mistral 2). E' una modifica da provare: niente reti dell'autore dentro il sotto-turno del revisore.
+
+### Prova 2 ripetuta a livello alto fisso, 29/12/2026, 18:43-19:33, commit ff668fe: incerto
+
+16 riletture di Glimmer, tutte le 160 chiamate a `high`, nessuna caduta.
+
+| | Glimmer minimo (`ora`) | Glimmer `high` fisso | Mistral `low` |
+|---|---|---|---|
+| Lavori sbagliati con un difetto vero, su 12 | 6 | 8 | 10 |
+| Rilievi veri / falsi | 12 / 5 | 21 / 6 | 26 / 3 |
+| Riletture concluse, su 16 | 10 | 12 | 16 |
+| Mediana di tempo e di token | 61 s, 5.500 | 183 s, 23.400 | 102 s, 19.800 |
+
+Due lavori in piu' del minimo: ne servivano quattro per il GO, meno di due per il NO-GO. Quindi incerto, e la tabella prevede una replica. Rispetto al braccio misto di prima (5 su 12) il livello fisso fa meglio, ma sono corse singole.
+
+Rilievi falsi: `elimina_righe` oltre il bordo in `1_foglio`, i lavori che si aspettano a vicenda in `3_lavori`, la priorita' scritta come testo in `2_lavori`, `avanza(True)`, `avanza(1.5)` e il tempo in `2_magazzino`: il riferimento si comporta allo stesso modo, rifiuta l'ingresso o e' piu' lento. Anche Glimmer trova l'ordine bloccato per sempre in `2_magazzino`, che il giudice dava per giusto.
+
+## Prova 5. Revisori su lavori nuovi (dopo la conferma)
+
+Scritta il 29/12/2026 alle 19:50, con la conferma appena partita e nessun suo risultato visto. Vale come replica per Glimmer `high` e per Mistral `low`.
+
+- **Lavori:** le consegne della conferma, bracci `oggi` e `leggero_senza_invito`, 12 compiti ciascuno: 24 lavori, gia' passati dal revisore del turno. Sbagliato vuol dire almeno un caso nascosto fallito.
+- **Bracci:** Mistral `low`, Glimmer `high` fisso. Circa 2 ore.
+- **Verifica:** la stessa della prova 2, a mano, senza guardare di chi e' il rilievo prima di averlo eseguito.
+
+| Esito | Quando |
+|---|---|
+| **Mistral revisore, si prepara nell'harness** | difetti veri in almeno il 60% dei lavori sbagliati, falsi non oltre i veri, e non meno lavori di Glimmer `high` |
+| **Glimmer `high`, si prepara nell'harness** | le stesse soglie, e almeno due lavori piu' di Mistral |
+| **Resta il revisore di oggi** | il resto |
+
+Se i lavori sbagliati sono meno di 10 si aggiungono quelli degli altri due bracci. Trovare non basta: chi passa si prova poi dentro turni interi, perche' il guadagno c'e' solo se l'autore corregge.
