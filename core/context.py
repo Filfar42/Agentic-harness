@@ -8,7 +8,7 @@ from .config import Budgets
 from .evidenze import estratto_file
 
 
-REFERENCE_KEYS = frozenset({"deposito", "stdout_deposito", "stderr_deposito", "artifact_path"})
+REFERENCE_KEYS = frozenset({"deposito", "stdout_deposito", "stderr_deposito", "artifact_path", "immagine"})
 METADATA_KEYS = frozenset({
     "status", "esito", "action", "filepath", "returncode", "match_count", "folder",
     "range", "total_lines", "truncated", "sha256", "bytes_before", "bytes_after", "lines",
@@ -144,6 +144,9 @@ def deposit_references(messages: Any) -> set[str]:
         except (ValueError, TypeError, RecursionError):
             continue
         if isinstance(payload, dict):
-            result.update(value for key, value in payload.items()
-                          if key in REFERENCE_KEYS and isinstance(value, str))
+            voci = payload.get("files")
+            for parte in (payload, *(voci if isinstance(voci, list) else ())):
+                if isinstance(parte, dict):
+                    result.update(value for key, value in parte.items()
+                                  if key in REFERENCE_KEYS and isinstance(value, str))
     return result

@@ -111,6 +111,7 @@ from .strumenti.anteprima import (
     _prova_il_backend as _prova_il_backend,
     tool_preview as tool_preview,
 )
+from .strumenti import immagini as immagini_mod
 from .strumenti.ricerca_web import (
     _DDG_ENDPOINT as _DDG_ENDPOINT,
     _DDG_UA as _DDG_UA,
@@ -133,6 +134,7 @@ from .strumenti.schemi import (
     LEAN_TOOL_DESCRIPTIONS as LEAN_TOOL_DESCRIPTIONS,
     lean_tools_schema as lean_tools_schema,
     TOOLS_SCHEMA_LEAN as TOOLS_SCHEMA_LEAN,
+    con_immagini as con_immagini,
     WEB_SEARCH_TOOLS_LEAN as WEB_SEARCH_TOOLS_LEAN,
     SCULTA_TOOLS_LEAN as SCULTA_TOOLS_LEAN,
     SCRIPT_TOOLS as SCRIPT_TOOLS,
@@ -293,6 +295,9 @@ class ToolContext:
     # potrebbe scavalcare l'interruttore: qui, non nello schema, sta la
     # garanzia che spento vuol dire anche non usabile.
     web_search_enabled: bool = False
+    # Il modello in uso legge le immagini (rilevato dal server, non configurato):
+    # allora ``read_file`` apre anche quelle e ``preview`` sa fare schermate.
+    vede_immagini: bool = False
     # Il comando con cui lanciare la CLI di Sculta, risolto dal server
     # all'inizio del turno (``core/sculta.comando``). ``None`` = Sculta non
     # c'e' o e' spenta: lo schema non lo mostra e il tool rifiuta.
@@ -1156,9 +1161,12 @@ def tool_read_file(
         )
     if path.is_dir():
         return _err(f"'{filepath}' e' una cartella.", hint="Usa list_files.")
+    if is_image(filepath) and ctx.vede_immagini:
+        return immagini_mod.leggi_immagine(ctx, path, filepath)
     if _is_probably_binary(path):
         return _err(
-            f"'{filepath}' sembra un file binario e non e' leggibile come testo."
+            f"'{filepath}' sembra un file binario e non e' leggibile come testo.",
+            hint="Il modello in uso non legge le immagini." if is_image(filepath) else "",
         )
 
     try:
@@ -3425,7 +3433,8 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     NOTES_TOOL: {"action", "text", "ambito"},
     DELEGA_TOOL: {"compito"},
     WIKI_SEARCH_TOOL: {"progetto", "query"},
-    PREVIEW_TOOL: {"action", "path", "command", "port", "url_path", "wait_s"},
+    PREVIEW_TOOL: {"action", "path", "command", "port", "url_path", "wait_s",
+                   "width", "height"},
     ASK_USER_TOOL: {"question", "options", "allow_multiple"},
     WEB_SEARCH_TOOL: {"query", "max_results"},
     SCULTA_TOOL: {"action", "file", "script", "out", "scene", "view", "unit", "topic"},

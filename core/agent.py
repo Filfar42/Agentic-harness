@@ -1131,6 +1131,10 @@ class _Turno:
             return ""
         return progetto_mod.blocco_memoria(config, automatica=bool(self.memoria_progetto))
 
+    def _immagini_da(self) -> Any:
+        ctx = self.tool_ctx
+        return ctx.base if getattr(ctx, "vede_immagini", False) else None
+
     def _costruisci(self, step: int, blocco_piano: str,
                     messaggi: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
         tool_ctx = self.tool_ctx
@@ -1140,6 +1144,7 @@ class _Turno:
             env_header=self.env_header,
             strip_thinking=self.strip_thinking,
             images=self.images,
+            immagini_da=self._immagini_da(),
             budgets=self.budgets,
             # ``max_steps - step`` e non ``- step + 1``: e' quanti passi
             # restano *dopo* questo, cioe' quelli su cui puo' contare.
@@ -2705,6 +2710,7 @@ class _Turno:
             env_header=self.env_header,
             strip_thinking=self.strip_thinking,
             images=self.images,
+            immagini_da=self._immagini_da(),
             budgets=self.budgets,
             nota_comunicazione=False,
         )

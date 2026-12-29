@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import re
 import stat
+import threading
 import unicodedata
 from collections.abc import Iterable
 from pathlib import Path
@@ -81,7 +82,7 @@ def _files(cart: Path) -> list[tuple[float, int, Path]]:
     """File regolari diretti, senza seguire link o interrompersi su un errore."""
     files = []
     try:
-        for path in cart.glob("*.txt"):
+        for path in [*cart.glob("*.txt"), *cart.glob("img-*")]:
             try:
                 st = path.lstat()
                 if stat.S_ISREG(st.st_mode) and not path.is_junction():
@@ -109,6 +110,23 @@ def _prossimo_numero(cart: Path) -> int:
     return massimo + 1
 
 
+def _prepara(base: Path) -> Path | None:
+    """La cartella pronta per scriverci. Puo' sollevare ``OSError``."""
+    cart = _cartella_sicura(base)
+    if cart is None:
+        return None
+    cart.mkdir(parents=True, exist_ok=True)
+    # `*` in un .gitignore della cartella stessa: git la ignora per intero
+    # senza toccare il .gitignore del progetto, che e' roba dell'utente.
+    marker = cart / ".gitignore"
+    try:
+        with marker.open("x", encoding="utf-8") as stream:
+            stream.write("*\n")
+    except FileExistsError:
+        pass
+    return cart
+
+
 def deposita(base: Path, testo: str, *, etichetta: str, intestazione: str = "") -> str | None:
     """Scrive il testo intero e torna il percorso relativo, o ``None``.
 
@@ -123,18 +141,9 @@ def deposita(base: Path, testo: str, *, etichetta: str, intestazione: str = "") 
     if len(testo) > MAX_TESTO_CHARS:
         testo = testo[:MAX_TESTO_CHARS] + _TAGLIO
     try:
-        cart = _cartella_sicura(base)
+        cart = _prepara(base)
         if cart is None:
             return None
-        cart.mkdir(parents=True, exist_ok=True)
-        # `*` in un .gitignore della cartella stessa: git la ignora per intero
-        # senza toccare il .gitignore del progetto, che e' roba dell'utente.
-        marker = cart / ".gitignore"
-        try:
-            with marker.open("x", encoding="utf-8") as stream:
-                stream.write("*\n")
-        except FileExistsError:
-            pass
         corpo = f"# {intestazione}\n\n{testo}" if intestazione else testo
         # ``open(..., "x")`` e non ``write_text``: fra il calcolo del numero e
         # la scrittura ci puo' stare un altro turno -- ``RUNNERS`` li fa girare
@@ -155,6 +164,42 @@ def deposita(base: Path, testo: str, *, etichetta: str, intestazione: str = "") 
     except OSError:
         return None
     return f"{SCHEDARIO}/{nome}"
+
+
+_NOME_IMMAGINE = re.compile(r"img-[0-9a-f]{24}\.(?:png|jpg|gif|webp)")
+
+
+def deposita_immagine(base: Path, nome: str, dati: bytes) -> str | None:
+    """Una copia dell'immagine, col nome fatto dalla sua impronta.
+
+    Lo stesso contenuto ha lo stesso nome: se c'e' gia' non si riscrive.
+    """
+    if not _NOME_IMMAGINE.fullmatch(nome):
+        return None
+    try:
+        cart = _prepara(base)
+        if cart is None:
+            return None
+        path = cart / nome
+        if not (path.is_file() and path.stat().st_size == len(dati)):
+            # Un nome provvisorio diverso per ogni filo: due letture parallele
+            # della stessa immagine non devono scriversi addosso.
+            provvisorio = cart / f"{nome}.{threading.get_ident()}.tmp"
+            provvisorio.write_bytes(dati)
+            provvisorio.replace(path)
+    except OSError:
+        return None
+    return f"{SCHEDARIO}/{nome}"
+
+
+def percorso_immagine(base: Path, riferimento: str) -> Path | None:
+    """Il file di un riferimento prodotto da ``deposita_immagine``, se c'e'."""
+    cart = _cartella_sicura(base)
+    nome = str(riferimento or "").removeprefix(f"{SCHEDARIO}/")
+    if cart is None or not _NOME_IMMAGINE.fullmatch(nome):
+        return None
+    path = cart / nome
+    return path if path.is_file() and not path.is_symlink() else None
 
 
 def pota(

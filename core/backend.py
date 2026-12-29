@@ -16,6 +16,7 @@ per vLLM, llama.cpp server, LM Studio o qualunque endpoint compatibile.
 
 from __future__ import annotations
 
+import base64
 import json
 import math
 import random
@@ -716,6 +717,67 @@ def messaggi_per_il_filo(messages: Sequence[dict[str, Any]]) -> list[dict[str, A
     return out
 
 
+def tipo_mime(b64: str) -> str:
+    """Il tipo di un'immagine gia' in base64, dai primi byte."""
+    try:
+        testa = base64.b64decode(b64[:32])
+    except ValueError:
+        testa = b""
+    for firma, tipo in ((b"\xff\xd8\xff", "image/jpeg"), (b"GIF8", "image/gif"),
+                        (b"RIFF", "image/webp"), (b"BM", "image/bmp")):
+        if testa.startswith(firma):
+            return tipo
+    return "image/png"
+
+
+def con_immagini_openai(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``images`` (base64) nel dialetto OpenAI: parti ``image_url`` nel contenuto.
+
+    Vale per gli allegati dell'utente e per i risultati dei tool. Senza questa
+    conversione il campo ``images`` partiva cosi' com'era e il server lo
+    ignorava: il modello non riceveva nessuna immagine e nessuno lo diceva.
+    """
+    if not any(m.get("images") for m in messages):
+        return messages
+    out: list[dict[str, Any]] = []
+    for msg in messages:
+        if not msg.get("images"):
+            out.append(msg)
+            continue
+        nuovo = {k: v for k, v in msg.items() if k != "images"}
+        nuovo["content"] = [
+            {"type": "text", "text": str(msg.get("content") or "")},
+            *({"type": "image_url",
+               "image_url": {"url": f"data:{tipo_mime(img)};base64,{img}"}}
+              for img in msg["images"]),
+        ]
+        out.append(nuovo)
+    return out
+
+
+_PARLA_DI_IMMAGINI = re.compile(r"image|vision|multimodal|media type|decode", re.I)
+
+
+def immagini_rifiutate(status: int, body: str, messages: list[dict[str, Any]]) -> bool:
+    """Il server ha respinto la richiesta per colpa di un'immagine?"""
+    return (
+        status in (400, 413, 415, 422, 500)
+        and any(m.get("images") for m in messages)
+        and bool(_PARLA_DI_IMMAGINI.search(str(body or "")))
+    )
+
+
+def senza_immagini(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """La stessa conversazione, con una riga al posto delle immagini."""
+    nota = "\n[Il server del modello ha rifiutato le immagini di questo messaggio.]"
+    return [
+        {**{k: v for k, v in m.items() if k != "images"},
+         "content": str(m.get("content") or "") + nota}
+        if m.get("images") else m
+        for m in messages
+    ]
+
+
 def to_ollama_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Converte i messaggi in formato OpenAI nel dialetto di ``/api/chat``.
 
@@ -735,9 +797,24 @@ def to_ollama_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     out: list[dict[str, Any]] = []
     system_parts: list[str] = []
+    # Le immagini dei tool: in un messaggio ``user`` dopo il gruppo dei
+    # risultati, perche' molti template le leggono solo da li'.
+    viste: list[str] = []
+
+    def consegna_viste() -> None:
+        if viste:
+            out.append({
+                "role": "user",
+                "content": f"{PREFISSO_NOTA_HARNESS} Le immagini aperte dai tool qui sopra, "
+                           "nello stesso ordine.",
+                "images": list(viste),
+            })
+            viste.clear()
 
     for msg in messages:
         role = msg.get("role")
+        if role != "tool":
+            consegna_viste()
 
         if role == "system":
             text = str(msg.get("content") or "").strip()
@@ -753,6 +830,7 @@ def to_ollama_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "content": str(msg.get("content", "")),
                 }
             )
+            viste.extend(msg.get("images") or ())
             continue
 
         converted: dict[str, Any] = {
@@ -787,6 +865,7 @@ def to_ollama_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     }
                 )
         out.append(converted)
+    consegna_viste()
 
     if system_parts:
         out.insert(0, {"role": "system", "content": "\n\n".join(system_parts)})
@@ -1683,7 +1762,7 @@ class OpenAICompatBackend:
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "model": params.model,
-            "messages": messaggi_per_il_filo(messages),
+            "messages": con_immagini_openai(messaggi_per_il_filo(messages)),
             "temperature": params.temperature,
             "top_p": params.top_p,
             "max_tokens": params.max_tokens,
@@ -1715,6 +1794,7 @@ class OpenAICompatBackend:
         """
         livelli_imparati = False
         risposta_ristretta = False
+        immagini_tolte = False
         while True:
             payload = self._payload(messages, tools, params, id_slot)
             try:
@@ -1723,6 +1803,12 @@ class OpenAICompatBackend:
             except _HTTPFailure as exc:
                 if not livelli_imparati and self._impara_livelli(params, payload, exc.body):
                     livelli_imparati = True
+                    continue
+                # Un'immagine che il server non accetta resta in cronologia:
+                # senza questa uscita ogni richiesta successiva fallirebbe.
+                if not immagini_tolte and immagini_rifiutate(exc.status, exc.body, messages):
+                    immagini_tolte = True
+                    messages = senza_immagini(messages)
                     continue
                 # Prompt + risposta massima oltre la finestra: il server lo
                 # rifiuta prima di generare e dice quanto resta. Si riprova
@@ -2015,6 +2101,14 @@ class LlamaCppBackend(OpenAICompatBackend):
         template = str(self.props().get("chat_template", ""))
         if template:
             return True if "tools" in template.lower() else None
+        return None
+
+    def supports_vision(self, model: str) -> bool | None:  # noqa: ARG002
+        """``modalities.vision`` di ``/props``: lo dichiarano sia llama-server
+        sia Basalt, e dice se il server e' stato **avviato** con le immagini."""
+        modalita = self.props().get("modalities")
+        if isinstance(modalita, dict) and isinstance(modalita.get("vision"), bool):
+            return modalita["vision"]
         return None
 
     def supports_thinking(self, model: str) -> bool | None:  # noqa: ARG002

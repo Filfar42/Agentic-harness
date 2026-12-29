@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from ..config import Budgets
@@ -18,6 +19,7 @@ from ..evidenze import mostra_registro
 from ..context import compact_result
 from ..jsonsafe import JsonBoundaryError, loads_object
 from ..textutils import estimate_tokens, strip_think
+from ..strumenti import immagini as immagini_mod
 from ..strumenti.nomi import ASK_USER_TOOL
 
 
@@ -372,6 +374,39 @@ def copie_superate(
     return superate
 
 
+# Immagini aperte dai tool: se ne tengono fra 4 e 7. Un tetto fisso a 4
+# toglierebbe la piu' vecchia a ogni immagine nuova, cioe' riscriverebbe un
+# messaggio in mezzo alla cronologia (e il KV cache) ogni volta; a blocchi
+# succede una volta ogni quattro.
+IMMAGINI_DEI_TOOL = 4
+
+
+def _immagini_dei_tool(
+    ui_messages: Sequence[dict[str, Any]], posizioni: Sequence[int],
+    base: str | Path | None,
+) -> dict[int, list[str]]:
+    """Le immagini da allegare a ogni risultato di tool ancora integrale.
+
+    Un risultato con piu' immagini le porta tutte o nessuna: il suo testo le
+    dichiara allegate insieme.
+    """
+    if base is None:
+        return {}
+    citate = [
+        (pos, rif) for pos in posizioni for rif in immagini_mod.riferimenti(ui_messages[pos])
+    ]
+    fuori = max(0, len(citate) // IMMAGINI_DEI_TOOL - 1) * IMMAGINI_DEI_TOOL
+    escluse = {pos for pos, _ in citate[:fuori]} - {pos for pos, _ in citate[fuori:]}
+    esito: dict[int, list[str]] = {}
+    for pos, rif in citate:
+        if pos in escluse:
+            continue
+        immagine = immagini_mod.carica(base, rif)
+        if immagine:
+            esito.setdefault(pos, []).append(immagine)
+    return esito
+
+
 def build_api_messages(
     ui_messages: Sequence[dict[str, Any]],
     *,
@@ -392,6 +427,7 @@ def build_api_messages(
     verifiche_block: str = "",
     avanzamento_block: str = "",
     nota_comunicazione: bool = True,
+    immagini_da: str | Path | None = None,
 ) -> list[dict[str, Any]]:
     """Costruisce l'array da inviare al modello a partire dal log della UI.
 
@@ -404,6 +440,9 @@ def build_api_messages(
     messaggio **visibile** dell'utente: i solleciti che l'harness accoda sono
     nascosti e non devono portarsi dietro le immagini, o l'agente le rivedrebbe
     ad ogni passo come se fossero nuove.
+
+    ``immagini_da`` e' il workspace da cui allegare le immagini aperte dai tool
+    (vedi ``core/strumenti/immagini.py``); ``None`` se il modello non le vede.
     """
     budgets = budgets or Budgets()
     api: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}]
@@ -466,6 +505,8 @@ def build_api_messages(
             if failure.get("error_code") == "invalid_json":
                 invalid_json_ids.add(str(message.get("tool_call_id") or ""))
 
+    da_allegare = _immagini_dei_tool(ui_messages, sorted(recent_tools), immagini_da)
+
     for idx, msg in enumerate(ui_messages):
         role = msg.get("role")
 
@@ -512,6 +553,14 @@ def build_api_messages(
                 api.append(entry)
 
         elif role == "tool":
+            contenuto = str(msg.get("content", ""))
+            allegate = da_allegare.get(idx, [])
+            if not allegate and immagini_mod.ALLEGATA in contenuto and (
+                msg.get("name") in immagini_mod.TOOL_CON_IMMAGINI
+            ):
+                contenuto = contenuto.replace(
+                    immagini_mod.ALLEGATA, immagini_mod.NON_ALLEGATA
+                )
             api.append(
                 {
                     "role": "tool",
@@ -520,13 +569,14 @@ def build_api_messages(
                     # Una risposta umana e' un requisito, anche quando viaggia
                     # come risultato di ask_user_question. Non la riduciamo
                     # insieme ai log dei tool quando diventa meno recente.
-                    "content": str(msg.get("content", ""))
+                    "content": contenuto
                     if msg.get("answered") and msg.get("name") == ASK_USER_TOOL
                     else _compact_tool_result(
-                        str(msg.get("content", "")),
+                        contenuto,
                         full=idx in recent_tools,
                         budgets=budgets,
                     ),
+                    **({"images": allegate} if allegate else {}),
                 }
             )
 

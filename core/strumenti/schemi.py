@@ -984,11 +984,58 @@ SCRIPT_TOOLS: list[dict[str, Any]] = [
 # Il perimetro vero -- spento vuol dire inutilizzabile -- lo tiene
 # ``ToolContext.web_search_enabled`` dentro ``tool_web_search``, che e' il
 # posto dove un permesso si controlla.
+# Le immagini, solo per un modello che le vede: il server passa gli schemi da
+# qui (``AppState.tools_schema``). Per gli altri il testo resta quello di prima.
+_FRASI_IMMAGINI = {
+    "read_file": " Apre anche le immagini (PNG, JPEG, GIF, WebP): le vedi davvero.",
+    "read_files": " Apre anche le immagini (PNG, JPEG, GIF, WebP): le vedi davvero.",
+    PREVIEW_TOOL: (
+        " action='schermata' ti fa VEDERE la pagina o l'app com'e' sullo schermo "
+        "dell'utente: senza altro fotografa quello che c'e' nel pannello, con "
+        "path una pagina .html o .svg, con port e url_path un'app avviata. "
+        "Usala dopo aver cambiato qualcosa che si vede, prima di dire che e' a posto."
+    ),
+}
+_PARAMETRI_SCHERMATA = {
+    "width": {
+        "type": "integer",
+        "description": "Solo per action='schermata': larghezza in pixel (1280; 390 per un telefono).",
+    },
+    "height": {
+        "type": "integer",
+        "description": "Solo per action='schermata': altezza in pixel (800).",
+    },
+}
+
+
+def con_immagini(schema: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Gli stessi tool per un modello che vede. Non modifica quelli ricevuti."""
+    out: list[dict[str, Any]] = []
+    for tool in schema:
+        fn = tool["function"]
+        frase = _FRASI_IMMAGINI.get(fn["name"])
+        if not frase:
+            out.append(tool)
+            continue
+        fn = {**fn, "description": fn["description"] + frase}
+        if fn["name"] == PREVIEW_TOOL:
+            proprieta = dict(fn["parameters"]["properties"])
+            azione = proprieta["action"]
+            proprieta["action"] = {**azione, "enum": [*azione["enum"], "schermata"]}
+            fn["parameters"] = {
+                **fn["parameters"], "properties": {**proprieta, **_PARAMETRI_SCHERMATA},
+            }
+        out.append({**tool, "function": fn})
+    return out
+
+
 _TOOL_PARAMETER_SCHEMAS = {
     tool["function"]["name"]: tool["function"]["parameters"]
-    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS)
+    for tool in (*con_immagini(TOOLS_SCHEMA), *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS)
 }
-for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
+for _parameters in (
+    *_TOOL_PARAMETER_SCHEMAS.values(), *(t["function"]["parameters"] for t in TOOLS_SCHEMA),
+):
     _parameters["additionalProperties"] = False
 for _tool_name, _field_name, _minimum, _maximum in (
     ("list_files", "depth", 1, 4),
@@ -1001,6 +1048,8 @@ for _tool_name, _field_name, _minimum, _maximum in (
     ("processo", "attesa_sec", 0, 30),
     (PREVIEW_TOOL, "port", 1, 65535),
     (PREVIEW_TOOL, "wait_s", 1, 60),
+    (PREVIEW_TOOL, "width", 320, 1920),
+    (PREVIEW_TOOL, "height", 240, 4000),
     (WEB_SEARCH_TOOL, "max_results", 1, 10),
 ):
     _TOOL_PARAMETER_SCHEMAS[_tool_name]["properties"][_field_name].update(
