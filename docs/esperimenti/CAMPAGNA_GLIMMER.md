@@ -82,3 +82,16 @@ python scripts/prova_campagna.py stesura  --api http://HOST:8090 --image IMMAGIN
 ```
 
 Si possono interrompere e riprendere. `--riepilogo` rilegge i risultati, `--a-secco` controlla gli stati senza modello.
+
+## Esiti
+
+### Prova 1, 29/12/2026, 12:44-13:23, commit 3114642: GO alla conferma
+
+16 coppie, nessuna caduta. Mediana dei rapporti `reso`/`ora`: token 0,31, tempo fino alla stesura 0,19. Casi falliti: 5 coppie migliorate, 3 peggiorate, 8 pari. Stesure piene 8 -> 9. Quota media di casi falliti 0,068 -> 0,129.
+
+La media peggiora per due crolli:
+
+- `prestito_C`: 1173 -> 5 su 1173. Un nome non definito (`events`) fa fallire quasi ogni chiamata.
+- `dif/3_interprete`: 55 -> 12 su 112. Il programma stampa anche la propria rappresentazione. La guardia di sintassi ha rifiutato tre stesure intere di circa 20.000 token l'una per una riga sbagliata (`return yield from`): il file rifiutato non resta sul disco e Glimmer lo riscrive da capo. Il contesto ha superato la soglia ed e' stato riassunto a meta' lavoro.
+
+Tutti e due i difetti compaiono eseguendo il modulo, cosa che una prima stesura per costruzione non fa. La conferma su turni interi deve dire se vengono corretti, e deve contare quante volte scatta il riassunto.
