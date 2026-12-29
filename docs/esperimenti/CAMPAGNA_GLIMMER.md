@@ -126,3 +126,29 @@ Un primo avvio alle 13:26 e' stato scartato dopo 7 lavori: lo script lasciava al
 `alto` finisce i 10 passi senza una conclusione in 7 riletture. Vero vuol dire che l'ingresso del rilievo da' un risultato sbagliato sulla consegna e giusto sul riferimento. Rilievi falsi di `ora`: due su `interprete`, uno su `3_lavori`, due su `2_magazzino` (il riferimento si comporta allo stesso modo o e' piu' lento). Di `alto`: `=Ab1` in `3_foglio`, `giorni=[]` in `2_difetti`, il tempo in `2_magazzino`.
 
 Non previsto: anche al livello minimo una rilettura da capo trova un difetto vero in meta' dei lavori gia' consegnati, compreso un errore grave (`foglio`, valori vecchi in memoria). Quei turni avevano gia' avuto un revisore. I bracci insieme arrivano a 7 lavori su 12.
+
+### Prova 3, 29/12/2026, 14:27-16:10, commit e5a0380: NO-GO per tutti e due i bracci
+
+24 stesure, una replica, nessuna caduta e nessuna risposta tagliata. Casi giusti su totale:
+
+| Compito | `ora` | `massimo` | `meta` |
+|---|---|---|---|
+| `foglio` | 461/465 | 216/465 | 136/465 |
+| `lavori` | 30/36 | 30/36 | 35/36 |
+| `regex` | 1538/1647 | 1054/1647 | 380/1647 |
+| `borsa` | 487/531 | **531/531** | 282/531 |
+| `versioni` | 4630/4766 | **4766/4766** | 4756/4766 |
+| `orari` | **1191/1191** | 1152/1191 | **1191/1191** |
+| `agenda` | **644/644** | **644/644** | 294/644 |
+| `classifica` | **1261/1261** | **1261/1261** | **1261/1261** |
+
+| Contro `ora` | `massimo` | `meta` |
+|---|---|---|
+| Migliorate / peggiorate / pari | 2 / 3 / 3 | 2 / 4 / 2 |
+| Stesure piene (`ora` 3) | 4 | 2 |
+| Quota media di casi falliti (`ora` 0,044) | 0,137 | 0,315 |
+| Tempo e token, mediana dei rapporti | 1,16 e 1,18 | 1,03 e 0,97 |
+
+Il criterio per una seconda replica era migliorate meno peggiorate almeno 3: `massimo` fa -1, `meta` -2. Livello e campionamento restano quelli di oggi.
+
+`massimo` ha una stesura piena in piu', quindi con otto coppie non si puo' dire che sia peggiore: si puo' dire che non mostra il vantaggio che serviva. I crolli hanno spesso una causa sola: in `regex.meta` 641 casi falliscono perche' il programma chiama un metodo mai scritto (`_parse_scoped_group`), in `versioni.ora` tutti i 136 vengono dallo stesso confronto fra tipi diversi. Sono difetti che si vedono alla prima esecuzione, che in questa prova non c'e'.
