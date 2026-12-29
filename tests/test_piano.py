@@ -28,7 +28,7 @@ import tests.test_agent_loop as fake
 from core import agent as agent_mod
 from core.backend import OllamaBackend
 from core.config import GenParams
-from core.plan import DOING, DONE, Plan, PlanError, render_block, render_summary
+from core.plan import DOING, DONE, MAX_NOTE_CHARS, TAGLIO_NOTA, Plan, PlanError, render_block, render_summary
 from core.textutils import chars_for_tokens
 from core.tools import PLAN_TOOL, TOOLS_SCHEMA, ToolContext, dispatch
 from core.verifiche import RegistroVerifiche
@@ -334,6 +334,31 @@ def test_il_tool_avvisa_chi_ascolta_quando_il_piano_cambia(tmp_path):
     ctx.on_plan_changed = lambda p: visto.append(len(p.steps))
     dispatch(ctx, PLAN_TOOL, {"action": "set", "steps": ["a", "b"]})
     assert visto == [2]
+
+
+@pytest.mark.parametrize("action", ["complete", "skip"])
+def test_una_nota_lunga_arriva_intera(tmp_path, action):
+    """Fino al 30/12/2026 si fermava a 200 caratteri senza dirlo a nessuno."""
+    nota = "strada scartata: " + "x" * 600 + " FINE"
+    ctx = ToolContext(workspace=str(tmp_path), plan=piano("uno", "due"))
+    esito = json.loads(dispatch(ctx, PLAN_TOOL, {"action": action, "step_id": "1", "note": nota}))
+    assert ctx.plan.get("1").note == nota
+    assert nota in render_block(ctx.plan)
+    assert "avvisi" not in esito
+    assert Plan.from_list(ctx.plan.to_list()).get("1").note == nota
+
+
+def test_una_nota_oltre_il_tetto_si_taglia_e_si_dice(tmp_path):
+    ctx = ToolContext(workspace=str(tmp_path), plan=piano("uno", "due"))
+    esito = json.loads(dispatch(
+        ctx, PLAN_TOOL, {"action": "complete", "step_id": "1", "note": "y" * (MAX_NOTE_CHARS + 1)}))
+    nota = ctx.plan.get("1").note
+    assert len(nota) <= MAX_NOTE_CHARS and nota.endswith(TAGLIO_NOTA)
+    assert str(MAX_NOTE_CHARS) in esito["avvisi"][0]
+    # Il taglio non si ripete riaprendo la sessione, e la correzione proposta funziona.
+    assert Plan.from_list(ctx.plan.to_list()).get("1").note == nota
+    dispatch(ctx, PLAN_TOOL, {"action": "complete", "step_id": "1", "note": "corta"})
+    assert ctx.plan.get("1").note == "corta"
 
 
 def test_un_errore_del_piano_non_avvisa_nessuno(tmp_path):

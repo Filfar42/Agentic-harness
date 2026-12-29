@@ -98,7 +98,25 @@ def pulisci_testo(text: str) -> str:
     # spogliarlo fino all'osso nasconderebbe che l'ha scritto cosi'.
     testo = _NUMERAZIONE.sub("", testo, count=1).strip()
     return testo[:MAX_TEXT_CHARS]
-MAX_NOTE_CHARS = 200
+
+
+# La nota di chiusura e' cio' che resta al modello di un punto finito. Fino al
+# 30/12/2026 il tetto era 200 e tagliava in silenzio: nelle sessioni vere di
+# glimmer 27 note su 51 lo superavano (la piu' lunga 617 caratteri) e il 30% del
+# testo andava perso. Il blocco di coda mostra solo gli ultimi
+# ``CLOSED_IN_BLOCK`` punti chiusi, quindi il costo resta limitato.
+MAX_NOTE_CHARS = 1000
+TAGLIO_NOTA = " […tagliata]"
+
+
+def pulisci_nota(note: Any) -> str:
+    """La nota di un punto. Se supera il tetto, il taglio si vede."""
+    testo = str(note or "").strip()
+    if len(testo) <= MAX_NOTE_CHARS:
+        return testo
+    return testo[: MAX_NOTE_CHARS - len(TAGLIO_NOTA)].rstrip() + TAGLIO_NOTA
+
+
 # Registro delle ipotesi di un punto di diagnosi. Poche righe e corte: e' il
 # posto dove il ragionamento di debugging sopravvive fra un passo e l'altro
 # (il pensiero viene scartato ad ogni turno), non un diario.
@@ -223,7 +241,7 @@ class Plan:
                         id=str(raw.get("id") or len(steps) + 1),
                         text=text,
                         status=status if status in STATUSES else TODO,
-                        note=str(raw.get("note") or "")[:MAX_NOTE_CHARS],
+                        note=pulisci_nota(raw.get("note")),
                         tipo=normalizza_tipo(raw.get("tipo")),
                         ipotesi=[
                             str(x)[:MAX_IPOTESI_CHARS]
@@ -439,13 +457,13 @@ class Plan:
     def complete(self, step_id: str, note: str = "") -> PlanStep:
         step = self._require(step_id)
         step.status = DONE
-        step.note = str(note or "").strip()[:MAX_NOTE_CHARS]
+        step.note = pulisci_nota(note)
         return step
 
     def skip(self, step_id: str, note: str = "") -> PlanStep:
         step = self._require(step_id)
         step.status = SKIPPED
-        step.note = str(note or "").strip()[:MAX_NOTE_CHARS]
+        step.note = pulisci_nota(note)
         return step
 
     def avanza(self) -> PlanStep | None:
