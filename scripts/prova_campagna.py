@@ -5,6 +5,7 @@
 ``gemello``   da uno stato registrato, subito prima della prima stesura: lo stesso
               passo con e senza il ragionamento gia' fatto.
 ``revisore``  lo stesso lavoro consegnato, riletto a due livelli di ragionamento.
+              Con ``--dati conferma=CARTELLA`` rilegge i lavori nuovi della prova 5.
 ``stesura``   dalla richiesta alla prima stesura, con livelli e campionamenti diversi.
 
 Una richiesta alla volta (il server ha uno slot), ogni corsa in un processo suo,
@@ -70,7 +71,23 @@ COMPITI = ["foglio", "lavori", "regex", "borsa", "versioni", "orari", "agenda", 
 
 
 def compito_di(corsa: str) -> str:
-    return next(p for p in corsa.split("_") if p in controlla.MODULI)
+    return next(p for p in corsa.split(".")[0].split("_") if p in controlla.MODULI)
+
+
+def nuove(cartella: Path) -> list[tuple[str, str]]:
+    """I lavori della prova 5: due bracci della conferma, e se quelli sbagliati sono
+    meno di dieci anche i lavori sbagliati degli altri due."""
+    def sbagliato(corsa: str) -> bool:
+        return not all(e["ok"] for e in json.loads((cartella / corsa / "giudizio.json").read_text(encoding="utf-8")))
+
+    def consegnati(bracci: tuple[str, ...]) -> list[str]:
+        corse = sorted(d.name for d in cartella.iterdir() if d.name.split(".")[-1] in bracci)
+        return [c for c in corse if (cartella / c / "consegna" / controlla.MODULI[compito_di(c)]).is_file()]
+
+    scelti = consegnati(("oggi", "leggero_senza_invito"))
+    if sum(map(sbagliato, scelti)) < 10:
+        scelti += [c for c in consegnati(("oggi_senza_invito", "leggero")) if sbagliato(c)]
+    return [("conferma", c) for c in scelti]
 
 
 def prefisso(messaggi: list[dict[str, Any]], modulo: str) -> list[dict[str, Any]]:
@@ -154,7 +171,8 @@ def voci(a: argparse.Namespace) -> list[str]:
     if a.prova == "stesura":
         tutte = [f"{r}/{r}_{c}" for r in range(1, a.rip + 1) for c in COMPITI]
     else:
-        tutte = [f"{r}/{c}" for r, c in (STATI if a.prova == "gemello" else CONSEGNE)]
+        consegne = nuove(a.dati["conferma"]) if "conferma" in a.dati else CONSEGNE
+        tutte = [f"{r}/{c}" for r, c in (STATI if a.prova == "gemello" else consegne)]
     return [v for v in tutte if not a.solo or v in a.solo or v.split("/")[1] in a.solo]
 
 

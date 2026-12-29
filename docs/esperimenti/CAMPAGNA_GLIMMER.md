@@ -225,4 +225,11 @@ Scritta il 29/12/2026 alle 19:50, con la conferma appena partita e nessun suo ri
 | **Glimmer `high`, si prepara nell'harness** | le stesse soglie, e almeno due lavori piu' di Mistral |
 | **Resta il revisore di oggi** | il resto |
 
-Se i lavori sbagliati sono meno di 10 si aggiungono quelli degli altri due bracci. Trovare non basta: chi passa si prova poi dentro turni interi, perche' il guadagno c'e' solo se l'autore corregge.
+Se i lavori sbagliati sono meno di 10 si aggiungono quelli, cioe' i soli lavori sbagliati, degli altri due bracci (precisato alle 22:50, a conferma in corso e senza aver confrontato i bracci). Trovare non basta: chi passa si prova poi dentro turni interi, perche' il guadagno c'e' solo se l'autore corregge.
+
+**Avvio.** Automatico, approvato da Filfar il 29/12 alle 22:44: parte solo se la conferma ha chiuso con FINE, senza turni non validi e con 48 turni finiti e giudicati. Prima tutte le riletture di Mistral, poi quelle di Glimmer, con le impostazioni dell'esame del 29/12:
+
+```bash
+python scripts/prova_campagna.py revisore --api http://HOST:8090 --image IMMAGINE --out CARTELLA --dati conferma=CONFERMA --bracci ora --modello Mistral-5-Nano --imposta temperature=1.0 top_p=1.0 top_k=0 num_ctx=131072
+python scripts/prova_campagna.py revisore --api http://HOST:8090 --image IMMAGINE --out CARTELLA --dati conferma=CONFERMA --bracci alto
+```
