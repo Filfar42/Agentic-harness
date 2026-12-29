@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import inspect
 import json
 import os
 import re
@@ -29,7 +28,7 @@ from typing import Any
 QUI = Path(__file__).resolve().parent
 sys.path[:0] = [str(QUI), str(QUI / "compiti_difficili")]
 import controlla  # noqa: E402
-from ab_affidabilita import IMPOSTAZIONI, SENZA, libero  # noqa: E402
+from ab_affidabilita import IMPOSTAZIONI, SENZA, accettate, libero  # noqa: E402
 
 # Come le impostazioni dell'utente; il tempo e' un tetto dell'esperimento.
 MAX_PASSI = 500
@@ -37,7 +36,8 @@ MAX_SECONDI = int(os.environ.get("MAX_SECONDI", "3600"))
 
 
 # I bracci di E1 (docs/esperimenti/E1_REGOLE_E_PROGRAMMA_VERO.md). Stesso codice:
-# cambia solo quello che c'e' scritto qui. "C" e' il comportamento di sempre.
+# cambia solo quello che c'e' scritto qui. "A" e' il comportamento di sempre; "C"
+# misura il controllo per regole, tolto il 29/12/2026: vuole --repo sul commit 2a92353.
 FRASE = "Se esiste un programma di riferimento, confrontalo con ingressi generati; prova ogni regola scritta."
 BRACCI: dict[str, dict[str, Any]] = {
     "A": {"regole": False}, "B": {"regole": False, "frase": FRASE}, "C": {"regole": True},
@@ -68,7 +68,7 @@ def taglia_per_il_revisore(revisore: Any, caratteri: int) -> None:
 
 
 def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
-          partenza: Path | None = None, richiesta: str = "", braccio: str = "C") -> None:
+          partenza: Path | None = None, richiesta: str = "", braccio: str = "A") -> None:
     scelta = BRACCI[braccio]
     sys.path.insert(0, str(repo))
     import core
@@ -79,6 +79,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
     from server.stato import AppState
 
     assert Path(core.__file__).resolve().is_relative_to(repo.resolve())
+    if scelta["regole"] and not accettate(agent.run_turn, controllo_regole=True):
+        raise SystemExit("Questo codice non ha il controllo per regole: il braccio C vuole --repo sul commit 2a92353.")
     origine = QUI / "compiti_difficili" / compito
     state = AppState()
     state.memories = []
@@ -96,8 +98,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
         nomi = [t["function"]["name"] for t in schema]
         ctx = tools.ToolContext(
             workspace=str(ws), sandbox="docker", docker_image=immagine, sandbox_network=False,
-            timeout_s=60, tool_consentiti=frozenset(nomi), controprove_automatiche=True,
-            soglia_background_s=attesa.SOGLIA_S,
+            timeout_s=60, tool_consentiti=frozenset(nomi),
+            soglia_background_s=attesa.SOGLIA_S, **accettate(tools.ToolContext, controprove_automatiche=True),
         )
         messaggi: list[dict[str, Any]] = [
             {"role": "user", "content": richiesta or (origine / "richiesta.md").read_text(encoding="utf-8")}]
@@ -124,10 +126,9 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
                 ui_messages=messaggi,
                 system_prompt=prompt,
                 env_header=prompts.build_env_header(str(ws), tool_names=nomi, sandbox="docker"),
-                max_steps=MAX_PASSI, profilo="capace", revisore=True, livello_pensiero_fisso=True,
+                max_steps=MAX_PASSI, profilo="capace", revisore=True,
                 compact_max_tokens=98304, plan_gate=False, auto_preview=False, libreria_attiva=False,
-                # I bracci di prima del 23/12/2026 non hanno questo interruttore.
-                **({"controllo_regole": scelta["regole"]} if "controllo_regole" in inspect.signature(agent.run_turn).parameters else {}),
+                **accettate(agent.run_turn, livello_pensiero_fisso=True, controllo_regole=scelta["regole"]),
                 memoria_progetto=False, should_stop=lambda: time.perf_counter() - inizio > MAX_SECONDI,
             ):
                 if isinstance(ev, eventi.StepStarted):
@@ -205,7 +206,7 @@ def main() -> int:
     ap.add_argument("--compiti", nargs="+", default=list(controlla.MODULI))
     ap.add_argument("--riepilogo", action="store_true")
     ap.add_argument("--figlio", help=argparse.SUPPRESS)
-    ap.add_argument("--braccio", choices=list(BRACCI), default="C", help=argparse.SUPPRESS)
+    ap.add_argument("--braccio", choices=list(BRACCI), default="A", help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.figlio:
         turno(a.repo, a.figlio, a.api, a.image, a.out, braccio=a.braccio)

@@ -238,17 +238,6 @@ const IMP_SEZIONI = [
               + 'la goccia del pensiero sotto la chat.',
             cerca: 'native_think thinking pensiero ragionamento reasoning livello effort',
           },
-          {
-            k: 'think_watchdog', tipo: 'interruttore', etichetta: 'Regia del pensiero',
-            // Il budget per tipo di punto conta solo dove il pensiero si puo'
-            // chiudere continuando (Ollama): dove l'unico taglio lo butta, la
-            // soglia non scende mai sotto il 55% storico (``WATCHDOG_RATIO``).
-            descr: 'Tiene il ragionamento proporzionato al lavoro: poco per eseguire, di più per '
-              + 'progettare o cercare un errore. Con Ollama, superato il budget, il pensiero si chiude e '
-              + 'il modello passa all\'azione; con gli altri server si interrompe solo quello che supera '
-              + 'anche il 55% della lunghezza massima di una risposta, e il passo si rifà.',
-            cerca: 'think_watchdog watchdog budget overthinking pensiero lungo interrompi',
-          },
         ],
       },
       {
@@ -309,7 +298,7 @@ const IMP_SEZIONI = [
   },
   {
     id: 'comportamento', gruppoNav: 'Agente', icona: 'comportamento', titolo: 'Comportamento',
-    descr: 'Le reti di sicurezza del ciclo: piano, avanzamento, esplorazioni.',
+    descr: 'Quanto l\'harness guida il modello e quando si ferma a mostrarti il piano.',
     blocchi: [
       {
         titolo: 'Profilo',
@@ -321,77 +310,9 @@ const IMP_SEZIONI = [
               + 'che proteggono il disco e il lavoro (comandi pericolosi, file mai letti, test del '
               + 'codice nuovo, giri a vuoto) e spegne le altre: conta come verifica solo un test, un '
               + 'lint o una build, non interrompe il ragionamento lungo, non chiede il piano e non '
-              + 'contesta un "fatto" senza scritture. Per modelli come Qwen4.',
+              + 'contesta un "fatto" senza scritture. In più tiene fisso il livello di ragionamento, fa '
+              + 'rileggere il codice finito a un revisore e può affidare pezzi di lavoro a un aiutante.',
             cerca: 'profilo_agente profilo capace guidato reti solleciti nudge',
-          },
-          {
-            k: 'tool_script', tipo: 'interruttore', etichetta: 'Script con i tool dentro',
-            descr: 'Il modello può scrivere un programma Python che legge, cerca, modifica ed esegue '
-              + 'comandi in una chiamata sola, nella sandbox. Nel contesto torna solo quello che '
-              + 'stampa: utile per le modifiche ripetute su tanti file.',
-            cerca: 'tool_script script macro programmatic tool calling codice',
-          },
-          {
-            k: 'revisore', tipo: 'interruttore', etichetta: 'Revisore dei casi limite',
-            descr: 'Solo nel profilo capace. Quando il modello sta per chiudere con codice scritto e '
-              + 'test verdi, un secondo agente che non ha visto la conversazione scrive prove dei '
-              + 'casi limite in .analisi/ e le esegue; se qualcuna fallisce, il modello la riceve.',
-            cerca: 'revisore revisione casi limite edge case test',
-          },
-          {
-            k: 'controllo_regole', tipo: 'interruttore', etichetta: 'Regole della richiesta senza test',
-            descr: 'Solo nel profilo capace. Prima di chiudere, una seconda lettura elenca le regole '
-              + 'della richiesta che nessun test prova e il modello le copre. Se la richiesta dice '
-              + '"identico a X" e X è nella sandbox, i valori attesi si chiedono a X.',
-            cerca: 'controllo_regole regole richiesta test copertura riferimento confronto',
-          },
-          {
-            k: 'strumenti_ricchi', tipo: 'interruttore', etichetta: 'Processi in background e indice dei simboli',
-            descr: 'Due tool in più: processo (server e worker con un nome, fino a 4, con il loro log) '
-              + 'e simboli (dove è definita una funzione, chi la usa, cosa c\'è in un file).',
-            cerca: 'strumenti_ricchi processo background server simboli definizione usi',
-          },
-          {
-            k: 'diagnostica_scritture', tipo: 'interruttore', etichetta: 'Diagnostica dopo le scritture',
-            descr: 'Dopo ogni file .py scritto, ruff controlla sintassi e nomi non definiti e il '
-              + 'risultato arriva al modello insieme all\'esito. Tace se ruff non è installato.',
-            cerca: 'diagnostica ruff lint nomi non definiti scritture',
-          },
-          {
-            k: 'comandi_in_background', tipo: 'interruttore', etichetta: 'Comandi lunghi in background',
-            descr: 'Se un comando o un test dura più di 8 secondi il modello non lo aspetta: '
-              + 'prosegue con altro lavoro e l\'esito gli arriva come notifica appena finisce. '
-              + 'Prima di chiudere il turno o un punto del piano l\'harness aspetta comunque.',
-            cerca: 'background attesa comandi test notifica paralleli asincrono',
-          },
-          {
-            k: 'prova_patch', tipo: 'interruttore', etichetta: 'Confronto di patch in Docker',
-            descr: 'Solo con la sandbox Docker. Un tool in più, prova_patch: il modello propone fino a '
-              + 'tre modifiche e un test, l\'harness le prova da sole e combinate su copie isolate. '
-              + 'Spento di serie: nelle prove Qwen non lo sceglieva da solo.',
-            cerca: 'prova_patch patch confronto ipotesi docker combinazione',
-          },
-          {
-            k: 'controprove_automatiche', tipo: 'interruttore', etichetta: 'Controprove automatiche',
-            descr: 'Solo con la sandbox Docker. Dopo una modifica Python il modello genera una sonda '
-              + 'pytest che gira su una copia isolata; se fallisce, il turno si riapre. Spente di '
-              + 'serie: nelle prove non hanno migliorato i risultati.',
-            cerca: 'controprove sonde proprieta controesempio pytest docker',
-          },
-          {
-            k: 'test_sul_codice_di_partenza', tipo: 'interruttore',
-            etichetta: 'Test nuovi provati sul codice di partenza',
-            descr: 'Solo con la sandbox Docker. Prima del riepilogo finale i test scritti o cambiati '
-              + 'nel turno girano su una copia del codice com\'era all\'inizio: quelli che passano '
-              + 'lo stesso non provano le correzioni, e il modello lo sa in tempo per sistemarli.',
-            cerca: 'test codice partenza vecchio mutazione difetti regressione docker',
-          },
-          {
-            k: 'lavoratori', tipo: 'interruttore', etichetta: 'Lavoratori con perimetro',
-            descr: 'Solo nel profilo capace. Il modello può affidare un pezzo chiuso del lavoro a un '
-              + 'aiutante che scrive solo nei file indicati e gli torna un referto con i file '
-              + 'cambiati e la verifica eseguita. Uno alla volta.',
-            cerca: 'lavoratori lavoratore aiutante sotto agente perimetro delega scrittura',
           },
         ],
       },
@@ -399,46 +320,10 @@ const IMP_SEZIONI = [
         titolo: 'Piano',
         campi: [
           {
-            k: 'require_plan', tipo: 'interruttore', etichetta: 'Chiedi un piano sui compiti con più obiettivi',
-            descr: 'Se una richiesta lunga elenca più passi, più azioni o più file e il modello parte '
-              + 'senza piano, l\'harness glielo chiede una volta.',
-            cerca: 'require_plan piano obiettivi',
-          },
-          {
             k: 'plan_gate', tipo: 'interruttore', etichetta: 'Fammi leggere i piani lunghi prima di partire',
             descr: 'Da 6 punti in su il turno si ferma e ti mostra il piano: procedi o correggi. Sui '
               + 'compiti corti non si fa vedere.',
             cerca: 'plan_gate cancello piano lungo conferma',
-          },
-          {
-            k: 'riformula_compito', tipo: 'interruttore', etichetta: 'Fagli riscrivere il compito prima del piano',
-            descr: 'Quando apre un piano, il modello scrive con parole sue l\'obiettivo, quando sarà '
-              + 'fatto e cosa è ambiguo. Resta davanti a lui a ogni passo.',
-            cerca: 'riformula_compito obiettivo fatto quando ambiguita riformula',
-          },
-        ],
-      },
-      {
-        titolo: 'Avanzamento',
-        campi: [
-          {
-            k: 'monitor_avanzamento', tipo: 'interruttore', etichetta: 'Ferma i turni che girano a vuoto',
-            descr: 'Conta i passi senza effetti: nessun file nuovo o cambiato, nessun test che passa, '
-              + 'nessun punto del piano chiuso. A 6 lo dice al modello e gli lascia chiudere spiegando '
-              + 'cosa blocca; a 10 chiude il turno con un riepilogo.',
-            cerca: 'monitor_avanzamento stallo loop vuoto progresso',
-          },
-        ],
-      },
-      {
-        titolo: 'Esplorazioni delegate',
-        campi: [
-          {
-            k: 'spec_delega', tipo: 'interruttore', etichetta: 'Impara da come vanno le esplorazioni',
-            descr: 'L\'esploratore vede quanti passi gli restano, e l\'esito di ogni esplorazione resta '
-              + 'in <code>.memoria/.deleghe.json</code>. Da lì l\'harness ricava un avviso, quando qui le '
-              + 'esplorazioni sforano spesso, e un esempio di domanda ben posta.',
-            cerca: 'spec_delega delega esploratore figlio sotto-agente',
           },
         ],
       },
@@ -472,32 +357,6 @@ const IMP_SEZIONI = [
               + 'serie si riassume al più tardi qui. 0 = nessun tetto.',
             cerca: 'compact_max_tokens tetto token limite',
           },
-          {
-            k: 'compattazione_selettiva', tipo: 'segmenti', etichetta: 'Prima del riassunto, prova a sfoltire',
-            opzioni: [['spenta', 'Spenta'], ['laya', 'Con Laya']], badge: ['sperimentale'],
-            dipende: 'compact_history',
-            descr: 'Un <code>laya-serve</code> in locale decide chiamata per chiamata quali risultati '
-              + 'vecchi togliere: il testo resta parola per parola e, se non basta, si riassume come '
-              + 'sempre. Misurala prima con <code>scripts/valuta_laya.py</code>.',
-            cerca: 'compattazione_selettiva laya jev selezione sfoltire',
-          },
-          {
-            k: 'laya_url', tipo: 'testo', etichetta: 'Indirizzo di laya-serve', largo: true,
-            quando: (c) => c.s.compattazione_selettiva === 'laya',
-            nascostaPerche: 'Compare con la compattazione selettiva su Laya.',
-            dipende: 'compact_history',
-            descr: 'Parla il protocollo di Jev (<code>/v1/systemone</code>).',
-            cerca: 'laya_url laya indirizzo systemone',
-          },
-          {
-            k: 'laya_modello', tipo: 'scelta', etichetta: 'Checkpoint di Laya',
-            opzioni: [['multilingual', 'multilingual'], ['english', 'english'], ['typed-decisions', 'typed-decisions']],
-            quando: (c) => c.s.compattazione_selettiva === 'laya',
-            nascostaPerche: 'Compare con la compattazione selettiva su Laya.',
-            dipende: 'compact_history',
-            descr: '<code>multilingual</code> per le conversazioni in italiano.',
-            cerca: 'laya_modello checkpoint',
-          },
         ],
       },
       {
@@ -518,61 +377,12 @@ const IMP_SEZIONI = [
         titolo: 'Memoria su disco',
         campi: [
           {
-            k: 'libreria_concetti', tipo: 'interruttore', etichetta: 'Archivia i tratti riassunti in .memoria/',
-            descr: 'Ogni riassunto resta su disco com\'è: in contesto ne rimane una riga di indice, e non '
-              + 'viene riassunto una seconda volta. Il modello lo rilegge quando serve.',
-            cerca: 'libreria_concetti libreria memoria archivio',
-          },
-          {
-            k: 'estratto_pensiero', tipo: 'interruttore', dipende: 'libreria_concetti',
-            etichetta: 'Distilla il ragionamento quando si chiude un punto del piano',
-            descr: 'Una chiamata per punto chiuso tiene solo quello che il ragionamento ha scoperto o '
-              + 'scartato, e lo archivia in <code>.memoria/</code>.',
-            cerca: 'estratto_pensiero estratto distilla scoperto scartato',
-          },
-          {
-            k: 'deposito_risultati', tipo: 'interruttore', etichetta: 'Conserva i risultati troppo lunghi in .deposito/',
-            descr: 'L\'uscita completa di comandi e ricerche finisce su disco prima del taglio: il modello '
-              + 'ne rilegge la coda invece di rilanciare il comando.',
-            cerca: 'deposito_risultati deposito troncamento output',
-          },
-          {
-            k: 'deposito_max_mb', tipo: 'numero', etichetta: 'Spazio del deposito', unita: 'MB',
-            min: 0, max: 4096, passo: 16, dipende: 'deposito_risultati',
-            descr: 'Oltre, escono i file più vecchi. 0 = nessun limite.',
-            cerca: 'deposito_max_mb spazio tetto megabyte',
-          },
-          {
-            k: 'git_ombra', tipo: 'interruttore', etichetta: 'Registra ogni passo in un git ombra',
-            descr: 'Dopo ogni passo che cambia file l\'harness fa un commit in un repository nascosto, '
-              + 'fuori dal progetto: si torna a qualunque passo e si vede cosa è cambiato fra un turno e l\'altro.',
-            cerca: 'git_ombra ombra undo annulla ripristina commit',
-          },
-        ],
-      },
-      {
-        titolo: 'Avanzate', avanzate: true,
-        campi: [
-          {
-            k: 'compact_old_tool_results', tipo: 'interruttore', etichetta: 'Accorcia i risultati vecchi dei tool',
-            descr: 'Tiene interi solo i risultati più recenti (quanti dipende dalla finestra) e riduce gli '
-              + 'altri a un sommario. Spento, ogni risultato resta intero fino al riassunto.',
-            cerca: 'compact_old_tool_results risultati vecchi sommario',
-          },
-          {
-            k: 'strip_think_from_context', tipo: 'interruttore',
-            etichetta: 'Non rimandare al modello il ragionamento passato',
-            descr: 'Il ragionamento resta leggibile in chat ma non torna nel contesto dei passi '
-              + 'successivi. Spento, costa molto contesto.',
-            cerca: 'strip_think_from_context think pensiero contesto',
-          },
-          {
-            k: 'livello_pensiero_fisso', tipo: 'interruttore',
-            etichetta: 'Livello di pensiero fisso per tutto il turno',
-            descr: 'Ogni passo usa il livello configurato, senza abbassarlo passo per passo. Su '
-              + 'glimmer il livello sta nel prompt di sistema: ogni cambio costa il ricalcolo '
-              + 'di tutto il prompt.',
-            cerca: 'livello pensiero fisso reasoning effort cache prefill glimmer',
+            k: 'deposito_max_mb', tipo: 'numero', etichetta: 'Spazio per i risultati troppo lunghi', unita: 'MB',
+            min: 0, max: 4096, passo: 16,
+            descr: 'L\'uscita completa di comandi e ricerche finisce in <code>.deposito/</code>, così il '
+              + 'modello ne rilegge la coda invece di rilanciare il comando. Oltre questo spazio escono i '
+              + 'file più vecchi. 0 = nessun limite.',
+            cerca: 'deposito_max_mb deposito spazio tetto megabyte troncamento output',
           },
         ],
       },

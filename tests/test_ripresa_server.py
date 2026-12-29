@@ -57,20 +57,3 @@ def test_una_chiamata_orfana_viene_riparata_prima_del_turno(client):
     assert ruoli_dopo == ["intento", "tool"], "l'esito sta accanto alla sua chiamata"
 
 
-def test_le_impostazioni_nuove_hanno_i_loro_default(client):
-    s = client.get("/api/bootstrap").json()["settings"]
-    assert s["monitor_avanzamento"] is True
-    assert s["compattazione_selettiva"] == "spenta"
-    assert s["laya_url"].endswith("/v1/systemone")
-    assert s["laya_modello"] == "multilingual"
-
-
-def test_selezione_da_impostazioni():
-    from server.main import _selezione_da_impostazioni
-
-    assert _selezione_da_impostazioni({}) == ("spenta", None)
-    assert _selezione_da_impostazioni({"compattazione_selettiva": "regole"}) == ("regole", None)
-    modo, v = _selezione_da_impostazioni({"compattazione_selettiva": "laya",
-                                          "laya_url": "http://127.0.0.1:8000/v1/systemone"})
-    assert modo == "valutatore" and v.nome == "laya" and v.chiave == ""
-    assert _selezione_da_impostazioni({"compattazione_selettiva": "boh"}) == ("spenta", None)

@@ -1,5 +1,7 @@
 # Proprietà verificabili e sonde libere su Qwen
 
+> Archivio. Il codice misurato qui e gli script per rifare le prove sono usciti da `main` il 29/12/2026: si trovano nel commit `2a92353`.
+
 ## Risultato
 
 **Nei turni completi le proprietà hanno prodotto zero falsi positivi contro dieci delle sonde libere.** Le proprietà hanno segnalato due volte lo stesso problema, risolto nella consegna in una delle due repliche. Il guadagno osservato è di un turno risolto su dieci, a fronte di più tempo e token medi. Terrei G come modalità predefinita e amplierei il corpus prima di estendere le regole.

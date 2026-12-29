@@ -168,14 +168,6 @@ def test_uno_stdout_corto_non_deposita_niente(tmp_path):
     assert not deposito.cartella(tmp_path).exists()
 
 
-def test_si_puo_spegnere(tmp_path):
-    ctx = _ctx(tmp_path, budgets=STRETTI, deposito_attivo=False)
-    out = _echo_lungo(ctx)
-    assert "stdout_deposito" not in out
-    assert not deposito.cartella(tmp_path).exists()
-    assert "grep/head/tail" in out["stdout"], "spento, il comportamento e' quello di sempre"
-
-
 # ---------------------------------------------------------------------------
 # search_files
 # ---------------------------------------------------------------------------
@@ -196,16 +188,6 @@ def test_le_corrispondenze_oltre_il_tetto_finiscono_su_disco(tmp_path):
     assert len(out["matches"]) == 10, "in contesto entrano solo le prime, come prima"
     intero = (tmp_path / out["deposito"]).read_text(encoding="utf-8")
     assert intero.count("ago") > 1000, "ma sul disco ci sono tutte"
-
-
-def test_spento_la_ricerca_si_ferma_al_tetto_come_prima(tmp_path):
-    """Continuare il walk senza depositare sarebbe I/O pagato per buttarlo."""
-    _progetto(tmp_path)
-    ctx = _ctx(tmp_path, budgets=Budgets(search_max_matches=10), deposito_attivo=False)
-    out = json.loads(tool_search_files(ctx, "ago"))
-    assert out["truncated"] is True
-    assert "deposito" not in out
-    assert not deposito.cartella(tmp_path).exists()
 
 
 def test_una_ricerca_che_non_trabocca_non_deposita(tmp_path):

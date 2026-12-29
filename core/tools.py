@@ -55,7 +55,6 @@ from .tool_validation import validate_arguments
 # Pezzi che stanno in ``core/strumenti/`` (punto 10 della review del
 # 07/12/2026). Si ri-esportano con gli stessi nomi: server, test e script li
 # importano da ``core.tools``.
-from .strumenti import esperimento
 from .strumenti import script as script_mod
 from .strumenti import diagnostica as diagnostica_mod
 from .strumenti import processi as processi_mod
@@ -138,8 +137,6 @@ from .strumenti.schemi import (
     SCULTA_TOOLS_LEAN as SCULTA_TOOLS_LEAN,
     SCRIPT_TOOLS as SCRIPT_TOOLS,
     SCRIPT_TOOLS_LEAN as SCRIPT_TOOLS_LEAN,
-    PROVA_TOOLS as PROVA_TOOLS,
-    PROVA_TOOLS_LEAN as PROVA_TOOLS_LEAN,
     RICCHI_TOOLS as RICCHI_TOOLS,
     RICCHI_TOOLS_LEAN as RICCHI_TOOLS_LEAN,
     LAVORATORE_TOOLS as LAVORATORE_TOOLS,
@@ -320,15 +317,14 @@ class ToolContext:
     punti_chiusi: list[dict[str, Any]] = field(default_factory=list)
     # Il primo manage_plan del turno che apre lavoro (``set``, o ``add`` su un
     # piano senza punti aperti) pretende il compito riscritto: obiettivo e
-    # fatto_quando. Spento di default -- lo accende il server dall'impostazione
-    # ``riformula_compito`` -- cosi' i test e i sotto-agenti non lo vedono.
+    # fatto_quando. Spento di default -- lo accende il server per il turno
+    # dell'utente -- cosi' i test e i sotto-agenti non lo vedono.
     riformula_compito: bool = False
     contratto_del_turno: bool = False
     # Il testo intero dei risultati troppo lunghi finisce su disco prima di
     # essere troncato, e il risultato ne porta il percorso. Non cambia di un
     # token quello che entra in contesto: cambia che la coda tagliata smette di
     # essere perduta. Vedi ``core/deposito.py``.
-    deposito_attivo: bool = True
     deposito_max_mb: int = deposito_mod.MAX_MB_DEFAULT
     # Tracker per le verifiche rosse, impostato da agent.py per permetterne
     # l'azzeramento automatico o manuale quando un comando non e' pertinente.
@@ -348,8 +344,6 @@ class ToolContext:
     # supporta apposta per i modelli che non fanno function calling nativo, e
     # su qwen2.5-coder:7b e' l'unico che si osservi.
     tool_consentiti: frozenset[str] | None = None
-    controprove_automatiche: bool = False
-    proprieta_automatiche: bool = True
 
     def puo_usare(self, name: str) -> bool:
         """Questo turno ha il permesso di eseguire ``name``?"""
@@ -1777,10 +1771,8 @@ def tool_search_files(
     tetto = ctx.budgets.search_max_matches
 
     matches: list[str] = []
-    # Le corrispondenze oltre il tetto. Si raccolgono **solo** con il deposito
-    # acceso: senza, continuare il walk dopo il tetto sarebbe I/O pagato per
-    # buttare via il risultato. Con il deposito acceso invece il walk prosegue,
-    # e quello che oggi il tetto fa sparire finisce su disco.
+    # Le corrispondenze oltre il tetto: il walk prosegue, e quello che il tetto
+    # farebbe sparire finisce su disco.
     oltre: list[str] = []
     # Corrispondenze viste oltre il tetto, depositate o no: e' cio' che
     # distingue "completo" da "troncato".
@@ -1788,7 +1780,6 @@ def tool_search_files(
     per_file: dict[str, int] = {}
     files_scanned = 0
     troncato = False
-    continua = bool(ctx.deposito_attivo)
     stop = False
 
     for dirpath, dirnames, filenames in os.walk(root):
@@ -1835,7 +1826,7 @@ def tool_search_files(
                         # Vista e non entrata: e' questa che dice se il
                         # risultato e' davvero incompleto.
                         scartate += 1
-                        if continua and len(oltre) < MAX_OLTRE_TETTO:
+                        if len(oltre) < MAX_OLTRE_TETTO:
                             oltre.append(voce)
                 if modo == "files":
                     break  # basta sapere che il file contiene qualcosa
@@ -1843,18 +1834,16 @@ def tool_search_files(
             # tetto e' stato raggiunto: con **esattamente** ``tetto``
             # corrispondenze e niente oltre il risultato e' completo, e
             # dichiararlo troncato mandava il modello a cercare un resto che
-            # non c'era. Il conto delle scartate distingue i due casi anche col
-            # deposito spento, dove ``oltre`` resta vuota per costruzione.
+            # non c'era.
             if modo == "content" and scartate:
                 troncato = True
-                # Senza deposito ci si ferma qui, come si e' sempre fatto. Con
-                # il deposito si prosegue, ma non all'infinito: oltre il tetto
-                # del deposito ci si ferma e **lo si dice**, perche' un file
-                # che finisce a meta' senza avvisare e' una frase falsa in piu'.
-                stop = not continua or len(oltre) >= MAX_OLTRE_TETTO
+                # Si prosegue, ma non all'infinito: oltre il tetto del deposito
+                # ci si ferma e **lo si dice**, perche' un file che finisce a
+                # meta' senza avvisare e' una frase falsa in piu'.
+                stop = len(oltre) >= MAX_OLTRE_TETTO
             if modo != "content" and len(per_file) >= tetto:
                 troncato = True
-                stop = not continua or len(per_file) >= tetto + MAX_OLTRE_TETTO
+                stop = len(per_file) >= tetto + MAX_OLTRE_TETTO
             if stop:
                 break
         if stop:
@@ -1880,7 +1869,7 @@ def tool_search_files(
         # contro un budget, si deposita e basta. (Passare per
         # ``_deposita_se_tagliato`` con un tetto finto avrebbe funzionato solo
         # per caso, ed e' la specie di trucco che fra sei mesi non si rilegge.)
-        if not troncato or not ctx.deposito_attivo:
+        if not troncato:
             return
         percorso = deposito_mod.deposita(
             ctx.base,
@@ -2526,7 +2515,7 @@ def _deposita_se_tagliato(
     problema di contesto (picco 8.059 token, misura del 23/08/2026) e non deve
     pagare una scrittura su disco per turno in cambio di niente.
     """
-    if not ctx.deposito_attivo or tetto <= 0 or len(testo or "") <= tetto:
+    if tetto <= 0 or len(testo or "") <= tetto:
         return None
     return deposito_mod.deposita(
         ctx.base, testo, etichetta=etichetta, intestazione=intestazione
@@ -3418,7 +3407,6 @@ TOOL_IMPLS: dict[str, Callable[..., str]] = {
     "edit_files": tool_edit_files,
     "read_files": tool_read_files,
     "processo": tool_processo,
-    "prova_patch": esperimento.prova_patch,
     "simboli": tool_simboli,
     "lavoratore": tool_lavoratore,
 }
@@ -3445,7 +3433,6 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     "edit_files": {"edits"},
     "read_files": {"files"},
     "processo": {"action", "name", "command", "lines", "attesa_sec"},
-    "prova_patch": {"test", "edits"},
     "simboli": {"action", "nome", "percorso"},
     "lavoratore": {"compito", "file", "fatto_quando"},
 }
@@ -3576,8 +3563,7 @@ def _deposita_risultato_lungo(ctx: ToolContext, name: str, result: str) -> str:
     Sotto il budget non cambia niente: nessuna scrittura, stesso risultato.
     """
     if (
-        not ctx.deposito_attivo
-        or name in _SENZA_DEPOSITO_GENERICO
+        name in _SENZA_DEPOSITO_GENERICO
         or len(result or "") <= ctx.budgets.tool_result_max_chars
     ):
         return result

@@ -1089,12 +1089,9 @@ function prSchedaLibreria(nodo) {
   nodo.innerHTML = prTesta('pr-h-libreria', 'Libreria', voci.length || '',
     '<span class="pr-conto-mono" title="La cartella della libreria nel progetto">.memoria/</span>');
   if (!voci.length) {
-    const spenta = state.settings?.libreria_concetti === false;
-    nodo.appendChild(el('p', 'pr-vuoto', spenta
-      ? 'La libreria è spenta: si accende in <b>Impostazioni › Contesto e memoria</b>. Conserva su disco i tratti '
-        + 'di conversazione riassunti e gli estratti del ragionamento.'
-      : 'Qui finiscono, parola per parola, i tratti di conversazione che la compattazione riassume e gli '
-        + 'estratti del ragionamento dei punti chiusi. Il modello li ritrova da solo quando servono.'));
+    nodo.appendChild(el('p', 'pr-vuoto',
+      'Qui finiscono, parola per parola, i tratti di conversazione che la compattazione riassume e gli '
+      + 'estratti del ragionamento dei punti chiusi. Il modello li ritrova da solo quando servono.'));
     return;
   }
   const lista = el('ul', 'pr-libreria');

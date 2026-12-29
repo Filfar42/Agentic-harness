@@ -233,9 +233,5 @@ def test_il_compito_sopravvive_al_disco():
     assert Plan.from_list([], "non un dizionario").contratto == {}
 
 
-def test_il_server_accende_la_riformulazione_dall_impostazione():
-    assert DEFAULTS["riformula_compito"] is True
-
-
 def test_i_passi_per_turno_di_serie():
     assert DEFAULTS["max_agent_loops"] == 24

@@ -56,7 +56,6 @@ from core import ombra as ombra_mod
 from core import profiles
 from core import sandbox as sandbox_mod
 from core import sculta as sculta_mod
-from core import selezione as selezione_mod
 from core import session as session_mod
 from core import settings as settings_mod
 from core import libreria as libreria_mod
@@ -289,20 +288,18 @@ def contesto_usato(session_id: str) -> int:
     millisecondi, e ``session_stats`` viene chiamata a ogni apertura, a ogni
     fine turno, a ogni invio e a ogni riallineamento. Il numero pero' cambia
     solo quando cambia uno dei suoi ingredienti, e sono tutti a portata di
-    mano: quanti messaggi ci sono, e le due manopole che decidono cosa entra
-    in contesto. L'intestazione dell'ambiente e il system prompt entrano per
-    lunghezza -- basta a distinguerli, e non costa una copia.
+    mano: quanti messaggi ci sono, l'intestazione dell'ambiente e il system
+    prompt. Gli ultimi due entrano per lunghezza -- basta a distinguerli, e
+    non costa una copia.
     """
     messages = STATE.messages(session_id)
     prompt = STATE.system_prompt()
     header = STATE.context_header(session_id)
-    strip = bool(STATE.settings["strip_think_from_context"])
-    compatta = bool(STATE.settings["compact_old_tool_results"])
     # ``header or ""``: con ``auto_env_header`` spento ``context_header``
     # ritorna None, e ``len(None)`` sollevava un TypeError ad **ogni**
     # ``session_stats`` -- cioe' ad ogni apertura di chat, fine turno, invio e
     # riallineamento. La barra del contesto spariva e nessuno sapeva perche'.
-    chiave = (len(messages), len(prompt), len(header or ""), strip, compatta)
+    chiave = (len(messages), len(prompt), len(header or ""))
 
     sessione = STATE.session(session_id)
     memo = sessione.get("_contesto_memo")
@@ -313,8 +310,6 @@ def contesto_usato(session_id: str) -> int:
         messages,
         system_prompt=prompt,
         env_header=header,
-        strip_thinking=strip,
-        compact_old_tools=compatta,
     )
     usato = estimate_messages_tokens(api_messages) + STATE.tool_schema_tokens()
     sessione["_contesto_memo"] = (chiave, usato)
@@ -407,24 +402,6 @@ def ultima_richiesta(messages: list[dict[str, Any]]) -> str:
     return ""
 
 
-def _selezione_da_impostazioni(settings: dict[str, Any]) -> tuple[str, Any]:
-    """La compattazione selettiva scelta nelle impostazioni, per ``run_turn``.
-
-    "laya" vuol dire un ``laya-serve`` raggiungibile a ``laya_url`` (protocollo
-    ``/v1/systemone`` di Jev): la conversazione resta sulla macchina. Se il
-    servizio non risponde decidono le regole e il turno non si ferma.
-    """
-    scelta = str(settings.get("compattazione_selettiva") or "spenta")
-    if scelta == "regole":
-        return "regole", None
-    if scelta == "laya":
-        return "valutatore", selezione_mod.ValutatoreSystemOne(
-            str(settings.get("laya_url") or ""),
-            str(settings.get("laya_modello") or "multilingual"),
-        )
-    return "spenta", None
-
-
 # ---------------------------------------------------------------------------
 # Git ombra del workspace (``core/ombra.py``)
 # ---------------------------------------------------------------------------
@@ -436,14 +413,12 @@ EFFETTI_OMBRA = ripresa_mod.CON_OMBRA
 
 
 def _ombra(session_id: str, workspace: str | None = None) -> ombra_mod.Ombra | None:
-    """L'ombra della conversazione, o ``None`` se spenta o senza workspace.
+    """L'ombra della conversazione, o ``None`` senza git o senza workspace.
 
     Il repository sta dentro ``DATA_DIR`` (``chat_sessions/.ombra/``) e non
     nel workspace: e' stato dell'harness come le conversazioni, e i test che
     spostano ``DATA_DIR`` spostano anche lei.
     """
-    if not bool(STATE.settings.get("git_ombra", True)):
-        return None
     cartella = str(workspace or STATE.settings.get("workspace_dir") or "")
     if not cartella or not Path(cartella).is_dir() or not ombra_mod.git_disponibile():
         return None
@@ -558,7 +533,6 @@ def start_turn(
                 messages, str(getattr(tool_ctx_turno, "workspace", "") or "")
             ):
                 STATE.save(session_id, riscrivi=True)
-            selezione_turno, valutatore_turno = _selezione_da_impostazioni(turn_state.settings)
             # Git ombra: prima del turno si fotografa lo stato trovato. Se la
             # conversazione aveva gia' un passo registrato e il workspace e'
             # diverso, qualcuno l'ha cambiato fuori dal turno (l'utente, o un
@@ -597,8 +571,7 @@ def start_turn(
                 ui_messages=messages,
                 system_prompt=profilo_mod.prompt_per_watchdog(
                     turn_state.system_prompt(web_search, pensiero=pensiero_forzato),
-                    bool(turn_state.settings["think_watchdog"])
-                    and profilo_mod.risolvi(turn_state.settings["profilo_agente"]).watchdog_pensiero,
+                    profilo_mod.risolvi(turn_state.settings["profilo_agente"]).watchdog_pensiero,
                 ),
                 # Il turno rilegge il disco: e' qui che l'agente deve vedere
                 # il workspace com'e' adesso, non com'era all'ultimo click.
@@ -612,13 +585,6 @@ def start_turn(
                 inserisci_correzioni=steer,
                 correzioni_in_attesa=lambda: bool(runner.inbox.pending("steer")),
                 max_steps=int(turn_state.settings["max_agent_loops"]),
-                strip_thinking=bool(turn_state.settings["strip_think_from_context"]),
-                livello_pensiero_fisso=bool(turn_state.settings["livello_pensiero_fisso"]),
-                test_sul_codice_di_partenza=bool(
-                    turn_state.settings["test_sul_codice_di_partenza"]
-                ),
-                compact_old_tools=bool(turn_state.settings["compact_old_tool_results"]),
-                require_plan=bool(turn_state.settings["require_plan"]),
                 plan_gate=bool(turn_state.settings["plan_gate"]),
                 # Le skill si scelgono sull'ultima richiesta vera dell'utente,
                 # non su tutta la cronologia: quello che ha chiesto tre turni
@@ -627,19 +593,11 @@ def start_turn(
                 compact_history=bool(turn_state.settings["compact_history"]),
                 soglia=float(turn_state.settings["compact_threshold"]),
                 compact_max_tokens=int(turn_state.settings["compact_max_tokens"]),
-                libreria_attiva=bool(turn_state.settings["libreria_concetti"]),
-                estratto_pensiero=bool(turn_state.settings["estratto_pensiero"]),
-                spec_delega=bool(turn_state.settings["spec_delega"]),
                 auto_preview=bool(turn_state.settings["preview_enabled"]),
-                think_watchdog=bool(turn_state.settings["think_watchdog"]),
-                monitor_avanzamento=bool(turn_state.settings["monitor_avanzamento"]),
                 checkpoint_precedente=STATE.session(session_id).get("checkpoint"),
-                selezione=selezione_turno,
-                valutatore_selezione=valutatore_turno,
                 memoria_progetto=bool(turn_state.settings["memoria_progetto"]),
                 profilo=str(turn_state.settings["profilo_agente"]),
-                revisore=bool(turn_state.settings["revisore"]),
-                controllo_regole=bool(turn_state.settings["controllo_regole"]),
+                revisore=True,
             )
             # Le righe della timeline, dagli stessi eventi che vanno al
             # browser: a fine turno si salvano con la telemetria, e chi

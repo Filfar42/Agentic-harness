@@ -155,8 +155,6 @@ def test_sotto_il_budget_e_per_chi_deposita_da_se_non_cambia_niente(tmp_path):
     assert _deposita_risultato_lungo(ctx, "web_search", corto) == corto
     lungo = json.dumps({"content": "x" * 50_000, "filepath": "a.txt"})
     assert _deposita_risultato_lungo(ctx, "read_file", lungo) == lungo
-    ctx.deposito_attivo = False
-    assert _deposita_risultato_lungo(ctx, "web_search", lungo) == lungo
     assert not (tmp_path / ".deposito").exists()
 
 
@@ -220,13 +218,3 @@ def test_un_cambiamento_fuori_dal_turno_viene_detto_al_modello(client):
     note = [m for m in client.server.STATE.messages(session_id)
             if m.get("kind") == "workspace_cambiato"]
     assert len(note) == 1 and "hello.py" in note[0]["content"]
-
-
-def test_spento_non_registra_niente(client):
-    client.server.STATE.settings.update({"git_ombra": False})
-    session_id = current_session(client)
-    run_and_collect(client, session_id, "cosa c'e' nel progetto?")
-    assert client.get(f"/api/sessions/{session_id}/ombra").json()["disponibile"] is False
-    from core import session as session_mod
-
-    assert not (session_mod.DATA_DIR / ".ombra").exists()

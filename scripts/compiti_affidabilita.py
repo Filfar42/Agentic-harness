@@ -2,7 +2,7 @@
 
 Tre famiglie, da leggere separate:
 
-* ``bug``: i sei bug esterni gia' usati da ``benchmark_esterno.py``;
+* ``bug``: sei bug veri di progetti esterni (``bug_esterni.py``);
 * ``funzione``: una specifica precisa, pochi test visibili, test nascosti che la
   coprono tutta. Il verde dei test visibili non basta;
 * ``mirato``: situazioni costruite perche' la verifica sia difficile da leggere
