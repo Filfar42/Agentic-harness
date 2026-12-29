@@ -62,6 +62,22 @@ Relazione con E2, che è chiuso: qui non si verificano controesempi e non si agg
 
 Richiesta, un ingresso e due uscite diverse prese da due consegne registrate, una sola giusta. 40 domande, circa 45 minuti. Serve almeno l'80% di risposte giuste; il caso dà il 50%. Se passa, ha senso provare due stesure indipendenti confrontate su ingressi generati: nelle corse di dicembre, a seconda del compito, dal 28% all'85% degli errori di una consegna non c'è in un'altra dello stesso compito.
 
+## Esame di Mistral 5 Nano (dopo la prova 3)
+
+Richiesto da Filfar il 29/12/2026: revisore al posto di Glimmer, e se va bene anche autore o scambio dei ruoli. Il cambio di modello su PC91 lo fa lui. Prima dell'avvio gli si spiega.
+
+Impostazioni: quelle della [scheda](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview), temperatura 1,0, top-p 1,0, min-p 0,005, livelli `low`, `high`, `max`. Il ragionamento non si spegne: [Basalt](https://github.com/jesdga95/basalt/blob/main/docs/models/mistral5.md) traduce `none` in `low`. L'harness non manda min-p: si controlla in `/props` che il server metta 0,005 da se'. `top_k` va a 0.
+
+**Da revisore.** Gli stessi 16 lavori della prova 2, bracci `ora` (`low`) e `alto`, stessa verifica dei rilievi. Confronto con Glimmer `ora`: difetti veri in 6 lavori su 12, 12 rilievi veri e 5 falsi, 61 secondi.
+
+| Esito, per il braccio migliore | Quando |
+|---|---|
+| **GO** | difetti veri in almeno 9 lavori su 12, rilievi falsi non oltre i veri, mediana sotto i 6 minuti |
+| **NO-GO** | non piu' di 6 lavori, oppure piu' rilievi falsi che veri |
+| **Incerto** | 7 o 8 lavori: una sola replica |
+
+**Da autore.** Gli stessi 8 compiti della prova 3, braccio `ora` (livello `high`), confronto a coppie con le stesure `ora` di Glimmer. Seconda replica se migliorate meno peggiorate e' almeno 3 su 8, come nella prova 3. Una prima stesura migliore non basta per sostituire Glimmer: servono i turni interi, quindi entra come terzo braccio nella conferma.
+
 ## Conferma
 
 Le modifiche con GO, insieme, contro la configurazione di oggi: turni interi, 12 compiti, 2 ripetizioni, 2 bracci. Sono circa 12 ore e si fanno solo se Filfar le approva. Conta quanti turni passano tutto il giudice.
