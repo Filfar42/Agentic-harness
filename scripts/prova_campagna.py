@@ -84,6 +84,7 @@ def rivedi(a: argparse.Namespace, compito: str, consegna: Path, dest: Path) -> N
     sys.path.insert(0, str(a.repo))
     from core import agent, prompts, revisore, sandbox, tools
     from core.ciclo.messaggi import build_api_messages
+    from core.config import budgets_for
     from server.stato import AppState
 
     origine = QUI / "compiti_difficili" / compito
@@ -112,6 +113,9 @@ def rivedi(a: argparse.Namespace, compito: str, consegna: Path, dest: Path) -> N
                 if not (origine / "partenza" / p.name).is_file()
                 or (origine / "partenza" / p.name).read_bytes() != p.read_bytes()]
         testo = revisore.compito((origine / "richiesta.md").read_text(encoding="utf-8"), "", file, [], ["python -m pytest -q"])
+        # Come nel turno vero: senza, il revisore avrebbe i limiti di una finestra da 16k
+        # e vedrebbe 6.000 caratteri per lettura invece di 44.000.
+        ctx.budgets = budgets_for(state.gen_params().num_ctx, 98304)
         inizio = time.perf_counter()
         try:
             esito = revisore.esegui(
