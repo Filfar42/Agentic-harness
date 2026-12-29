@@ -134,5 +134,34 @@
    "risparmio_stimato_s": 1222,
    "risparmio_stimato": 0.253
   }
- ]
+ ],
+ "acapo_ripetuto": [
+  {
+   "esecuzione": 2,
+   "secondi": 506.4,
+   "passi": 46,
+   "motivo": "completed",
+   "dichiarato": true,
+   "prove_ok": 1837,
+   "prove": 1838,
+   "token_ingresso": 1499930,
+   "token_cache": 1169119,
+   "token_uscita": 55250,
+   "risparmio_stimato": 0.232
+  },
+  {
+   "esecuzione": 3,
+   "secondi": 1163.2,
+   "passi": 53,
+   "motivo": "completed",
+   "dichiarato": true,
+   "prove_ok": 1838,
+   "prove": 1838,
+   "token_ingresso": 2065236,
+   "token_cache": 1657414,
+   "token_uscita": 84166,
+   "risparmio_stimato": 0.172
+  }
+ ],
+ "risparmio_sei_turni": 0.243
 }

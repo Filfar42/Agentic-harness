@@ -186,5 +186,22 @@ Un turno per compito, braccio A di `scripts/esperimento_difficile.py`, contro gl
 - L'impronta delle impostazioni e' diversa (`e5e31379ef` contro `c5378e9590`): da allora si sono aggiunti tre
   interruttori sperimentali, tutti spenti. Non ho verificato che siano l'unica differenza.
 
+### `acapo` ripetuto due volte (29/12/2026, 12:01-12:30)
+
+| Esecuzione | Secondi | Passi | Token in uscita | Prove su 1838 | Dichiarato finito | Risparmio stimato |
+|---|---|---|---|---|---|---|
+| Notte prima, braccio A | 3044 | 73 | 228.637 | 1838 | si' | |
+| Notte prima, braccio C | 1221 | 53 | 73.351 | 1838 | si' | |
+| Nuova configurazione, 1 | 3600 (limite) | 155 | 573.245 | 1576 | no | 25% |
+| Nuova configurazione, 2 | 506 | 46 | 55.250 | 1837 | si' | 23% |
+| Nuova configurazione, 3 | 1163 | 53 | 84.166 | 1838 | si' | 17% |
+
+- L'esecuzione da 60 minuti non si e' ripetuta: le altre due scrivono quanto il braccio C e finiscono molto prima.
+- La seconda e' un falso successo: su un testo lungo con `break_long_words=False` il codice supera i 20 secondi,
+  contro meno di 0,2 delle consegne riuscite. Il revisore non ha avuto rilievi.
+- Stima del risparmio sui sei turni lunghi insieme: 24%.
+- I falsi successi sono 2 su 6 con la nuova configurazione e 1 su 4 la notte prima, braccio A: con questi numeri non
+  si distingue un peggioramento dal caso. L'innocuita' non e' dimostrata.
+
 **Raccomandazione:** tenere Basalt con `--prompt-cache-every 4096` e accendere "Livello di pensiero fisso per tutto il
 turno". Si torna indietro spegnendo l'interruttore e riavviando Basalt senza l'opzione.
