@@ -6,6 +6,9 @@
               passo con e senza il ragionamento gia' fatto.
 ``revisore``  lo stesso lavoro consegnato, riletto a due livelli di ragionamento.
 ``stesura``   dalla richiesta alla prima stesura, con livelli e campionamenti diversi.
+``conferma``  turni interi, harness di oggi o leggero, con e senza invito a chiudere.
+``testi``     turni interi, testi di oggi o corti, con e senza piano (PROMPT_E_PIANO.md).
+              ``--base`` e' il braccio della conferma diventato l'harness.
 
 Una richiesta alla volta (il server ha uno slot), ogni corsa in un processo suo,
 l'ordine dei bracci si inverte a ogni voce. Una corsa salvata non si rifa'.
@@ -28,12 +31,13 @@ from pathlib import Path
 from typing import Any
 
 # Un turno intero ha un'ora, una stesura o una rilettura venti minuti.
-os.environ.setdefault("MAX_SECONDI", "3600" if sys.argv[1:2] == ["conferma"] else "1200")
+os.environ.setdefault("MAX_SECONDI", "3600" if sys.argv[1:2] in (["conferma"], ["testi"]) else "1200")
 QUI = Path(__file__).resolve().parent
 sys.path[:0] = [str(QUI), str(QUI / "compiti_difficili")]
 import controlla  # noqa: E402
 import esperimento_difficile as base  # noqa: E402
 import harness_leggero as leggero  # noqa: E402
+import testi_corti  # noqa: E402
 from ab_affidabilita import IMPOSTAZIONI, SENZA, libero  # noqa: E402
 
 LUNGO = {"max_tokens": 98304}
@@ -47,7 +51,9 @@ base.BRACCI.update({
 })
 PROVE: dict[str, list[str]] = {
     "gemello": ["ora", "reso"], "revisore": ["ora", "alto"], "stesura": ["ora", "massimo", "meta"],
-    "conferma": list(leggero.BRACCI)}
+    "conferma": list(leggero.BRACCI), "testi": list(testi_corti.MODI)}
+# Turni interi in quattro modi incrociati: (modi, fattori).
+INCROCIATE = {"conferma": leggero.FATTORI, "testi": testi_corti.FATTORI}
 LIVELLI = {"ora": "", "basso": "low", "alto": "high", "massimo": "max"}
 # Lo stesso esame su un altro modello dello stesso server: ``--modello alias``, piu'
 # ``--imposta chiave=valore`` per i valori consigliati dalla sua scheda. Passano ai
@@ -144,7 +150,7 @@ def figlio(a: argparse.Namespace) -> None:
     compito = compito_di(corsa)
     if a.prova == "revisore":
         rivedi(a, compito, a.dati[raccolta] / corsa / "consegna", a.out)
-    elif a.prova in ("stesura", "conferma"):
+    elif a.prova in ("stesura", *INCROCIATE):
         base.turno(a.repo, compito, a.api, a.image, a.out, braccio=a.braccio, fino_alla_stesura=a.prova == "stesura")
     else:
         m = json.loads((a.dati[raccolta] / corsa / "messaggi.json").read_text(encoding="utf-8"))
@@ -153,7 +159,7 @@ def figlio(a: argparse.Namespace) -> None:
 
 
 def voci(a: argparse.Namespace) -> list[str]:
-    if a.prova in ("stesura", "conferma"):
+    if a.prova in ("stesura", *INCROCIATE):
         compiti = COMPITI if a.prova == "stesura" else leggero.COMPITI_INTERI
         tutte = [f"{r}/{r}_{c}" for r in range(1, a.rip + 1) for c in compiti]
     else:
@@ -175,6 +181,12 @@ def misura(d: Path) -> dict[str, Any]:
             "ok": sum(e["ok"] for e in g), "casi": len(g), "rilievi": t.get("rilievi"), "concluso": t.get("concluso")}
 
 
+def chiamati(d: Path) -> set[str]:
+    """I tool usati in una corsa."""
+    m = json.loads((d / "messaggi.json").read_text(encoding="utf-8"))
+    return {c["function"]["name"] for x in m for c in x.get("tool_calls") or []}
+
+
 def quota_fallita(x: dict[str, Any]) -> float:
     return 1 - x["ok"] / x["casi"]
 
@@ -183,13 +195,13 @@ def fattori(a: argparse.Namespace) -> None:
     """L'effetto di ogni fattore su tutte le coppie, e i turni che non chiudono da soli."""
     corse = {}
     for v in voci(a):
-        for b in leggero.BRACCI:
+        for b in PROVE[a.prova]:
             d = a.out / f"{v.replace('/', '-')}.{b}"
             if (d / "turno.json").exists():
                 x = corse[v, b] = misura(d)
                 print(f"{v:18} {b:21} {x['ok']:4}/{x['casi']:<4} {x['secondi'] / 60:5.1f} min  {x['passi']:3} passi  "
                       f"{x['token']:7} token  {x['motivo']}")
-    for nome, coppie in leggero.FATTORI.items():
+    for nome, coppie in INCROCIATE[a.prova].items():
         c = [(corse[v, p], corse[v, q]) for v in voci(a) for p, q in coppie
              if (v, p) in corse and (v, q) in corse and corse[v, p]["casi"] and corse[v, q]["casi"]]
         if not c:
@@ -202,10 +214,18 @@ def fattori(a: argparse.Namespace) -> None:
               f"non chiudono da soli {sum(x['motivo'] != 'completed' for x, _ in c)} -> "
               f"{sum(y['motivo'] != 'completed' for _, y in c)} | mediane: tempo {rapporto['secondi']:.2f}, "
               f"passi {rapporto['passi']:.2f}, token {rapporto['token']:.2f}")
+    if a.prova == "testi":
+        for b, modo in testi_corti.MODI.items():
+            tutti = [chiamati(a.out / f"{v.replace('/', '-')}.{b}") for v, c in corse if c == b]
+            x = [corse[k] for k in corse if k[1] == b]
+            if x:
+                print(f"{b:18} pieni {sum(y['ok'] == y['casi'] > 0 for y in x)}/{len(x)}"
+                      + (f" | turni con un piano {sum(testi_corti.PIANO in t for t in tutti)}, "
+                         f"con note libere {sum(testi_corti.NOTE in t for t in tutti)}" if modo["piano"] else ""))
 
 
 def riepilogo(a: argparse.Namespace) -> None:
-    if a.prova == "conferma":
+    if a.prova in INCROCIATE:
         fattori(a)
         return
     bracci = a.bracci or PROVE[a.prova]
@@ -234,6 +254,31 @@ def riepilogo(a: argparse.Namespace) -> None:
               f"pieni {sum(p == 0 for p, _ in rossi)} -> {sum(q == 0 for _, q in rossi)}")
 
 
+def testi_a_secco(a: argparse.Namespace) -> None:
+    """Quello che partirebbe in ogni modo, senza modello: pesi, strumenti e residui."""
+    sys.path.insert(0, str(a.repo))
+    from core.ciclo import profilo
+    from core.textutils import estimate_tokens
+    from server.stato import AppState
+
+    state = AppState()
+    state.memories = []
+    state.settings.update(IMPOSTAZIONI, workspace_dir=tempfile.gettempdir())
+    for nome in PROVE["testi"]:
+        b = base.BRACCI[nome]
+        schema = [t for t in state.tools_schema() if t["function"]["name"] not in b["senza"]]
+        if b.get("su_misura"):
+            schema = leggero.su_misura(schema, [{"role": "user", "content": ""}])
+        schema = testi_corti.schemi(schema, **b["testi"])
+        prompt = profilo.prompt_per_watchdog(state.system_prompt(), False)
+        if b.get("ricontrollo"):
+            prompt = leggero.con_ricontrollo(prompt)
+        prompt = testi_corti.prompt(prompt, **b["testi"])
+        parti = json.dumps(schema, ensure_ascii=False)
+        print(f"{nome:18} prompt {estimate_tokens(prompt):5} token, {len(schema):2} strumenti {estimate_tokens(parti):5} token | "
+              f"parla di piano: prompt {testi_corti.PIANO in prompt}, strumenti {testi_corti.PIANO in parti}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("prova", choices=list(PROVE))
@@ -243,6 +288,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--dati", nargs="+", default=[], metavar="NOME=CARTELLA", help="le raccolte di corse registrate")
     ap.add_argument("--solo", nargs="+")
+    ap.add_argument("--base", choices=list(leggero.BRACCI), help="solo per testi: il modo della conferma da cui si parte")
     ap.add_argument("--bracci", nargs="+")
     ap.add_argument("--rip", type=int, default=1)
     ap.add_argument("--modello", default="", help="alias di un altro modello sullo stesso server")
@@ -255,6 +301,10 @@ def main() -> int:
     raccolte = a.dati
     a.dati = {n: Path(c) for n, c in (x.split("=", 1) for x in raccolte)}
     a.repo, a.out = a.repo.resolve(), a.out.resolve()
+    if a.prova == "testi" and not a.riepilogo:
+        if not a.base:
+            ap.error("testi vuole --base: il modo della conferma diventato l'harness")
+        base.BRACCI.update(testi_corti.bracci(leggero.BRACCI[a.base]))
     if a.figlio:
         figlio(a)
         return 0
@@ -266,6 +316,9 @@ def main() -> int:
         os.environ["CAMPAGNA_IMPOSTAZIONI"] = json.dumps(altre)
     if a.riepilogo:
         riepilogo(a)
+        return 0
+    if a.a_secco and a.prova == "testi":
+        testi_a_secco(a)
         return 0
     if a.a_secco:
         for v in voci(a):
@@ -288,7 +341,7 @@ def main() -> int:
     inizio = time.time()
     for n, v in enumerate(voci(a)):
         bracci = a.bracci or PROVE[a.prova]
-        for b in leggero.ruota(bracci, n) if a.prova == "conferma" else bracci if n % 2 == 0 else bracci[::-1]:
+        for b in leggero.ruota(bracci, n) if a.prova in INCROCIATE else bracci if n % 2 == 0 else bracci[::-1]:
             d = a.out / f"{v.replace('/', '-')}.{b}"
             if not (d / "turno.json").exists():
                 shutil.rmtree(d, ignore_errors=True)
@@ -301,7 +354,7 @@ def main() -> int:
                 with tempfile.TemporaryDirectory(prefix="campagna-") as cwd:
                     r = subprocess.run(
                         [sys.executable, str(Path(__file__).resolve()), a.prova, "--figlio", v, "--braccio", b, "--repo", str(a.repo),
-                         "--api", a.api, "--image", a.image, "--out", str(d), *(["--dati", *raccolte] if raccolte else [])],
+                         "--api", a.api, "--image", a.image, "--out", str(d), *(["--base", a.base] if a.base else []), *(["--dati", *raccolte] if raccolte else [])],
                         cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                         env={**os.environ, "PYTHONUTF8": "1"}, timeout=base.MAX_SECONDI + 900)
                 if r.returncode or not (d / "turno.json").exists():

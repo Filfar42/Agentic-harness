@@ -30,6 +30,7 @@ QUI = Path(__file__).resolve().parent
 sys.path[:0] = [str(QUI), str(QUI / "compiti_difficili")]
 import controlla  # noqa: E402
 import harness_leggero as leggero  # noqa: E402
+import testi_corti  # noqa: E402
 from ab_affidabilita import IMPOSTAZIONI, SENZA, accettate, libero  # noqa: E402
 
 # Come le impostazioni dell'utente; il tempo e' un tetto dell'esperimento.
@@ -114,6 +115,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
         schema = [t for t in state.tools_schema() if t["function"]["name"] not in scelta.get("senza", SENZA)]
         if scelta.get("su_misura"):
             schema = leggero.su_misura(schema, [{"role": "user", "content": testo}])
+        if scelta.get("testi"):
+            schema = testi_corti.schemi(schema, **scelta["testi"])
         nomi = [t["function"]["name"] for t in schema]
         ctx = tools.ToolContext(
             workspace=str(ws), sandbox="docker", docker_image=immagine, sandbox_network=False,
@@ -131,6 +134,9 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
         prompt = profilo.prompt_per_watchdog(state.system_prompt(), False)
         if scelta.get("ricontrollo"):
             prompt = leggero.con_ricontrollo(prompt)
+        if scelta.get("testi"):
+            prompt = testi_corti.prompt(prompt, **scelta["testi"])
+            testi_corti.applica(prompt, **scelta["testi"])
         # Quello che dev'essere uguale in tutti i turni: impostazioni (comprese
         # quelle salvate dall'utente), prompt di partenza e strumenti.
         impronta = hashlib.sha256(json.dumps(
