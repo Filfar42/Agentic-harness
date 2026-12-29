@@ -127,7 +127,7 @@ Un primo avvio alle 13:26 e' stato scartato dopo 7 lavori: lo script lasciava al
 
 `alto` finisce i 10 passi senza una conclusione in 7 riletture. Vero vuol dire che l'ingresso del rilievo da' un risultato sbagliato sulla consegna e giusto sul riferimento. Rilievi falsi di `ora`: due su `interprete`, uno su `3_lavori`, due su `2_magazzino` (il riferimento si comporta allo stesso modo o e' piu' lento). Di `alto`: `=Ab1` in `3_foglio`, `giorni=[]` in `2_difetti`, il tempo in `2_magazzino`.
 
-**Correzione, 29/12/2026, 16:40.** Il braccio `alto` non era alto per tutto il sotto-turno: il ciclo abbassava il livello passo per passo e delle 159 chiamate 61 sono partite a `high`, 47 a `medium`, 51 a `low`. Il NO-GO vale per quella miscela, non per un revisore sempre a `high`. Lo script adesso tiene il livello fisso; il braccio `alto` di Glimmer va ripetuto. Il braccio `ora` non e' toccato (livello minimo a ogni passo), e nemmeno le prove 1 e 3, che giravano gia' a livello fisso.
+**Correzione, 29/12/2026, 16:30.** Il braccio `alto` non era alto per tutto il sotto-turno: il ciclo abbassava il livello passo per passo e delle 159 chiamate 61 sono partite a `high`, 47 a `medium`, 51 a `low`. Il NO-GO vale per quella miscela, non per un revisore sempre a `high`. Lo script adesso tiene il livello fisso; il braccio `alto` di Glimmer va ripetuto. Il braccio `ora` non e' toccato (livello minimo a ogni passo), e nemmeno le prove 1 e 3, che giravano gia' a livello fisso.
 
 Non previsto: anche al livello minimo una rilettura da capo trova un difetto vero in meta' dei lavori gia' consegnati, compreso un errore grave (`foglio`, valori vecchi in memoria). Quei turni avevano gia' avuto un revisore. I bracci insieme arrivano a 7 lavori su 12.
 
@@ -156,3 +156,42 @@ Non previsto: anche al livello minimo una rilettura da capo trova un difetto ver
 Il criterio per una seconda replica era migliorate meno peggiorate almeno 3: `massimo` fa -1, `meta` -2. Livello e campionamento restano quelli di oggi.
 
 `massimo` ha una stesura piena in piu', quindi con otto coppie non si puo' dire che sia peggiore: si puo' dire che non mostra il vantaggio che serviva. I crolli hanno spesso una causa sola: in `regex.meta` 641 casi falliscono perche' il programma chiama un metodo mai scritto (`_parse_scoped_group`), in `versioni.ora` tutti i 136 vengono dallo stesso confronto fra tipi diversi. Sono difetti che si vedono alla prima esecuzione, che in questa prova non c'e'.
+
+### Esame di Mistral 5 Nano, 29/12/2026, 16:30-18:43, commit ff668fe: GO da revisore, NO-GO da autore
+
+32 riletture e 8 stesure, nessuna caduta. Tutte le chiamate sono andate a `Mistral-5-Nano`; nel braccio `alto` il livello e' rimasto `high` a ogni passo. Rilievi verificati con la regola della prova 2: ingresso del rilievo eseguito sulla consegna e sul riferimento.
+
+**Da revisore.**
+
+| | Glimmer `ora` | Mistral `ora` (`low`) | Mistral `alto` (`high`) |
+|---|---|---|---|
+| Lavori sbagliati con un difetto vero, su 12 | 6 | **10** | 8 |
+| Rilievi veri / falsi | 12 / 5 | 26 / 3 | 24 / 7 |
+| Riletture concluse, su 16 | 10 | 16 | 14 |
+| Mediana di tempo e di token | 61 s, 5.500 | 102 s, 19.800 | 221 s, 44.800 |
+
+Il braccio migliore e' `ora`: 10 su 12, falsi sotto i veri, mediana sotto i 6 minuti. **GO** secondo la tabella scritta prima.
+
+- Mistral trova un difetto in tutti e 6 i lavori in cui lo trovava Glimmer, piu' `1_foglio`, `2_lavori`, `3_lavori`, `1_csvmini`. Restano scoperti `1_difetti` e `2_formati`. Quattro coppie discordi tutte dalla stessa parte: p = 0,125, una replica sola. E' un'indicazione, non una prova.
+- I difetti non pesano tutti uguale. Alcuni sono grossi (`SUM(DISTINCT)` che ignora `DISTINCT`, `quoting` ignorato in `csvmini`, la precedenza alla ripresa in `lavori`), altri minimi (`"12\n"` letto come numero, in tre lavori).
+- Due rilievi veri sono in lavori che il giudice nascosto dava per giusti: un ordine che resta in attesa per sempre in `2_magazzino` e un lavoro che si chiama `None` in `2_lavori`. Il giudice ha dei buchi.
+- Falsi di `ora`: `giorni=[]` in `1_difetti` e `2_difetti`, il tempo scaduto in `3_lavori`; il riferimento si comporta allo stesso modo. Falsi di `alto`: gli stessi tre, piu' quattro casi al limite delle date rappresentabili dove sbaglia anche il riferimento.
+- Ragionare di piu' non aiuta nemmeno qui: `alto` costa il doppio e trova meno.
+- Cambiare modello su PC91 e' costato circa 12 secondi (primo output di Glimmer dopo Mistral). Con un revisore diverso dall'autore si paga due volte a turno, piu' la rilettura del contesto dell'autore.
+
+**Da autore.** Prima stesura, casi giusti:
+
+| Compito | Glimmer `ora` | Mistral `ora` (`high`) |
+|---|---|---|
+| `foglio` | **461/465** | 363/465 |
+| `lavori` | 30/36 | **33/36** |
+| `regex` | **1538/1647** | 1150/1647 |
+| `borsa` | **487/531** | 42/531 |
+| `versioni` | 4630/4766 | **4766/4766** |
+| `orari` | **1191/1191** | 0/1191 |
+| `agenda` | **644/644** | 643/644 |
+| `classifica` | 1261/1261 | 1261/1261 |
+
+Migliorate 2, peggiorate 5, pari 1: -3, serviva +3. **NO-GO.** Tempo mediano 1,16 volte quello di Glimmer. Lo zero di `orari` e' un file di 18 righe lasciato a meta', che si compila ma non definisce la funzione: in un turno intero lo avrebbe ripreso. Senza `orari` il conto e' 2 a 4, l'esito non cambia. In `borsa` i casi piu' corti cadono tutti per lo stesso errore: la quantita' eseguita di chi era gia' sul libro resta a zero.
+
+**Non previsto: le reti dell'autore parlano anche al revisore.** Il revisore deve scrivere prove che falliscono, ma quando una fallisce l'harness gli risponde "non e' finito, correggi con edit_file", e quando passano tutte "chiudi". Nelle 64 riletture dei due modelli il messaggio sul rosso arriva 23 volte. Mistral in piu' ragionamenti lo tratta come un'istruzione estranea da ignorare; in `2_lavori` a livello `high` ha ubbidito a "hai letto per 4 passi di fila, chiudi il punto con una nota" (`core/regia_pensiero.py`): ha chiuso con la nota, senza eseguire una prova, e la revisione risulta conclusa. Tutti e due i modelli hanno provato a correggere il codice, cosa che al revisore e' vietata (Glimmer 4 volte, Mistral 2). E' una modifica da provare: niente reti dell'autore dentro il sotto-turno del revisore.
