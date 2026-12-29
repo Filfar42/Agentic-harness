@@ -132,15 +132,13 @@ def test_una_finestra_stretta_non_eredita_budget_larghi():
 
 
 def test_la_scala_ha_un_tetto():
-    """Il tetto non e' piu' MAX_BUDGET_SCALE ma la finestra efficace.
+    """Il tetto e' la finestra efficace: quanto contesto si puo' usare prima di compattare.
 
-    Che e' un tetto piu' basso e piu' onesto: MAX_BUDGET_SCALE limitava la
-    crescita a un numero scelto a mano, ``finestra_efficace`` la limita a
-    quanto contesto si puo' davvero usare prima di compattare.
+    Con la taratura di serie arriva a MAX_BUDGET_SCALE e non lo supera.
     """
     atteso = config_mod.finestra_efficace(10_000_000) / config_mod.BASE_NUM_CTX
     assert context_scale(10_000_000) == pytest.approx(atteso)
-    assert context_scale(10_000_000) < config_mod.MAX_BUDGET_SCALE
+    assert context_scale(10_000_000) <= config_mod.MAX_BUDGET_SCALE
 
 
 def test_la_finestra_dei_risultati_integrali_ha_un_tetto():

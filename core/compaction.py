@@ -53,7 +53,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, replace
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from typing import Any
 
 from .config import (
@@ -103,9 +103,13 @@ CODA_DEFAULT = CODA_COMPATTAZIONE
 # che comincia molto prima che la finestra si riempia. Nessuno dei due guarda
 # la percentuale.
 #
-# 32.768 lascia in pace le sessioni normali (picco mediano misurato: 8.059) e
-# prende le sette lunghe, che sono anche le uniche in cui il degrado si e'
-# visto. 0 disattiva il tetto e torna al solo comportamento a percentuale.
+# Era 32.768. Su Basalt con glimmer-1.5 a quel valore si compattava di continuo
+# (28 conversazioni registrate su 84, contro nessuna a 98.304) e il modello
+# rileggeva gli stessi file in ogni tratto. 98.304 lascia intero un turno normale
+# e interviene prima che un passo senza cache costi mezzo minuto: a 94.000 token la
+# rilettura del prompt e' di 23 secondi, a 226.000 di 95. Misure del 29/12/2026 in
+# ``docs/esperimenti/RIASSUNTO_CRONOLOGIA.md``. 0 disattiva il tetto e torna al solo
+# comportamento a percentuale.
 #
 # Il valore vive in ``config`` con gli altri numeri regolabili -- qui c'e' il
 # perche', li' c'e' il quanto, e il default dell'impostazione e' lo stesso
@@ -144,26 +148,40 @@ _SEZIONE = re.compile(r"^(FATTO|SCOPERTO|SCARTATO|IPOTESI|CHIUSI|APERTO|VINCOLI|
 _STATO_VUOTO = {"nessuno", "nessuna", "nessun punto aperto", "nessun vincolo", "nulla"}
 
 
-def _sezioni(testo: str) -> dict[str, list[str]]:
-    """Legge il formato esistente anche con titoli Markdown e liste."""
-    sezioni: dict[str, list[str]] = {}
+def _righe(testo: str) -> Iterator[tuple[str | None, str, str]]:
+    """Ogni riga con la sezione a cui appartiene: ``(sezione, voce, riga originale)``."""
     corrente: str | None = None
     for riga in (testo or "").splitlines():
         pulita = riga.strip().lstrip("#-* ").strip().replace("**", "")
         if pulita.startswith(("<", "[Stato abbreviato", "[Stato precedente")):
             corrente = None
-            continue
-        match = _SEZIONE.fullmatch(pulita)
-        if match:
+        elif match := _SEZIONE.fullmatch(pulita):
             corrente = "VINCOLI" if match[1].upper() == "VINCOLO" else match[1].upper()
-            sezioni.setdefault(corrente, [])
             pulita = (match[2] or "").strip()
-        if corrente == "APERTO":
-            # Alcuni modelli ricopiano gli ID temporanei anche negli aperti.
-            pulita = re.sub(r"^\[A\d+\]\s*", "", pulita)
-        if corrente and pulita:
-            sezioni[corrente].append(pulita)
+        yield corrente, pulita, riga
+
+
+def _sezioni(testo: str) -> dict[str, list[str]]:
+    """Legge il formato esistente anche con titoli Markdown e liste."""
+    sezioni: dict[str, list[str]] = {}
+    for corrente, pulita, _ in _righe(testo):
+        if corrente is None:
+            continue
+        voci = sezioni.setdefault(corrente, [])
+        # Alcuni modelli ricopiano gli ID temporanei anche negli aperti.
+        voce = re.sub(r"^\[A\d+\]\s*", "", pulita) if corrente == "APERTO" else pulita
+        if voce:
+            voci.append(voce)
     return sezioni
+
+
+def senza_stato(riassunto: str) -> str:
+    """Il riassunto senza VINCOLI e APERTO, per quando ``<stato_attivo>`` li riporta.
+
+    Lo stato li contiene gia', fusi con quelli dei checkpoint precedenti: nei 36
+    riassunti di Glimmer registrati la seconda copia era il 27% del messaggio.
+    """
+    return "\n".join(r for s, _, r in _righe(riassunto) if s not in ("VINCOLI", "APERTO")).strip()
 
 
 def riassunto_strutturato(testo: str) -> bool:
@@ -519,8 +537,9 @@ def render_messaggio(
             "Richieste dell'utente in questo tratto, testuali:",
             *[f"- «{r}»" for r in richieste],
         ]
-    if riassunto:
-        pezzi += ["", riassunto]
+    corpo = senza_stato(riassunto) if stato else riassunto
+    if corpo:
+        pezzi += ["", corpo]
     if stato:
         pezzi += ["", "<stato_attivo>", stato, "</stato_attivo>"]
     pezzi.append("</cronologia_compattata>")
