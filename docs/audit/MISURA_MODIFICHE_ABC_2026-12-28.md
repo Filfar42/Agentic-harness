@@ -77,3 +77,21 @@ I punti 3 e 4 sono sul ramo `claude/project-thread-vr48tk`, non su `main`, e **n
 - **Confronto automatico** (`core/ciclo/confronto.py`, interruttore `confronto_automatico`, spento). Una lettura che non vede il codice scrive il generatore; l'harness misura quali opzioni nominate nella richiesta non compaiono mai, anche per singola funzione, e le richiede; poi confronta 4.000 casi e torna al modello i più corti fra i diversi, al massimo tre volte.
 - **Prova sui 6 lavori `csvmini` registrati**, con un generatore scritto da me e volutamente cieco su `quoting` in lettura: l'harness si accorge che manca. Trova differenze nei 4 lavori con risultati sbagliati e nessuna negli altri 2, dei quali uno è al pieno e l'altro è solo troppo lento.
 - **Da misurare:** se glimmer sa scrivere un generatore usabile, e se vedere le differenze lo porta al pieno.
+
+## Primo controllo con glimmer (29 dicembre, 05:12-06:50)
+
+`scripts/prova_generatori.py`: glimmer scrive il generatore tre volte per compito, e ogni generatore si gioca sulla soluzione di riferimento e sui lavori registrati. Regola fissata prima: un compito passa con 2 generatori buoni su 3; la misura lunga vale la pena con 4 compiti su 5, con 3 si guarda perché.
+
+| Compito | Generatori buoni | Lavori sbagliati riconosciuti |
+|---|---:|---|
+| csvmini | 3/3 | 4 su 4, tre volte |
+| formati | 3/3 | 3 su 3, tre volte |
+| regex | 3/3 | 6 su 6, tre volte |
+| sql | 0/3 | nessun generatore |
+| interprete | 0/3 | nessun generatore |
+
+**Esito: 3 su 5, quindi non è un sì.**
+
+- **sql e interprete:** nei tre tentativi di cui ho la traccia le risposte sono tutte vuote. Durano circa 100 secondi l'una, compatibili con il tetto di 16.000 token (`MAX_TOKEN`) speso nel ragionamento. È un'ipotesi: il motivo dell'arresto non è stato registrato, e i primi tre tentativi non hanno traccia.
+- **Falsi allarmi che la regola non vedeva.** La regola li cercava solo sulla soluzione di riferimento, che per `csvmini` passa le opzioni direttamente a `csv`. Su un lavoro promosso dal giudice (`dif_mod/1_csvmini`) due generatori su tre danno differenze: 1.007 e 20. Gli esempi guardati usano `dialect` oppure valori come liste, byte e classi, che la richiesta non nomina.
+- **Interruzione:** al nono lavoro (`2_regex`) l'uscita di un comando ha superato 4 MiB e il programma si è fermato. Quel lavoro è stato rifatto da capo; la risposta persa non è conteggiata.

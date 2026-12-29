@@ -62,14 +62,32 @@ def prova(compito: str, dest: Path, stato: Any, immagine: str, cartelle: list[Pa
         def lancia(comando: str, secondi: int = 100) -> sandbox.CommandResult:
             return sandbox.run(comando, ws, timeout_s=secondi, image=immagine, network=False)
 
+        traccia: list[dict[str, Any]] = []      # serve a capire i rifiuti, non a giudicare
+
         def scrivi(testo: str) -> None:
+            traccia.append({"script": testo})
             (ws / ".analisi").mkdir(exist_ok=True)
             (ws / confronto.FILE).write_text(testo, encoding="utf-8", newline="\n")
 
         def esegui(argomenti: str) -> tuple[int, str]:
-            r = lancia(f"python3 {confronto.FILE} {argomenti}")
+            try:
+                r = lancia(f"python3 {confronto.FILE} {argomenti}")
+            except sandbox.SandboxError as e:
+                # Nel turno vero l'harness lascia perdere il confronto: qui vale "nessun esito".
+                traccia.append({"argomenti": argomenti, "guasto": str(e)})
+                return 1, ""
+            traccia.append({"argomenti": argomenti, "codice": r.returncode,
+                            "stdout": r.stdout[-1500:], "stderr": r.stderr[-1500:]})
             return r.returncode, f"{r.stdout}\n{r.stderr}"
 
+        chiedi = confronto.service_text
+
+        def chiedi_e_segna(*args: Any, **k: Any) -> str:
+            testo = chiedi(*args, **k)
+            traccia.append({"domanda": args[1][-1]["content"][-1500:], "risposta": testo})
+            return testo
+
+        confronto.service_text = chiedi_e_segna
         try:
             tutte = consegne(compito, cartelle)
             (ws / modulo).write_text(tutte[0][1], encoding="utf-8", newline="\n")
@@ -88,7 +106,9 @@ def prova(compito: str, dest: Path, stato: Any, immagine: str, cartelle: list[Pa
                         g = confronto.gioca(c, scrivi=scrivi, esegui=esegui) or {}
                         esito["giochi"].append({"nome": nome, "sbagliata": sbagliata, **g})
         finally:
+            confronto.service_text = chiedi
             sandbox.stop(ws)
+    esito["traccia"] = traccia
     g = esito["giochi"]
     male = [x for x in g if x["sbagliata"]]
     esito["trovate"] = [sum(bool(x.get("diversi")) for x in male), len(male)]
