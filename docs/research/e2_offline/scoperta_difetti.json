@@ -1,0 +1,338 @@
+[
+ [
+  "0_riferimento",
+  "giusto",
+  {
+   "rovescio": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "conta": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "aggiungi": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "durata": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "intervalli": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "giorni": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "finestra": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_dif_1_difetti",
+  "sbagliato",
+  {
+   "rovescio": {
+    "giri": 73,
+    "trovati": 20,
+    "primo": 3,
+    "es": "conta_lavorativi 2027-11-05 2027-12-14 {'sabato': True}: non e opposto a rovescio"
+   },
+   "conta": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "aggiungi": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "durata": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "intervalli": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "giorni": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "finestra": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_dif_2_difetti",
+  "sbagliato",
+  {
+   "rovescio": {
+    "giri": 73,
+    "trovati": 20,
+    "primo": 3,
+    "es": "conta_lavorativi 2027-11-05 2027-12-14 {'sabato': True}: non e opposto a rovescio"
+   },
+   "conta": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "aggiungi": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "durata": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "intervalli": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "giorni": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "finestra": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_dif_3_difetti",
+  "sbagliato",
+  {
+   "rovescio": {
+    "giri": 73,
+    "trovati": 20,
+    "primo": 3,
+    "es": "conta_lavorativi 2027-11-05 2027-12-14 {'sabato': True}: non e opposto a rovescio"
+   },
+   "conta": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "aggiungi": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "durata": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "intervalli": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "giorni": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "finestra": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_mod_1_difetti",
+  "sbagliato",
+  {
+   "rovescio": {
+    "giri": 73,
+    "trovati": 20,
+    "primo": 3,
+    "es": "conta_lavorativi 2027-11-05 2027-12-14 {'sabato': True}: non e opposto a rovescio"
+   },
+   "conta": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "aggiungi": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "durata": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "intervalli": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "giorni": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "finestra": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_mod_2_difetti",
+  "giusto",
+  {
+   "rovescio": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "conta": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "aggiungi": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "durata": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "intervalli": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "giorni": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "finestra": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_mod_3_difetti",
+  "sbagliato",
+  {
+   "rovescio": {
+    "giri": 73,
+    "trovati": 20,
+    "primo": 3,
+    "es": "conta_lavorativi 2027-11-05 2027-12-14 {'sabato': True}: non e opposto a rovescio"
+   },
+   "conta": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "aggiungi": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "durata": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "intervalli": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "giorni": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "finestra": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ]
+]

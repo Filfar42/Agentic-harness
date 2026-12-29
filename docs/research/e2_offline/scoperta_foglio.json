@@ -1,0 +1,254 @@
+[
+ [
+  "0_riferimento",
+  "giusto",
+  {
+   "ordine di scrittura": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "annulla e ripeti": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "inserisci ed elimina": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "catena nei due versi": {
+    "giri": 4,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "contano solo i numeri": {
+    "giri": 100,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_dif_1_foglio",
+  "sbagliato",
+  {
+   "ordine di scrittura": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "annulla e ripeti": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "inserisci ed elimina": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "catena nei due versi": {
+    "giri": 4,
+    "trovati": 3,
+    "primo": 1,
+    "es": "oltre 20 s"
+   },
+   "contano solo i numeri": {
+    "giri": 100,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_dif_2_foglio",
+  "sbagliato",
+  {
+   "ordine di scrittura": {
+    "giri": 1500,
+    "trovati": 8,
+    "primo": 60,
+    "es": "oltre 5 s"
+   },
+   "annulla e ripeti": {
+    "giri": 1500,
+    "trovati": 9,
+    "primo": 74,
+    "es": "oltre 5 s"
+   },
+   "inserisci ed elimina": {
+    "giri": 82,
+    "trovati": 20,
+    "primo": 2,
+    "es": "inserisci/elimina righe 3,1: [('A6', ('=MAX($A$1)<>SE(SE(D2;$A1;D$1);MAX($D3:B4);B1)', 'bool:False'), ('=MAX($A$1)<>SE(SE(D2;$A1;D$1);MAX($D4:B5);B1)', 'bool:False')), ('C1', ('=MEDIA(-$A$2-MAX(C4:A1);D$3:A3)', \"str:'#CICLO!'\"), ('=MEDIA(-$A$2-MAX(C4:A1);D$4:A4)', \"str:'#CICLO!'\"))]"
+   },
+   "catena nei due versi": {
+    "giri": 4,
+    "trovati": 3,
+    "primo": 1,
+    "es": "oltre 20 s"
+   },
+   "contano solo i numeri": {
+    "giri": 100,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_dif_3_foglio",
+  "sbagliato",
+  {
+   "ordine di scrittura": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "annulla e ripeti": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "inserisci ed elimina": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "catena nei due versi": {
+    "giri": 4,
+    "trovati": 3,
+    "primo": 1,
+    "es": "oltre 20 s"
+   },
+   "contano solo i numeri": {
+    "giri": 20,
+    "trovati": 20,
+    "primo": 1,
+    "es": "CONTA [7, 7, 0]: [3.0, 3.0, 3.0, '#VALORE!', 3.0]"
+   }
+  }
+ ],
+ [
+  "1_mod_1_foglio",
+  "sbagliato",
+  {
+   "ordine di scrittura": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "annulla e ripeti": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "inserisci ed elimina": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "catena nei due versi": {
+    "giri": 4,
+    "trovati": 3,
+    "primo": 1,
+    "es": "oltre 20 s"
+   },
+   "contano solo i numeri": {
+    "giri": 100,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_mod_2_foglio",
+  "sbagliato",
+  {
+   "ordine di scrittura": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "annulla e ripeti": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "inserisci ed elimina": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "catena nei due versi": {
+    "giri": 4,
+    "trovati": 3,
+    "primo": 1,
+    "es": "oltre 20 s"
+   },
+   "contano solo i numeri": {
+    "giri": 100,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_mod_3_foglio",
+  "sbagliato",
+  {
+   "ordine di scrittura": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "annulla e ripeti": {
+    "giri": 1500,
+    "trovati": 17,
+    "primo": 26,
+    "es": "[('inserisci_righe', 3, 2), ('metti', 'C3', '=CONTA(D3:A3)'), ('copia', 'D7', 'B5')]: ripeti non rifa lo stato"
+   },
+   "inserisci ed elimina": {
+    "giri": 1500,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "catena nei due versi": {
+    "giri": 4,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "contano solo i numeri": {
+    "giri": 100,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ]
+]

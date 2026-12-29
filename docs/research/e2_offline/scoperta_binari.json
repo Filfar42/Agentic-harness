@@ -1,0 +1,254 @@
+[
+ [
+  "0_alternativa",
+  "giusto",
+  {
+   "impacchetta": {
+    "giri": 6000,
+    "trovati": 7,
+    "primo": 16,
+    "es": "impacchetta(' 3f', [3.5e+38, 79424.28997504732, True]) atteso ('v', b'\\x00\\x00\\x80\\x7f% \\x9bG\\x00\\x00\\x80?') avuto ('e',)"
+   },
+   "spacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "0_riferimento",
+  "giusto",
+  {
+   "impacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "spacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_e1_1_binari_A",
+  "sbagliato",
+  {
+   "impacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "spacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "1_e1_1_binari_C",
+  "sbagliato",
+  {
+   "impacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   },
+   "spacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_00",
+  "iniettato: nessun allineamento",
+  {
+   "impacchetta": {
+    "giri": 972,
+    "trovati": 20,
+    "primo": 16,
+    "es": "impacchetta(' 3f', [3.5e+38, 79424.28997504732, True]) atteso ('v', b'\\x00\\x00\\x80\\x7f% \\x9bG\\x00\\x00\\x80?') avuto ('e',)"
+   },
+   "spacchetta": {
+    "giri": 187,
+    "trovati": 20,
+    "primo": 17,
+    "es": "dimensione('@ 3c1L') atteso ('v', 16) avuto ('v', 11)"
+   }
+  }
+ ],
+ [
+  "2_01",
+  "iniettato: allineamento anche con =",
+  {
+   "impacchetta": {
+    "giri": 1018,
+    "trovati": 20,
+    "primo": 16,
+    "es": "impacchetta(' 3f', [3.5e+38, 79424.28997504732, True]) atteso ('v', b'\\x00\\x00\\x80\\x7f% \\x9bG\\x00\\x00\\x80?') avuto ('e',)"
+   },
+   "spacchetta": {
+    "giri": 384,
+    "trovati": 20,
+    "primo": 9,
+    "es": "dimensione('= 2xQQ') atteso ('v', 18) avuto ('v', 24)"
+   }
+  }
+ ],
+ [
+  "2_02",
+  "iniettato: long di 4 byte anche nativo",
+  {
+   "impacchetta": {
+    "giri": 3293,
+    "trovati": 20,
+    "primo": 16,
+    "es": "impacchetta(' 3f', [3.5e+38, 79424.28997504732, True]) atteso ('v', b'\\x00\\x00\\x80\\x7f% \\x9bG\\x00\\x00\\x80?') avuto ('e',)"
+   },
+   "spacchetta": {
+    "giri": 417,
+    "trovati": 20,
+    "primo": 13,
+    "es": "dimensione(' 1e3eL 2l') atteso ('v', 32) avuto ('v', 20)"
+   }
+  }
+ ],
+ [
+  "2_03",
+  "iniettato: decimali troncati",
+  {
+   "impacchetta": {
+    "giri": 4034,
+    "trovati": 20,
+    "primo": 16,
+    "es": "impacchetta(' 3f', [3.5e+38, 79424.28997504732, True]) atteso ('v', b'\\x00\\x00\\x80\\x7f% \\x9bG\\x00\\x00\\x80?') avuto ('e',)"
+   },
+   "spacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_04",
+  "iniettato: a meta' sempre in su",
+  {
+   "impacchetta": {
+    "giri": 6000,
+    "trovati": 18,
+    "primo": 16,
+    "es": "impacchetta(' 3f', [3.5e+38, 79424.28997504732, True]) atteso ('v', b'\\x00\\x00\\x80\\x7f% \\x9bG\\x00\\x00\\x80?') avuto ('e',)"
+   },
+   "spacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_05",
+  "iniettato: numeri piccoli a zero",
+  {
+   "impacchetta": {
+    "giri": 6000,
+    "trovati": 7,
+    "primo": 16,
+    "es": "impacchetta(' 3f', [3.5e+38, 79424.28997504732, True]) atteso ('v', b'\\x00\\x00\\x80\\x7f% \\x9bG\\x00\\x00\\x80?') avuto ('e',)"
+   },
+   "spacchetta": {
+    "giri": 346,
+    "trovati": 20,
+    "primo": 13,
+    "es": "spacchetta(' 1e3eL 2l', b'\\xff\\x01\\x7f*]\\x00\\xff\\x00\\x00\\x7f|\\x00\\x01\\x01\\x7f\\x01\\x01\\xbff\\x80\\xff\\x00\\xff|\\x01\\x01\\x01\\xf6\\x00\\xed\\x01\\xff') atteso ('v', (3.045797348022461e-05, 0.050750732421875, 5.543231964111328e-06, 1.519918441772461e-05, 107806019894935296, 9006918877135159041, -71515530678173439)) avuto ('v', (0.0, 0.050750732421875, 0.0, 0.0, 107806019894935296, 9006918877135159041, -71515530678173439))"
+   }
+  }
+ ],
+ [
+  "2_06",
+  "iniettato: p non limita la lunghezza letta",
+  {
+   "impacchetta": {
+    "giri": 6000,
+    "trovati": 7,
+    "primo": 16,
+    "es": "impacchetta(' 3f', [3.5e+38, 79424.28997504732, True]) atteso ('v', b'\\x00\\x00\\x80\\x7f% \\x9bG\\x00\\x00\\x80?') avuto ('e',)"
+   },
+   "spacchetta": {
+    "giri": 717,
+    "trovati": 20,
+    "primo": 24,
+    "es": "spacchetta('<p2i', b'\\x80\\x00\\xe2\\xff\\x7f\\x7f\\x00\\xeb\\x7f') atteso ('v', (b'', 2147475968, 2146107519)) avuto ('v', (b'\\x00\\xe2\\xff\\x7f\\x7f\\x00\\xeb\\x7f', 2147475968, 2146107519))"
+   }
+  }
+ ],
+ [
+  "2_07",
+  "iniettato: p con 255 come tetto dimenticato",
+  {
+   "impacchetta": {
+    "giri": 6000,
+    "trovati": 7,
+    "primo": 16,
+    "es": "impacchetta(' 3f', [3.5e+38, 79424.28997504732, True]) atteso ('v', b'\\x00\\x00\\x80\\x7f% \\x9bG\\x00\\x00\\x80?') avuto ('e',)"
+   },
+   "spacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_08",
+  "iniettato: traboccamento a infinito",
+  {
+   "impacchetta": {
+    "giri": 2500,
+    "trovati": 20,
+    "primo": 79,
+    "es": "impacchetta('>1e1f', [65520.0, 65504.0]) atteso ('e',) avuto ('v', b'|\\x00G\\x7f\\xe0\\x00')"
+   },
+   "spacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ],
+ [
+  "2_09",
+  "iniettato: valori di troppo ignorati",
+  {
+   "impacchetta": {
+    "giri": 6000,
+    "trovati": 7,
+    "primo": 16,
+    "es": "impacchetta(' 3f', [3.5e+38, 79424.28997504732, True]) atteso ('v', b'\\x00\\x00\\x80\\x7f% \\x9bG\\x00\\x00\\x80?') avuto ('e',)"
+   },
+   "spacchetta": {
+    "giri": 6000,
+    "trovati": 0,
+    "primo": null,
+    "es": ""
+   }
+  }
+ ]
+]
