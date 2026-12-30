@@ -55,4 +55,38 @@ La corsa si può fermare e riprendere: i turni già finiti non si rifanno.
 
 ## Esiti
 
-Ancora nessuno.
+48 turni su 48 validi, dalle 19:46 del 29 dicembre alle 3:05 del 30. Nessun guasto del server, tutti i turni si sono chiusi da soli. Basalt era la 0.12.0: tempi e passi non si confrontano con quelli di dicembre.
+
+**Nessuno dei due cambiamenti passa.**
+
+| Confronto, 24 coppie | Migliorati | Peggiorati | Consegne perfette | Tempo mediano | Token scritti, mediana | Esito |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Harness leggero | 8 | 8 | da 14 a 10 | −35% | −34% | Non passa: alla pari, ma le consegne perfette calano |
+| Senza invito a chiudere | 6 | 6 | da 12 a 12 | +6% | +3% | Non passa: nessuna differenza |
+
+Casi nascosti falliti, con la durata del turno:
+
+| Compito | Casi | `oggi` | `oggi_senza_invito` | `leggero` | `leggero_senza_invito` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| agenda | 644 | 0 (5 min) | 0 (7 min) | 0 (5 min) | 1 (5 min) |
+| binari | 2091 | 64 (15 min) | 22 (23 min) | 57 (5 min) | 0 (6 min) |
+| cassa | 1563 | 0 (4 min) | 0 (2 min) | 0 (2 min) | 0 (2 min) |
+| difetti | 941 | 6 (8 min) | 0 (9 min) | 0 (8 min) | 2 (6 min) |
+| foglio | 465 | 9 (13 min) | 14 (16 min) | 3 (8 min) | 7 (8 min) |
+| formati | 1619 | 4 (27 min) | 4 (22 min) | 0 (10 min) | 2 (10 min) |
+| lavori | 36 | 1 (7 min) | 0 (8 min) | 1 (4 min) | 1 (6 min) |
+| magazzino | 420 | 0 (5 min) | 0 (4 min) | 0 (3 min) | 0 (3 min) |
+| permessi | 739 | 0 (4 min) | 0 (5 min) | 1 (4 min) | 1 (3 min) |
+| regex | 1647 | 58 (19 min) | 1 (47 min) | 57 (15 min) | 59 (8 min) |
+| reti | 1723 | 0 (10 min) | 0 (14 min) | 5 (9 min) | 2 (6 min) |
+| versioni | 4766 | 0 (9 min) | 0 (9 min) | 0 (4 min) | 0 (5 min) |
+
+### Che cosa se ne ricava
+
+- **Le consegne perse stanno in casi d'angolo.** I turni leggeri sbagliano un utente che si chiama «delega» (`permessi`, in entrambi), una maschera di rete rovesciata o un indirizzo malformato (`reti`), un caso di `agenda`. Un difetto solo può far fallire molti casi: i 57 di `binari` e i 57 di `regex` vengono da pochi difetti ripetuti nei casi casuali.
+- **Il risparmio è grande:** 147 minuti in tutto contro 292, con metà dei token scritti. Il criterio però chiedeva anche di non perdere consegne perfette, e non si allarga a cose viste.
+- **Visto dopo, quindi solo un'ipotesi:** il leggero va meglio dove Glimmer oggi sbaglia (`foglio`, `formati`, `difetti`) e peggio dove oggi fa tutto giusto (`permessi`, `reti`). Può essere caso: ogni modo ha girato una volta per compito.
+
+### Che cosa succede adesso
+
+L'invito a chiudere resta. I quattro cambiamenti del leggero restano fuori dall'app e, come scritto sopra, si provano uno alla volta prima di toglierli dal codice. La base delle prove successive è `oggi`.
