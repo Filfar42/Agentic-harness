@@ -1432,6 +1432,16 @@ def _calcola_sostituzione(
     )
 
 
+def _modifica_a_vuoto() -> str:
+    """Una modifica che lascia tutto com'era non e' andata bene: "ok" farebbe
+    credere al modello di aver corretto (prova del 30/12/2026, compito formati)."""
+    return _err(
+        "La modifica non cambia niente: il testo nuovo e' uguale a quello vecchio.",
+        hint="Metti in new_string il testo corretto. Se il file va gia' bene, prosegui.",
+        nessuna_scrittura=True,
+    )
+
+
 def tool_edit_file(
     ctx: ToolContext,
     filepath: str,
@@ -1477,6 +1487,8 @@ def tool_edit_file(
     if isinstance(calcolo, str):
         return calcolo
     nuovo_testo = calcolo.nuovo_testo
+    if nuovo_testo == text:
+        return _modifica_a_vuoto()
     inizio_modifica = calcolo.inizio
     sostituto_applicato = calcolo.sostituto
     quante = calcolo.quante
@@ -1593,6 +1605,8 @@ def tool_edit_files(ctx: ToolContext, edits: list[dict[str, Any]]) -> str:
             return _ok(dettaglio)
         stato["dopo"] = calcolo.nuovo_testo
         stato["modifiche"].append((indice, calcolo))
+    if all(stato["dopo"] == stato["prima"] for stato in per_file.values()):
+        return _modifica_a_vuoto()
 
     for stato in per_file.values():
         refusal = _refuse_test_edit(ctx, stato["filepath"], stato["prima"], stato["dopo"])

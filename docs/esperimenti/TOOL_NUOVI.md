@@ -80,6 +80,8 @@ Corsa del 30 dicembre, dalle 19:29 alle 22:26, tutti i 34 turni chiusi da soli.
 | Ramo contro conferma, 12 | 4 / 1 / 7 | 6 → 8 | 0,88 | 3 su 144 → 2 su 144 |
 | Ramo contro turni rifatti, 6 | 1 / 2 / 3 | 4 → 4 | 1,02 | 0 su 33 → 2 su 75 |
 
-Non fa danni visibili; un guadagno non è dimostrato. Il codice di oggi, rifatto, su `formati` è passato dallo 0,2% al 14,5% di casi falliti. `foglio` è l'unico compito peggiorato in entrambi i confronti (8,6% di casi falliti contro 1,9% e 1,5%).
+Non fa danni visibili; un guadagno non è dimostrato. Il codice di oggi, rifatto, su `formati` è passato dallo 0,2% al 14,5% di casi falliti. `foglio` è l'unico compito peggiorato in entrambi i confronti (8,6% di casi falliti contro 1,9% e 1,5%). L'errore è nella prima stesura, scritta dopo una sola lettura, intera: una svista nel riconoscere i cicli attraverso gli intervalli spiega 33 dei 40 casi falliti. I tool non c'entrano. Nei 12 turni nessun file contiene numeri di riga copiati.
+
+Dai turni è uscito un difetto che c'era già: una modifica con testo vecchio e nuovo uguali rispondeva «ok». Corretto dopo la corsa.
 
 **Immagini:** da correre, serve Basalt avviato con `--vision dynamic`.

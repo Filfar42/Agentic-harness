@@ -194,3 +194,13 @@ def test_la_ricerca_distingue_le_maiuscole_se_richiesto(ctx, tmp_path) -> None:
     assert len(_chiama(ctx, "search_files", pattern="Coda")["matches"]) == 2
     precisi = _chiama(ctx, "search_files", pattern="Coda", case_sensitive=True)["matches"]
     assert [m.split(":")[1] for m in precisi] == ["1"]
+
+
+def test_una_modifica_che_non_cambia_niente_non_dice_ok(ctx, tmp_path) -> None:
+    (tmp_path / "a.txt").write_text("uno\ndue\n", encoding="utf-8")
+    vuota = {"filepath": "a.txt", "old_string": "uno", "new_string": "uno"}
+    assert "non cambia niente" in _chiama(ctx, "edit_files", edits=[vuota])["error"]
+    assert "non cambia niente" in _chiama(ctx, "edit_file", **vuota)["error"]
+    vera = {"filepath": "a.txt", "old_string": "due", "new_string": "tre"}
+    assert _chiama(ctx, "edit_files", edits=[vuota, vera])["status"] == "ok"
+    assert (tmp_path / "a.txt").read_text(encoding="utf-8") == "uno\ntre\n"
