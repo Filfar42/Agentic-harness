@@ -69,4 +69,17 @@ Ogni parte si può fermare e riprendere.
 
 ## Esiti
 
-Ancora nessuno.
+Corsa del 30 dicembre, dalle 19:29 alle 22:26, tutti i 34 turni chiusi da soli.
+
+**Web: passa.** Ramo 8 su 8, `main` 0 su 8. DuckDuckGo ha rifiutato tutte le 14 ricerche di `main`, che non ha un tool per aprire le pagine: il confronto dice che quella ricerca oggi non funziona, non quanto varrebbe funzionando. Anche nel ramo `web_search` è fallito 3 volte su 8; `web_fetch` 1 su 17.
+
+**Un tool solo: passa.** Il controllo regge (6 turni di oggi rifatti: 2 migliorati, 1 peggiorato, tempo 0,93).
+
+| Confronto | Meglio / peggio / pari | Giusti | Tempo mediano | Letture e modifiche rifiutate |
+| --- | --- | --- | --- | --- |
+| Ramo contro conferma, 12 | 4 / 1 / 7 | 6 → 8 | 0,88 | 3 su 144 → 2 su 144 |
+| Ramo contro turni rifatti, 6 | 1 / 2 / 3 | 4 → 4 | 1,02 | 0 su 33 → 2 su 75 |
+
+Non fa danni visibili; un guadagno non è dimostrato. Il codice di oggi, rifatto, su `formati` è passato dallo 0,2% al 14,5% di casi falliti. `foglio` è l'unico compito peggiorato in entrambi i confronti (8,6% di casi falliti contro 1,9% e 1,5%).
+
+**Immagini:** da correre, serve Basalt avviato con `--vision dynamic`.
