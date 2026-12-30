@@ -333,7 +333,7 @@ def tutto(a: argparse.Namespace) -> None:
         corri_uno(f"{cartella} {compito}", str(a.leggero.resolve() / "scripts" / "prova_campagna.py"), "conferma",
                   "--bracci", "oggi", *repo, "--solo", f"1_{compito}", "--out", str(out / cartella))
 
-    for prova in ("immagini", "web"):
+    for prova in [p for p in ("immagini", "web") if p not in a.salta]:
         corri_uno(prova, str(Path(__file__).resolve()), prova, "--vecchio", str(a.vecchio.resolve()), "--out", str(out / prova))
     for n, compito in enumerate(COMPITI_INTERI):
         turni = [("unione", "--repo", str(tool))]
@@ -430,6 +430,7 @@ def main() -> int:
     ap.add_argument("--sandbox", default="docker", help=argparse.SUPPRESS)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--solo", nargs="+")
+    ap.add_argument("--salta", nargs="+", default=[], choices=["immagini", "web"], help="parti da non correre, per tutto")
     ap.add_argument("--figlio", help=argparse.SUPPRESS)
     ap.add_argument("--repo", type=Path, help=argparse.SUPPRESS)
     a = ap.parse_args()

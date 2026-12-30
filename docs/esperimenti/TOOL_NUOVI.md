@@ -16,6 +16,8 @@ Ramo `claude/project-thread-2lbk78`, partito da `main` del 29 dicembre (`6dc7867
 
 `impronta` ricalcola, sempre senza modello, l'impronta di impostazioni, prompt e strumenti di un turno `oggi`. Deve cominciare con `f81cbe02a230aa70`, come i turni della conferma. Se è diversa sono cambiate le impostazioni salvate nell'app, e non si parte.
 
+30 dicembre, sera: tutto passa tranne la visione, perché Basalt era avviato senza `--vision`. Le parti web e «un tool solo» partono subito (`tutto --salta immagini`), sul server configurato come nella conferma. Le immagini si corrono dopo, a server riavviato.
+
 ## Le tre parti
 
 **1. Un tool solo.** I 12 compiti della conferma (`HARNESS_LEGGERO.md`), turni interi, un turno per compito col codice del ramo. Si confrontano con i turni `oggi` della conferma. Circa 3 ore.

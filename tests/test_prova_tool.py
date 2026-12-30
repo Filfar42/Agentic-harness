@@ -86,6 +86,6 @@ def test_tutto_corre_le_parti_in_fila_e_rifa_gli_altri_se_il_controllo_non_regge
 
         monkeypatch.setattr(prova_tool.subprocess, "run", finto)
         prova_tool.tutto(argparse.Namespace(out=out, api="", image="", vecchio=tmp_path, leggero=tmp_path,
-                                            vecchi=tmp_path / "conferma"))
+                                            vecchi=tmp_path / "conferma", salta=["immagini"]))
         assert voci.count(("unione", True)) == 12 and voci.count(("rifatti", False)) == rifatti
         assert json.loads((out / "stato.json").read_text())["voce"] == "FINE"
