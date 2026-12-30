@@ -59,3 +59,33 @@ def test_il_confronto_dell_unione_legge_i_turni_della_conferma(tmp_path, capsys)
     prova_tool.unione(argparse.Namespace(vecchi=tmp_path / "prima", out=tmp_path / "dopo"))
     uscita = capsys.readouterr().out
     assert "meglio 1, peggio 0" in uscita and "giusti 0 -> 1" in uscita and "rifiutate 1/1 -> 0/1" in uscita
+
+
+def test_tutto_corre_le_parti_in_fila_e_rifa_gli_altri_se_il_controllo_non_regge(tmp_path, monkeypatch) -> None:
+    import argparse
+    import json
+    import subprocess
+
+    def scrivi(d: Path, secondi: int) -> None:
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "turno.json").write_text(json.dumps({"secondi": secondi, "passi": 4, "output": 100}))
+        (d / "giudizio.json").write_text('[{"ok": true}]')
+        (d / "eventi.jsonl").write_text('{"tipo": "tool", "nome": "read_files", "ok": true, "x": "a\u2028b"}\n')
+
+    for c in prova_tool.COMPITI_INTERI:
+        scrivi(tmp_path / "conferma" / f"1-1_{c}.oggi", 100)
+    for secondi, rifatti in ((110, 6), (300, 12)):
+        voci, out = [], tmp_path / f"out{secondi}"
+
+        def finto(comando, **_):
+            if "--solo" in comando:
+                nome, dove = comando[comando.index("--solo") + 1], Path(comando[comando.index("--out") + 1])
+                voci.append((dove.name, "--repo" in comando))  # noqa: B023
+                scrivi(dove / f"1-{nome}.oggi", secondi)  # noqa: B023
+            return subprocess.CompletedProcess(comando, 0, "", "")
+
+        monkeypatch.setattr(prova_tool.subprocess, "run", finto)
+        prova_tool.tutto(argparse.Namespace(out=out, api="", image="", vecchio=tmp_path, leggero=tmp_path,
+                                            vecchi=tmp_path / "conferma"))
+        assert voci.count(("unione", True)) == 12 and voci.count(("rifatti", False)) == rifatti
+        assert json.loads((out / "stato.json").read_text())["voce"] == "FINE"

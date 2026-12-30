@@ -52,7 +52,9 @@ Ogni parte si decide da sola. Se «un tool solo» non passa, si tengono le altre
 ```
 python TOOL/scripts/prova_tool.py controllo --api API
 python TOOL/scripts/prova_tool.py impronta --vecchio LEGGERO --api API --image IMMAGINE
-# per ogni compito, in ordine; la seconda riga solo per i sei di controllo, e prima dell'altra una volta su due
+# tutto in fila (prima immagini e web, che sono brevi, poi i turni interi): e' il comando usato per la corsa
+python TOOL/scripts/prova_tool.py tutto --vecchio MAIN --leggero LEGGERO --vecchi CARTELLA_CONFERMA --api API --image IMMAGINE --out USCITA
+# gli stessi passi uno alla volta: per ogni compito, in ordine; la seconda riga solo per i sei di controllo, e prima dell'altra una volta su due
 python LEGGERO/scripts/prova_campagna.py conferma --bracci oggi --repo TOOL --solo 1_COMPITO --api API --image IMMAGINE --out USCITA/unione
 python LEGGERO/scripts/prova_campagna.py conferma --bracci oggi --solo 1_COMPITO --api API --image IMMAGINE --out USCITA/rifatti
 python TOOL/scripts/prova_tool.py unione --vecchi CARTELLA_CONFERMA --out USCITA/rifatti

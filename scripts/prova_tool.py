@@ -3,6 +3,7 @@
     python scripts/prova_tool.py controllo --api http://HOST:8090
     python scripts/prova_tool.py immagini  --vecchio CHECKOUT_MAIN --api ... --image IMMAGINE --out CARTELLA
     python scripts/prova_tool.py web       --vecchio CHECKOUT_MAIN --api ... --image IMMAGINE --out CARTELLA
+    python scripts/prova_tool.py tutto     --vecchio MAIN --leggero CHECKOUT_CONFERMA --vecchi CARTELLA_CONFERMA --api ... --image ... --out CARTELLA
     python scripts/prova_tool.py impronta  --vecchio CHECKOUT_CONFERMA --api ... --image IMMAGINE
     python scripts/prova_tool.py unione    --vecchi CARTELLA_CONFERMA --out CARTELLA_NUOVA
 
@@ -10,7 +11,9 @@
 visione funzionino su questa macchina. ``impronta`` dice, senza modello, se i
 turni ``oggi`` partirebbero con le stesse impostazioni di quelli gia' fatti. ``immagini`` e ``web`` fanno girare gli
 stessi compiti su due checkout: main e questo ramo. ``unione`` confronta due
-raccolte di turni di ``prova_campagna.py conferma``. Una richiesta alla volta;
+raccolte di turni di ``prova_campagna.py conferma``. ``tutto`` corre le tre parti
+in fila, con i turni di controllo del protocollo, e scrive in ``stato.json`` a che
+punto e'. Una richiesta alla volta;
 un turno salvato non si rifa'.
 """
 
@@ -265,7 +268,7 @@ def corri(a: argparse.Namespace) -> None:
 def misura(d: Path) -> dict[str, Any]:
     t = json.loads((d / "turno.json").read_text(encoding="utf-8"))
     g = json.loads((d / "giudizio.json").read_text(encoding="utf-8"))
-    eventi = [json.loads(r) for r in (d / "eventi.jsonl").read_text(encoding="utf-8").splitlines()]
+    eventi = [json.loads(r) for r in (d / "eventi.jsonl").read_text(encoding="utf-8").split("\n") if r]
     file = [e for e in eventi if e["tipo"] == "tool" and e["nome"] in ("read_file", "read_files", "edit_file", "edit_files")]
     return {"falliti": 1 - sum(e["ok"] for e in g) / max(1, len(g)), "secondi": t["secondi"], "passi": t["passi"],
             "token": t["output"] or 0, "file": len(file), "file_ko": sum(not e["ok"] for e in file),
@@ -273,16 +276,18 @@ def misura(d: Path) -> dict[str, Any]:
             "modifiche_ko": sum("edit" in e["nome"] and not e["ok"] for e in file)}
 
 
+def coppie_di(vecchi: Path, nuovi: Path) -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:
+    return {n.name: (misura(vecchi / n.name), misura(n)) for n in sorted(nuovi.glob("*.oggi"))
+            if all((d / "giudizio.json").exists() for d in (n, vecchi / n.name))}
+
+
 def unione(a: argparse.Namespace) -> None:
     coppie = []
-    for nuova in sorted(a.out.glob("*.oggi")):
-        vecchia = a.vecchi / nuova.name
-        if all((d / "giudizio.json").exists() for d in (nuova, vecchia)):
-            x, y = misura(vecchia), misura(nuova)
-            coppie.append((x, y))
-            print(f"{nuova.name:22} falliti {x['falliti']:.3f} -> {y['falliti']:.3f} | minuti {x['secondi'] / 60:.1f} -> "
-                  f"{y['secondi'] / 60:.1f} | passi {x['passi']} -> {y['passi']} | modifiche rifiutate "
-                  f"{x['modifiche_ko']}/{x['modifiche']} -> {y['modifiche_ko']}/{y['modifiche']}")
+    for nome, (x, y) in coppie_di(a.vecchi, a.out).items():
+        coppie.append((x, y))
+        print(f"{nome:22} falliti {x['falliti']:.3f} -> {y['falliti']:.3f} | minuti {x['secondi'] / 60:.1f} -> "
+              f"{y['secondi'] / 60:.1f} | passi {x['passi']} -> {y['passi']} | modifiche rifiutate "
+              f"{x['modifiche_ko']}/{x['modifiche']} -> {y['modifiche_ko']}/{y['modifiche']}")
     if not coppie:
         raise SystemExit("Nessuna coppia di turni finiti.")
     meglio = sum(y["falliti"] < x["falliti"] for x, y in coppie)
@@ -291,6 +296,63 @@ def unione(a: argparse.Namespace) -> None:
           f"{sum(x['falliti'] == 0 for x, _ in coppie)} -> {sum(y['falliti'] == 0 for _, y in coppie)} | mediane: "
           + ", ".join(f"{k} {statistics.median(y[k] / x[k] for x, y in coppie if x[k]):.2f}" for k in ("secondi", "passi", "token"))
           + " | rifiutate " + " -> ".join(f"{sum(c[i]['file_ko'] for c in coppie)}/{sum(c[i]['file'] for c in coppie)}" for i in (0, 1)))
+
+
+# I compiti della conferma, nel suo ordine; i turni di oggi si rifanno per quelli
+# di posto pari, e per gli altri solo se il controllo non regge.
+COMPITI_INTERI = ["foglio", "lavori", "difetti", "magazzino", "permessi", "cassa", "reti", "regex",
+                  "formati", "binari", "agenda", "versioni"]
+
+
+def controllo_regge(vecchi: Path, rifatti: Path) -> bool:
+    coppie = list(coppie_di(vecchi, rifatti).values())
+    if len(coppie) < len(COMPITI_INTERI) // 2:
+        return False
+    tempo = statistics.median(y["secondi"] / x["secondi"] for x, y in coppie)
+    saldo = sum((y["falliti"] < x["falliti"]) - (y["falliti"] > x["falliti"]) for x, y in coppie)
+    return 0.75 <= tempo <= 1.33 and -2 <= saldo <= 2
+
+
+def tutto(a: argparse.Namespace) -> None:
+    out, tool = a.out.resolve(), QUI.parent
+    out.mkdir(parents=True, exist_ok=True)
+    comuni = ["--api", a.api, "--image", a.image]
+
+    def corri_uno(voce: str, *comando: str) -> None:
+        for tentativo in range(2):
+            (out / "stato.json").write_text(json.dumps(
+                {"ora": time.strftime("%H:%M:%S"), "voce": voce, "tentativo": tentativo + 1}), encoding="utf-8")
+            print(f"{time.strftime('%H:%M:%S')} {voce}", flush=True)
+            r = subprocess.run([sys.executable, *comando, *comuni], capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", stdin=subprocess.DEVNULL, env={**os.environ, "PYTHONUTF8": "1"})
+            print(r.stdout[-6000:] + r.stderr[-1500:], flush=True)
+            if r.returncode == 0 and "NON VALIDO" not in r.stdout:
+                return
+
+    def intero(compito: str, cartella: str, *repo: str) -> None:
+        corri_uno(f"{cartella} {compito}", str(a.leggero.resolve() / "scripts" / "prova_campagna.py"), "conferma",
+                  "--bracci", "oggi", *repo, "--solo", f"1_{compito}", "--out", str(out / cartella))
+
+    for prova in ("immagini", "web"):
+        corri_uno(prova, str(Path(__file__).resolve()), prova, "--vecchio", str(a.vecchio.resolve()), "--out", str(out / prova))
+    for n, compito in enumerate(COMPITI_INTERI):
+        turni = [("unione", "--repo", str(tool))]
+        if n % 2 == 0:
+            turni.insert(n // 2 % 2, ("rifatti",))
+        for cartella, *repo in turni:
+            intero(compito, cartella, *repo)
+    regge = controllo_regge(a.vecchi, out / "rifatti")
+    print(f"Il controllo {'regge' if regge else 'NON regge: rifaccio gli altri turni di oggi'}", flush=True)
+    if not regge:
+        for compito in COMPITI_INTERI[1::2]:
+            intero(compito, "rifatti")
+    for titolo, vecchi, nuovi in (("oggi rifatti contro conferma", a.vecchi, "rifatti"),
+                                  ("ramo contro conferma", a.vecchi, "unione"), ("ramo contro rifatti", out / "rifatti", "unione")):
+        print(f"\n== {titolo}")
+        if coppie_di(vecchi, out / nuovi):
+            unione(argparse.Namespace(vecchi=vecchi, out=out / nuovi))
+    (out / "stato.json").write_text(json.dumps({"ora": time.strftime("%H:%M:%S"), "voce": "FINE", "regge": regge}), encoding="utf-8")
+    print("FINE", flush=True)
 
 
 def impronta(a: argparse.Namespace) -> str:
@@ -314,6 +376,9 @@ def impronta(a: argparse.Namespace) -> str:
     # ``turno`` legge la firma di run_turn per sapere quali opzioni passare.
     fermati.__signature__ = __import__("inspect").signature(vera)  # type: ignore[attr-defined]
     with tempfile.TemporaryDirectory(prefix="impronta-", ignore_cleanup_errors=True) as d:
+        # Le impostazioni salvate si leggono dalla cartella corrente: i turni
+        # partono da una vuota, e questa deve fare lo stesso.
+        os.chdir(d)
         try:
             base.turno(repo, "foglio", a.api, a.image, Path(d) / "x", braccio="oggi")
         except Fermo as e:
@@ -322,6 +387,8 @@ def impronta(a: argparse.Namespace) -> str:
                 if "impronta" in tb.tb_frame.f_locals:
                     return str(tb.tb_frame.f_locals["impronta"])
                 tb = tb.tb_next
+        finally:
+            os.chdir(QUI)
     raise SystemExit("Il turno non e' arrivato alla partenza.")
 
 
@@ -354,8 +421,9 @@ def controllo(a: argparse.Namespace) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("prova", choices=["controllo", "impronta", "immagini", "web", "unione"])
+    ap.add_argument("prova", choices=["controllo", "tutto", "impronta", "immagini", "web", "unione"])
     ap.add_argument("--vecchio", type=Path, help="checkout di main")
+    ap.add_argument("--leggero", type=Path, help="checkout del codice della conferma, per tutto")
     ap.add_argument("--vecchi", type=Path, help="cartella della conferma, per unione")
     ap.add_argument("--api", default="")
     ap.add_argument("--image", default="")
@@ -374,7 +442,11 @@ def main() -> int:
         return 0
     if a.out is None or (a.prova == "unione" and a.vecchi is None):
         ap.error("servono --out e, per unione, --vecchi")
-    if a.prova == "unione":
+    if a.prova == "tutto":
+        if not (a.vecchio and a.leggero and a.vecchi):
+            ap.error("servono --vecchio, --leggero e --vecchi")
+        tutto(a)
+    elif a.prova == "unione":
         unione(a)
     elif a.figlio:
         turno(a, a.figlio)
