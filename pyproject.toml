@@ -65,7 +65,7 @@ ignore = [
 #           esploda e' il punto del test
 #   E402    l'import dopo `sys.path.insert`, che rende i test lanciabili
 #           direttamente
-per-file-ignores = { "tests/*.py" = ["F811", "ARG001", "ARG002", "ARG005", "PLW0603", "RUF012", "BLE001", "E402"] }
+per-file-ignores = { "scripts/compiti_memoria/*" = ["DTZ001"], "tests/*.py" = ["F811", "ARG001", "ARG002", "ARG005", "PLW0603", "RUF012", "BLE001", "E402"] }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

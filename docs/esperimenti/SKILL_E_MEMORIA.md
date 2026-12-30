@@ -1,0 +1,92 @@
+# Skill e memoria fra una chat e l'altra
+
+Protocollo del 30 dicembre 2026, scritto prima di qualunque corsa con Glimmer. Filfar ha chiesto di capire perché il modello non le usa, provare se forzarle rende e, solo in quel caso, forzarle con l'harness. **La prova con Glimmer aspetta il suo sì.**
+
+## Perché oggi non si usano
+
+Dalle 26 conversazioni salvate fra il 6 e il 21 dicembre e dal codice di `main` (`f13f3de`).
+
+| Che cosa | Quante volte | Perché |
+| --- | --- | --- |
+| Memoria del progetto, scritta dall'harness a fine turno | 0 | Parte solo se la cartella è registrata come progetto. Nelle impostazioni l'elenco dei progetti è vuoto |
+| `manage_memory`, chiamata dal modello | 0 | Il modello legge solo «Salva, elenca o rimuove un fatto stabile sul progetto». Il prompt di sistema nomina piano e note, non questo strumento, e non dice quando usarlo |
+| Skill | 2, tutte e due sbagliate | Le sceglie l'harness da parole della richiesta, non il modello. Ce n'era una sola, d'esempio, sul rilascio di questo repository |
+
+Le skill, quando arrivano, vengono seguite anche se non c'entrano. Il 21 dicembre «tieni come etichetta la **versione** corta» ha richiamato quella del rilascio in una cartella di fogli Excel. Glimmer ha dubitato in più passi, poi ha creato `core/config.py` con `APP_VERSION`, e un `pyproject.toml` che ha tolto subito dopo. Il 7 dicembre era successo con «i **tag** delle linee», senza danni. La skill ora sta in `.agente/skills/` di questo repository, dove vale solo qui.
+
+Le prove di dicembre non dicono niente su questo: `manage_memory` e la memoria del progetto erano spente in tutte.
+
+## Che cosa dicono gli studi
+
+- Una guida scritta a mano, adatta al compito, aiuta: dal 33,9 al 50,5% di compiti riusciti su 18 configurazioni ([SkillsBench](https://arxiv.org/abs/2602.12670)).
+- Offrirla non basta: in una prova di Vercel il modello non l'ha aperta nel 56% dei casi e il risultato era uguale a non averla (53%). Con l'istruzione esplicita saliva al 79%, con il testo già nel contesto al 100% ([Vercel](https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals)).
+- I file di istruzioni generali sul repository in media non aumentano i successi e costano oltre il 20% in più ([arXiv 2602.11988](https://arxiv.org/abs/2602.11988)).
+- La memoria è decisiva solo se il compito dipende da fatti detti prima ([arXiv 2609.05441](https://arxiv.org/pdf/2609.05441)). Su lavori di programmazione comuni, 11 combinazioni su 12 di modello e sistema di memoria non superano l'assenza di memoria ([VibeMemBench](https://arxiv.org/pdf/2609.23570)).
+
+Nessuno di questi studi ha provato Glimmer.
+
+## Che cosa si prova
+
+**1. Domande singole.** Otto messaggi: sei con un fatto da ricordare, due no. Glimmer chiama `manage_memory`? Tre varianti: come oggi, con la descrizione lunga dello strumento, con una frase nel prompt che dice quando salvare. Due giri, 48 risposte.
+
+**2. Coppie di chat.** Sei piccoli progetti. Nella prima chat si chiede una funzione e si dicono le regole della casa: come si scrivono gli importi, da che giorno parte la settimana, quali sensori sono guasti. Nella seconda, una chat nuova nella stessa cartella, si chiede un altro pezzo senza ripeterle. La seconda parte quattro volte dalla stessa cartella:
+
+| Modo | Che cosa sa la seconda chat |
+| --- | --- |
+| `niente` | Solo i file, come oggi |
+| `elenco` | Nome, descrizione e percorso di una procedura scritta a mano. Deve decidere lui di aprirla |
+| `skill` | La stessa procedura, già nel contesto: la mette l'harness |
+| `memoria` | Le voci che l'harness ha fatto scrivere a Glimmer in fondo alla prima chat, con la funzione che c'è già |
+
+Due giri: 12 prime chat e 48 seconde chat. Il resto è l'harness di oggi, revisore compreso. Le varianti stanno solo in `scripts/prova_memoria.py`.
+
+**Durata:** circa 3 ore, fra 2 e 4 e mezza, con un tetto di 20 minuti a turno. È una stima: i compiti della conferma, più difficili, hanno preso da 4 a 27 minuti a turno, mediana 8 e mezzo. Non serve riavviare Basalt.
+
+## Misure
+
+Il giudice è un programma con 53 casi in tre gruppi: 31 `memoria` (serve una regola detta prima), 2 `aggiornata` (la richiesta nuova cambia una regola vecchia e deve vincere), 20 `autonoma` (basta la richiesta). In più: procedura aperta o no, voci salvate, tempo e passi.
+
+## Criteri
+
+Su due giri i casi sono 62 `memoria`, 4 `aggiornata` e 40 `autonoma`.
+
+| Domanda | Sì se |
+| --- | --- |
+| Le regole nel contesto servono? | `skill`: almeno 50 casi `memoria` su 62, almeno 20 più di `niente`, e casi `autonoma` al massimo 2 in meno |
+| Glimmer apre le procedure da solo? | `elenco`: aperta in almeno 10 chat su 12, con al massimo 5 casi `memoria` meno di `skill` |
+| La memoria automatica basta? | `memoria`: almeno 40 casi `memoria` su 62, almeno 20 più di `niente`, almeno 3 su 4 `aggiornata`, e casi `autonoma` al massimo 2 in meno |
+| Basta spiegargli lo strumento? | `lunga` o `frase`: almeno 10 fatti salvati su 12, e al massimo 1 su 4 dove non serviva |
+
+## Che cosa cambierebbe nell'harness
+
+- **Passa la memoria:** ogni cartella in cui si lavora diventa un progetto da sola. Oggi va registrata a mano. Da risolvere prima: cartelle come `qwen4`, dove dieci chat parlavano di cose diverse e la memoria si riempirebbe di regole che non c'entrano.
+- **Passa `elenco`:** le skill si offrono come elenco e sceglie Glimmer, al posto delle parole chiave, che finora hanno sbagliato due volte su due.
+- **Passa solo `skill`:** serve un modo migliore di sceglierle, per esempio legarle alla cartella.
+- **Non passa niente:** si toglie quello che non serve.
+
+L'unione su `main` la decide Filfar.
+
+## Limiti
+
+- I compiti sono fatti perché le regole servano: `niente` parte svantaggiato per costruzione. La prova dice se il meccanismo le porta a destinazione e se Glimmer le segue, non quanto spesso servano nei lavori veri.
+- Nelle conversazioni di dicembre, fuori dalle prove, quasi nessun lavoro è continuato in una chat nuova. Il guadagno pratico dipende da quanto spesso succederà.
+- Una procedura per volta: non si misura la scelta fra molte.
+- Non misura se una guida generale («prova ogni regola») rende Glimmer più bravo. Un controllo simile è già stato provato in E1 e non è passato.
+
+## Controlli senza modello, 30 dicembre
+
+Il giudice dà pieno punteggio alla soluzione di riferimento. Una soluzione corretta ma ignara delle regole passa 20 casi `autonoma` su 20 e 2 casi `memoria` su 31. I sei compiti girano da cima a fondo contro un server finto, e ogni modo porta nel contesto solo quello che deve.
+
+## Comandi
+
+```
+python scripts/prova_memoria.py domande --api http://HOST:8090 --out CARTELLA/domande
+python scripts/prova_memoria.py turni --api http://HOST:8090 --image IMMAGINE --out CARTELLA/turni
+python scripts/prova_memoria.py riepilogo --out CARTELLA/turni
+```
+
+Si può fermare e riprendere: un turno finito non si rifà. Se nel frattempo la base cambia (strumenti nuovi, testi corti), `--repo` indica il checkout, uguale per tutti i modi.
+
+## Esiti
+
+Ancora nessuno.
