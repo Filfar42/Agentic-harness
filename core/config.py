@@ -71,18 +71,16 @@ CODA_COMPATTAZIONE = 0.35
 # cresciuta piu' in fretta della soglia e a 131k quella percentuale non e' piu'
 # raggiungibile in pratica. Le misure che giustificano il numero stanno nel
 # commento a ``compaction.TETTO_TOKEN_DEFAULT``, che legge questo valore.
-COMPACT_MAX_TOKENS = 32_768
+COMPACT_MAX_TOKENS = 98_304
 # I risultati dei tool piu' vecchi di N passi vengono ridotti a un sommario.
 TOOL_RESULT_FULL_WINDOW = 3
 
 # Estremi dello scalatore. Sotto: una finestra da 8k non deve ereditare budget
 # pensati per 16k, o il primo read_file la riempie da sola.
 #
-# Sopra, il tetto vero non e' piu' questo numero: da quando ``context_scale``
-# misura la finestra **efficace**, la scala non puo' superare
-# ``finestra_efficace / BASE_NUM_CTX`` = 2,67 con la taratura di serie, e
-# MAX_BUDGET_SCALE resta come limite di sicurezza per il caso in cui qualcuno
-# alzi COMPACT_MAX_TOKENS.
+# Sopra, ``context_scale`` misura la finestra **efficace**: con la taratura di
+# serie la scala arriva al massimo a ``finestra_efficace / BASE_NUM_CTX`` = 8, che
+# coincide con MAX_BUDGET_SCALE. Il limite conta solo per chi alza o spegne il tetto.
 MIN_BUDGET_SCALE = 0.5
 MAX_BUDGET_SCALE = 8.0
 
@@ -156,8 +154,8 @@ def finestra_efficace(num_ctx: int, tetto: int = COMPACT_MAX_TOKENS) -> int:
     l'ha fatta scattare. Invece di correggerle una per una si restringe la
     finestra su cui entrambe si calcolano, e i rapporti restano quelli tarati.
 
-    Con tetto 32.768 e soglia 0,75 la finestra efficace e' 43.690: si compatta
-    a 32.768 token e ne restano circa 15.300.
+    Con tetto 98.304 e soglia 0,75 la finestra efficace e' 131.072: si compatta
+    a 98.304 token e ne restano circa 45.900.
 
     La finestra **vera** resta quella per il controllo di sfondamento
     (``drop_oldest_turns``), che e' un problema diverso: li' si tratta di non
