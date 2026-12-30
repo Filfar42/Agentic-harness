@@ -781,6 +781,10 @@ def looks_like_test_file(relative_path: str) -> bool:
     return any(part in {"tests", "test"} for part in path.split("/")[:-1])
 
 
+# Le parentesi dentro una stringa o un commento non aprono niente.
+_STRINGA_O_COMMENTO = re.compile(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|#.*")
+
+
 def _logical_lines(source: str) -> list[str]:
     """Righe con le continuazioni ricongiunte, cosi' un assert su piu' righe
     resta una cosa sola.
@@ -788,6 +792,10 @@ def _logical_lines(source: str) -> list[str]:
     Non e' un parser: ``old_string`` e' un frammento, spesso non compilabile da
     solo, quindi ``ast`` non e' un'opzione. Bilanciare le parentesi e' pero'
     sufficiente per il caso che conta.
+
+    Quelle dentro le stringhe non contano: con ``b"\\xff{"`` la riga non finiva
+    piu', e aggiungere un test in fondo al file sembrava cambiare tutti quelli
+    dopo (30/12/2026, cinque turni di Glimmer su ``binari``).
     """
     out: list[str] = []
     buffer = ""
@@ -798,8 +806,9 @@ def _logical_lines(source: str) -> list[str]:
             if depth == 0:
                 continue
         buffer = f"{buffer} {stripped}".strip() if buffer else stripped
-        depth += stripped.count("(") + stripped.count("[") + stripped.count("{")
-        depth -= stripped.count(")") + stripped.count("]") + stripped.count("}")
+        nudo = _STRINGA_O_COMMENTO.sub("", stripped)
+        depth += nudo.count("(") + nudo.count("[") + nudo.count("{")
+        depth -= nudo.count(")") + nudo.count("]") + nudo.count("}")
         if depth <= 0 and not stripped.endswith("\\"):
             out.append(re.sub(r"\s+", " ", buffer))
             buffer, depth = "", 0
