@@ -37,9 +37,7 @@ falsa dell'harness diventa una convinzione su cui il modello agisce.
 
 Dove stanno i fatti
 -------------------
-``<workspace>/.memoria/.deleghe.json``: dentro la cartella che esiste gia', e
-con un nome che comincia per punto, cosi' ``libreria.voci()`` -- che raccoglie
-i ``*.md`` -- non lo vede nemmeno. Una cartella nascosta sola invece di due.
+``<workspace>/.memoria/.deleghe.json``, in una cartella nascosta che git ignora.
 """
 
 from __future__ import annotations

@@ -45,8 +45,7 @@ def run(tmp_path: Path, steps: list[list[StreamEvent]], **options: Any):
               "tool_ctx": ToolContext(workspace=str(tmp_path), sandbox="host"),
               "ui_messages": messages, "system_prompt": "SYS", "env_header": None,
               "max_steps": 3, "enable_nudge": False, "require_plan": False,
-              "require_summary": False, "compact_history": False, "auto_preview": False,
-              "libreria_attiva": False}
+              "require_summary": False, "compact_history": False, "auto_preview": False}
     kwargs.update(options)
     return list(agent.run_turn(**kwargs)), messages, backend
 

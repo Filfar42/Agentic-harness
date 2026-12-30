@@ -648,7 +648,6 @@ function renderProgettoHome() {
         <div class="pr-colonna">
           <section class="pr-scheda" data-scheda="memoria" aria-labelledby="pr-h-memoria"></section>
           <section class="pr-scheda" data-scheda="istruzioni" aria-labelledby="pr-h-istruzioni"></section>
-          <section class="pr-scheda" data-scheda="libreria" aria-labelledby="pr-h-libreria"></section>
         </div>
       </div>
     </div>`;
@@ -677,7 +676,6 @@ function renderProgettoHome() {
   prSchedaMemoria(col.querySelector('[data-scheda="memoria"]'));
   prSchedaChat(col.querySelector('[data-scheda="chat"]'));
   prSchedaIstruzioni(col.querySelector('[data-scheda="istruzioni"]'));
-  prSchedaLibreria(col.querySelector('[data-scheda="libreria"]'));
 }
 
 function prTesta(id, titolo, conto = '', extra = '') {
@@ -1080,39 +1078,6 @@ function prSchedaIstruzioni(nodo) {
   };
 }
 
-// --- Libreria ----------------------------------------------------------------
-
-function prSchedaLibreria(nodo) {
-  const dati = state.progettoDati;
-  if (!dati) { nodo.innerHTML = prTesta('pr-h-libreria', 'Libreria') + prScheletro(); return; }
-  const voci = dati.libreria || [];
-  nodo.innerHTML = prTesta('pr-h-libreria', 'Libreria', voci.length || '',
-    '<span class="pr-conto-mono" title="La cartella della libreria nel progetto">.memoria/</span>');
-  if (!voci.length) {
-    nodo.appendChild(el('p', 'pr-vuoto',
-      'Qui finiscono, parola per parola, i tratti di conversazione che la compattazione riassume. '
-      + 'Il modello li ritrova da solo quando servono.'));
-    return;
-  }
-  const lista = el('ul', 'pr-libreria');
-  voci.slice(0, state.libreriaTutta ? voci.length : 8).forEach((v) => {
-    const li = el('li');
-    const b = el('button', '', `<span class="n">${String(v.numero).padStart(3, '0')}</span><span class="t">${esc(v.titolo)}</span>`);
-    b.type = 'button';
-    b.title = v.nome;
-    b.onclick = () => finestraLibreria(v);
-    li.appendChild(b);
-    lista.appendChild(li);
-  });
-  nodo.appendChild(lista);
-  if (voci.length > 8 && !state.libreriaTutta) {
-    const piu = el('button', 'pr-link', `Tutte le ${voci.length} voci`);
-    piu.type = 'button';
-    piu.onclick = () => { state.libreriaTutta = true; prSchedaLibreria(nodo); };
-    nodo.appendChild(piu);
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Chat nuove
 // ---------------------------------------------------------------------------
@@ -1149,12 +1114,12 @@ async function nuovaChatInProgetto(p) {
 let prFinestraFuocoPrima = null;
 let prFinestraRisolvi = null;
 
-function apriFinestra(html, { larga = false } = {}) {
+function apriFinestra(html) {
   const velo = $('#pr-velo');
   const finestra = $('#pr-finestra');
   chiudiMenu();
   prFinestraFuocoPrima = document.activeElement;
-  finestra.className = 'pr-finestra' + (larga ? ' larga' : '');
+  finestra.className = 'pr-finestra';
   finestra.innerHTML = html;
   velo.hidden = false;
   finestra.querySelectorAll('[data-pr="chiudi"]').forEach((b) => { b.onclick = () => chiudiFinestra(); });
@@ -1412,25 +1377,6 @@ async function toglieProgetto(p) {
     await refreshProgetti();
     refreshSessions();
   } catch (error) { toast(error.message); }
-}
-
-// --- Libreria ----------------------------------------------------------------
-
-async function finestraLibreria(v) {
-  apriFinestra(`
-    <div class="pr-finestra-testa"><div class="spinta"><h2 id="pr-finestra-titolo">${esc(v.titolo)}</h2>
-      <p><code>.memoria/${esc(v.nome)}</code></p></div>
-      <button class="pr-chiudi" type="button" data-pr="chiudi" aria-label="Chiudi">${PR_ICONE.x}</button></div>
-    <div class="pr-finestra-corpo"><div class="pr-lettura" id="pr-lettura">${prScheletro()}</div></div>`, { larga: true });
-  try {
-    const data = await api(`/api/progetti/libreria?path=${encodeURIComponent(state.progetto.path)}&nome=${encodeURIComponent(v.nome)}`);
-    const nodo = $('#pr-lettura');
-    if (!nodo) return;
-    nodo.innerHTML = markdown(data.testo) + (data.troncato ? '<p class="pr-vuoto">[troncata: il file continua]</p>' : '');
-  } catch (error) {
-    const nodo = $('#pr-lettura');
-    if (nodo) nodo.innerHTML = `<p class="pr-errore">${esc(error.message)}</p>`;
-  }
 }
 
 // ---------------------------------------------------------------------------

@@ -70,7 +70,7 @@ def _turno(base, script, *, ctx=None, messaggi=None, **extra):
         "system_prompt": "SYS", "env_header": "ENV", "max_steps": 4,
         "enable_nudge": False, "require_summary": False, "require_plan": False,
         "plan_gate": False, "compact_history": False, "auto_preview": False,
-        "libreria_attiva": False, "spec_delega": False,
+        "spec_delega": False,
         "think_watchdog": False, "initialize_workspace": False,
     }
     opzioni.update(extra)
@@ -265,7 +265,7 @@ def test_dopo_uno_stop_non_scatta(tmp_path):
         ui_messages=[{"role": "user", "content": "sistema il parser"}],
         system_prompt="SYS", env_header=None, max_steps=4, require_summary=False,
         require_plan=False, plan_gate=False, compact_history=False, auto_preview=False,
-        libreria_attiva=False, spec_delega=False,
+        spec_delega=False,
         think_watchdog=False, initialize_workspace=False,
         should_stop=lambda: fermato["si"],
     ))

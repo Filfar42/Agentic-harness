@@ -638,7 +638,7 @@ def esegui_scenario(h: dict[str, Any], sc: Scenario, seme: int) -> dict[str, Any
             kw = _kwargs_accettati(agent.run_turn, {
                 "backend": backend, "params": params, "tools_schema": schema, "tool_ctx": ctx,
                 "ui_messages": ui, "system_prompt": system, "env_header": env,
-                "max_steps": max_turni[t], "compact_history": False, "libreria_attiva": False,
+                "max_steps": max_turni[t], "compact_history": False, 
                 "spec_delega": False, "plan_gate": False,
                 "abilita_delega": False, "auto_preview": False, "checkpoint_precedente": checkpoint,
             })

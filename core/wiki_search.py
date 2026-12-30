@@ -227,7 +227,6 @@ def cerca_nella_wiki(
         require_plan=False,
         require_summary=False,
         auto_preview=False,
-        libreria_attiva=False,
         abilita_delega=False,
         plan_gate=False,
     ):

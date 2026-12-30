@@ -127,7 +127,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
                 system_prompt=prompt,
                 env_header=prompts.build_env_header(str(ws), tool_names=nomi, sandbox="docker"),
                 max_steps=MAX_PASSI, profilo="capace", revisore=True,
-                compact_max_tokens=98304, plan_gate=False, auto_preview=False, libreria_attiva=False,
+                compact_max_tokens=98304, plan_gate=False, auto_preview=False, 
                 **accettate(agent.run_turn, livello_pensiero_fisso=True, controllo_regole=scelta["regole"]),
                 memoria_progetto=False, should_stop=lambda: time.perf_counter() - inizio > MAX_SECONDI,
             ):

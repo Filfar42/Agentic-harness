@@ -113,7 +113,7 @@ def _turno(tmp_path: Path, backend: Any, monkeypatch) -> tuple[list[Any], list[d
         ui_messages=messaggi, system_prompt="SYS", env_header=None, max_steps=4,
         enable_nudge=False, require_plan=False, require_summary=False,
         compact_history=False, auto_preview=False, 
-        libreria_attiva=False,
+        
     ))
     return eventi, messaggi
 
@@ -176,7 +176,7 @@ def test_lo_stop_durante_la_pausa_arriva_subito(tmp_path, monkeypatch):
         ui_messages=[{"role": "user", "content": "x"}], system_prompt="SYS",
         env_header=None, max_steps=4, enable_nudge=False, require_plan=False,
         require_summary=False, compact_history=False, auto_preview=False,
-        libreria_attiva=False,
+        
         # Lo stop arriva a pausa gia' cominciata.
         should_stop=lambda: time.monotonic() - inizio > 0.3,
     ))
@@ -216,7 +216,7 @@ def test_oltre_il_tetto_di_chiamate_si_eseguono_le_prime_e_il_turno_continua(tmp
         ui_messages=messaggi, system_prompt="SYS", env_header=None, max_steps=4,
         enable_nudge=False, require_plan=False, require_summary=False,
         compact_history=False, auto_preview=False, 
-        libreria_attiva=False,
+        
     ))
     fine = eventi[-1]
     assert fine.reason == "completed"

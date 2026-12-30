@@ -58,7 +58,6 @@ from core import sandbox as sandbox_mod
 from core import sculta as sculta_mod
 from core import session as session_mod
 from core import settings as settings_mod
-from core import libreria as libreria_mod
 from core import progetto as progetto_mod
 from server import previewhost
 from server import mobile_control
@@ -2922,24 +2921,14 @@ def _riprendi(sessioni: list[dict[str, Any]]) -> dict[str, Any] | None:
     }
 
 
-def _libreria_del_progetto(base: Path) -> list[dict[str, Any]]:
-    """Le voci di ``.memoria/`` (riassunti delle compattazioni): la
-    continuita' che l'harness scrive gia' da sola, da agosto."""
-    return [
-        {"numero": v.numero, "nome": v.nome, "titolo": v.titolo}
-        for v in reversed(libreria_mod.voci(base))
-    ]
-
-
 def _dati_home(path: str) -> dict[str, Any]:
-    base = _cartella_del_progetto(path)
+    _cartella_del_progetto(path)
     sessioni = session_list(cartella=path)
     return {
         "progetto": _scheda_progetto(path),
         "sessions": sessioni,
         "archiviate": session_list(cartella=path, archiviate=True),
         "riprendi": _riprendi(sessioni),
-        "libreria": _libreria_del_progetto(base),
         "memoria_automatica": bool(STATE.settings.get("memoria_progetto")),
     }
 
@@ -2976,8 +2965,8 @@ def lista_progetti() -> dict[str, Any]:
 def home_progetto(path: str) -> dict[str, Any]:
     """Tutto quello che serve alla schermata del progetto, in una chiamata.
 
-    Identita', memoria, chat (in uso e archiviate), la scheda "Riprendi da
-    qui" e la libreria: si guardano insieme, e chiederli separatamente vorrebbe
+    Identita', memoria, chat (in uso e archiviate) e la scheda "Riprendi da
+    qui": si guardano insieme, e chiederli separatamente vorrebbe
     dire disegnare la schermata a pezzi mentre le risposte arrivano.
     """
     return _dati_home(path)
@@ -3201,31 +3190,6 @@ def togli_dalla_memoria(path: str, id: str) -> dict[str, Any]:
         raise HTTPException(500, str(exc)) from exc
     _annuncia(str(base))
     return {"progetto": _scheda_progetto(str(base))}
-
-
-MAX_VOCE_LIBRERIA_CHARS = 60_000
-
-
-@app.get("/api/progetti/libreria")
-def leggi_voce_libreria(path: str, nome: str) -> dict[str, Any]:
-    """Il testo di una voce di ``.memoria/``, per leggerla dalla schermata."""
-    base = _cartella_del_progetto(path)
-    voce = next((v for v in libreria_mod.voci(base) if v.nome == nome), None)
-    file = libreria_mod.file_della_voce(base, nome) if voce else None
-    if voce is None or file is None:
-        raise HTTPException(404, "Voce della libreria non trovata.")
-    try:
-        with file.open(encoding="utf-8", errors="replace") as stream:
-            testo = stream.read(MAX_VOCE_LIBRERIA_CHARS + 1)
-    except OSError as exc:
-        raise HTTPException(500, str(exc)) from exc
-    troncato = len(testo) > MAX_VOCE_LIBRERIA_CHARS
-    return {
-        "nome": voce.nome,
-        "titolo": voce.titolo,
-        "testo": testo[:MAX_VOCE_LIBRERIA_CHARS],
-        "troncato": troncato,
-    }
 
 
 # ---------------------------------------------------------------------------

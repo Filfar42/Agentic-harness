@@ -54,14 +54,14 @@ def test_failed_write_preserves_attempt_and_success_refers_to_current_version():
     assert calls["recent"]["content"] == "CURRENT" * 200
 
 
-def test_two_checkpoints_summarize_only_new_events_and_keep_user_constraints(tmp_path):
+def test_two_checkpoints_summarize_only_new_events_and_keep_user_constraints():
     msgs = cronologia(14)
     msgs[0]["content"] = "NON toccare legacy"
     msgs[1]["tool_calls"][0]["function"]["arguments"] = json.dumps(
         {"filepath": "OLD_UNIQUE.py", "content": "x" * 4000})
     backend = FintoBackend()
     kw = {"backend": backend, "params": GenParams(num_ctx=8192), "budgets": budgets_for(8192),
-          "strip_thinking": True, "schedario": tmp_path}
+          "strip_thinking": True}
     assert agent.compatta_cronologia(msgs, **kw)
     for i in range(14, 28):
         msgs += scrittura(f"c{i}", f"new_{i}.py", "x" * 4000)
@@ -71,18 +71,15 @@ def test_two_checkpoints_summarize_only_new_events_and_keep_user_constraints(tmp
     summaries = [m for m in msgs if m["role"] == "summary"]
     assert "NON toccare legacy" in summaries[-1]["content"]
     assert summaries[-1]["source_start"] > summaries[0]["source_start"]
-    assert (tmp_path / summaries[-1]["archive_path"]).is_file()
     assert agent.compatta_cronologia(msgs, **kw) is None
 
 
-def test_missing_archive_preserves_previous_summary(tmp_path):
+def test_previous_summary_enters_the_next_one():
     msgs = cronologia(14)
     backend = FintoBackend(testo="SCOPERTO: IMPORTANT_PREVIOUS_FACT")
     kw = {"backend": backend, "params": GenParams(num_ctx=8192), "budgets": budgets_for(8192),
-          "strip_thinking": True, "schedario": tmp_path}
+          "strip_thinking": True}
     assert agent.compatta_cronologia(msgs, **kw)
-    previous = next(m for m in msgs if m["role"] == "summary")
-    (tmp_path / previous["archive_path"]).unlink()
     for i in range(14, 28):
         msgs += scrittura(f"c{i}", f"new_{i}.py", "x" * 4000)
     assert agent.compatta_cronologia(msgs, **kw)

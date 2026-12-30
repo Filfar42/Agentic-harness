@@ -56,7 +56,7 @@ for ev in agent.run_turn(backend=Backend(), params=GenParams(model="finto"),
         tools_schema=TOOLS_SCHEMA, tool_ctx=ToolContext(workspace=ws, sandbox="host"),
         ui_messages=state["messages"], system_prompt="S", env_header=None, max_steps=3,
         require_plan=False, require_summary=False, compact_history=False,
-        auto_preview=False, libreria_attiva=False):
+        auto_preview=False):
     salva = isinstance(ev, agent.ToolFinished) or (
         isinstance(ev, agent.ToolStarted) and ev.name in EFFETTI)
     if salva:

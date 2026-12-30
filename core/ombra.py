@@ -42,8 +42,7 @@ Scelte che sembrano dettagli e non lo sono
   un hook globale dell'utente non devono far fallire un passo dell'agente.
 * **Le cartelle dell'harness restano fuori** (``.deposito/``, ``.analisi/``,
   ``.memoria/``): il deposito ha la sua vita, il banco di prova si svuota da
-  solo, e la libreria e' append-only -- un undo che la riportasse indietro
-  cancellerebbe dei fatti. Fuori anche le dipendenze rigenerabili e i file
+  solo, e un undo non deve riportare indietro i fatti sulle deleghe. Fuori anche le dipendenze rigenerabili e i file
   oltre ``MAX_FILE_MB``: l'ombra serve a ridare il lavoro, non a fare il
   backup di ``node_modules``.
 * **Mai bloccante.** Ogni errore (git assente, workspace enorme, disco pieno)

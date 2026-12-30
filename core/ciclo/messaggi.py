@@ -385,7 +385,6 @@ def build_api_messages(
     preview_block: str = "",
     notes_block: str = "",
     skills_block: str = "",
-    libreria_block: str = "",
     progetto_block: str = "",
     wiki_state_block: str = "",
     delega_block: str = "",
@@ -572,7 +571,6 @@ def build_api_messages(
         for blocco in (
             skills_block,
             preview_block,
-            libreria_block,
             # Lo stato della wiki -- indice e coda del log -- sta qui e non nel
             # prompt di sistema: cambia a ogni ingest, e in testa invalidava il
             # prefisso proprio nell'operazione per cui la modalita' wiki

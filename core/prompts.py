@@ -469,7 +469,7 @@ RILETTURA_NUDGE = (
     "esempio i test di un solo modulo), eseguilo, poi aggiungi il resto con "
     "edit_file. Per ogni pezzo leggi solo le righe che servono a quel pezzo "
     "(search_files per trovarle). Le decisioni prese prima della "
-    "compattazione sono nel riassunto e in .memoria/: non rifarle."
+    "compattazione sono nel riassunto: non rifarle."
 )
 
 # Variante del riepilogo per un turno che si chiude comunque in rosso:

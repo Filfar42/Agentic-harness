@@ -140,9 +140,10 @@ MAX_TOKEN_RIASSUNTO = 1200
 MAX_TOKEN_RIASSUNTO_TETTO = 3000
 
 # Lo stato aperto e' un piccolo checkpoint deterministico: non deve tornare a
-# essere l'intera conversazione. Il testo integrale eccedente resta nella
-# voce archiviata insieme al riassunto, con un riferimento esplicito.
-MAX_STATO_ATTIVO_CHARS = 1_800
+# essere l'intera conversazione. Era 1.800, con il testo integrale nella voce
+# archiviata; senza archivio quello che si taglia e' perso, e i vincoli scritti da
+# Glimmer arrivano a 2.600 caratteri gia' al primo riassunto (30/12/2026).
+MAX_STATO_ATTIVO_CHARS = 4_000
 
 _SEZIONE = re.compile(r"^(FATTO|SCOPERTO|SCARTATO|IPOTESI|CHIUSI|APERTO|VINCOLI|VINCOLO)\s*(?::\s*(.*))?$", re.I)
 _STATO_VUOTO = {"nessuno", "nessuna", "nessun punto aperto", "nessun vincolo", "nulla"}
@@ -235,16 +236,14 @@ def stato_attivo(precedente: str, nuovo: str = "") -> str:
     return "\n".join(righe)
 
 
-def limita_stato_attivo(testo: str, fonte: str = "") -> str:
-    """Budget stretto, con riferimento recuperabile quando serve abbreviare."""
+def limita_stato_attivo(testo: str) -> str:
+    """Budget stretto: oltre restano i primi punti, interi, e si dice che mancano gli altri."""
     if len(testo) <= MAX_STATO_ATTIVO_CHARS:
         return testo
-    avviso = (
-        f"\n[Stato abbreviato: espandi con read_file {fonte}]" if fonte else
-        "\n[Stato abbreviato: testo integrale nel checkpoint precedente.]"
-    )
-    spazio = max(0, MAX_STATO_ATTIVO_CHARS - len(avviso))
-    return testo[:spazio].rstrip() + avviso
+    avviso = "\n[Stato abbreviato: gli ultimi punti non sono stati conservati.]"
+    tenuto = testo[:MAX_STATO_ATTIVO_CHARS - len(avviso)]
+    return (tenuto.rpartition("\n")[0] or tenuto).rstrip() + avviso
+
 
 # Quanta finestra puo' occupare la trascrizione da riassumere. Il caso normale
 # ci sta comodo (2.837 token per 72 messaggi di lavoro vero), ma il caso da
@@ -328,7 +327,7 @@ def richieste_utente(messaggi: Iterable[dict[str, Any]]) -> list[str]:
     return fuori
 
 
-def trascrizione(messaggi: Sequence[dict[str, Any]], *, archiviato: bool = False) -> str:
+def trascrizione(messaggi: Sequence[dict[str, Any]]) -> str:
     """Il tratto da riassumere, in testo piano e gia' asciugato.
 
     Non si passa al riassuntore la cronologia in formato API: contiene i
@@ -356,21 +355,7 @@ def trascrizione(messaggi: Sequence[dict[str, Any]], *, archiviato: bool = False
                 f"{_esito_breve(str(msg.get('content') or ''))}"
             )
         elif ruolo == "summary":
-            if archiviato:
-                # Il riassunto precedente e' su disco, verbatim, nella
-                # libreria: rifarlo passare da qui vorrebbe dire riassumere un
-                # riassunto -- e alla terza compattazione il riassunto di un
-                # riassunto. Si lascia fuori e si dice dove sta.
-                righe.append(
-                    "[TRATTO PRECEDENTE] gia' archiviato per intero nella "
-                    "libreria (.memoria/): non riassumerlo di nuovo, e' li'."
-                )
-            else:
-                # Senza libreria non c'e' alternativa: o entra nel nuovo, o si
-                # perde. Si accumulerebbero, quindi entra.
-                righe.append(
-                    f"[RIASSUNTO PRECEDENTE] {str(msg.get('content') or '').strip()}"
-                )
+            righe.append(f"[RIASSUNTO PRECEDENTE] {str(msg.get('content') or '').strip()}")
     return "\n".join(righe)
 
 
@@ -520,27 +505,13 @@ def tetto_riassunto(trascritto: str) -> int:
     return max(MAX_TOKEN_RIASSUNTO, min(MAX_TOKEN_RIASSUNTO_TETTO, estimate_tokens(trascritto) // 4))
 
 
-def render_messaggio(
-    riassunto: str, richieste: Sequence[str], *, voce: Any = None, stato: str = ""
-) -> str:
+def render_messaggio(riassunto: str, richieste: Sequence[str], *, stato: str = "") -> str:
     """Il messaggio che sostituisce il tratto compattato."""
-    if voce is not None:
-        # Con la libreria la frase cambia di senso, e va cambiata: "i dettagli
-        # non ci sono piu'" sarebbe falso, e una frase falsa del prompt diventa
-        # una convinzione sbagliata su cui il modello agisce.
-        testa = (
-            "Questa parte della conversazione e' stata riassunta per far "
-            "spazio nel contesto. Il riassunto che segue e' anche salvato in "
-            f"`{voce.percorso}`, cosi' com'e': quando uscira' da qui lo "
-            "ritrovi li' con read_file, e non verra' riassunto una seconda "
-            "volta."
-        )
-    else:
-        testa = (
-            "Questa parte della conversazione e' stata riassunta per far "
-            "spazio nel contesto. I dettagli non ci sono piu': quello che "
-            "segue e' tutto cio' che ne resta."
-        )
+    testa = (
+        "Questa parte della conversazione e' stata riassunta per far "
+        "spazio nel contesto. I dettagli non ci sono piu': quello che "
+        "segue e' tutto cio' che ne resta."
+    )
     pezzi = ["<cronologia_compattata>", testa]
     if richieste:
         pezzi += [

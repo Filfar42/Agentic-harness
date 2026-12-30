@@ -36,8 +36,8 @@ def checkpoints(storia):
 
 
 def rigenera(storia, backend, params, destinazione):
-    """Usa gli stessi tagli del primo turno, assumendo archivio disponibile."""
-    stato = fonte = ""
+    """Usa gli stessi tagli del primo turno."""
+    stato, precedente = "", []
     registro = []
     risultati = []
     for i, m in enumerate(storia):
@@ -46,9 +46,9 @@ def rigenera(storia, backend, params, destinazione):
         if m["role"] != "summary":
             continue
         eventi = storia[m["source_start"] : i]
-        testo = compaction.trascrizione(eventi)
+        testo = compaction.trascrizione([*precedente, *eventi])
         if stato:
-            precedenti = compaction.limita_stato_attivo(compaction.numera_aperti(stato), fonte)
+            precedenti = compaction.limita_stato_attivo(compaction.numera_aperti(stato))
             testo = (
                 "[STATO ATTIVO PRECEDENTE: confronta con i nuovi eventi]\n"
                 + precedenti
@@ -60,9 +60,9 @@ def rigenera(storia, backend, params, destinazione):
         riassunto = compaction.costruisci_riassunto(testo, backend=backend, params=params)
         if not riassunto:
             raise RuntimeError(f"Riassunto vuoto al checkpoint {i}")
-        fonte = m.get("archive_path") or ""
         completo = compaction.stato_attivo(stato, riassunto)
-        stato = compaction.limita_stato_attivo(completo, fonte)
+        stato = compaction.limita_stato_attivo(completo)
+        precedente = [{"role": "summary", "content": riassunto}]
         risultati.append({"checkpoint": i, "summary": riassunto, "active_state": stato})
         destinazione.write_text(json.dumps(risultati, indent=2), encoding="utf-8")
         print(i, len(stato), flush=True)

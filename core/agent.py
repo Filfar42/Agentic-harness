@@ -39,7 +39,6 @@ from . import delega as delega_mod
 from . import revisore as revisore_mod
 from . import lavoratore as lavoratore_mod
 from . import deposito as deposito_mod
-from . import libreria
 from . import regia_pensiero as regia
 from .ciclo import specifica as specifica_mod
 from . import spec_delega as spec_delega_mod
@@ -719,7 +718,6 @@ def run_turn(
     compact_history: bool = True,
     soglia: float = SOGLIA_DEFAULT,
     compact_max_tokens: int = TETTO_TOKEN_DEFAULT,
-    libreria_attiva: bool = True,
     # Blocco di coda calcolato dal chiamante a ogni passo, ricevendo quanti
     # passi restano. Lo usa la delega per dire all'esploratore quanto tempo ha:
     # e' ``agent`` a conoscere ``delega``, non il contrario, quindi il testo
@@ -774,7 +772,7 @@ def run_turn(
         budgets=budgets, enable_nudge=enable_nudge, require_summary=require_summary,
         require_plan=require_plan, think_watchdog=think_watchdog, auto_preview=auto_preview,
         compact_history=compact_history, soglia=soglia, compact_max_tokens=compact_max_tokens,
-        libreria_attiva=libreria_attiva, blocco_coda=blocco_coda, spec_delega=spec_delega, plan_gate=plan_gate,
+        blocco_coda=blocco_coda, spec_delega=spec_delega, plan_gate=plan_gate,
         skills_block=skills_block, abilita_delega=abilita_delega, should_stop=should_stop,
         images=images, allow_text_tool_calls=allow_text_tool_calls,
         initialize_workspace=initialize_workspace,
@@ -917,13 +915,6 @@ class _Turno:
         # il piano, ogni action='set' successiva e' una revisione fatta
         # lavorando.
         self.st.gate_mostrato = any(m.get("kind") == GATE_PIANO for m in ui_messages)
-
-        # --- libreria dei concetti ------------------------------------------
-        self.schedario = (
-            tool_ctx.base
-            if (self.libreria_attiva and getattr(tool_ctx, "base", None)) else None
-        )
-        self.blocco_libreria = self._blocco_libreria()
 
         # La richiesta ha piu' obiettivi: allora il piano non e' un suggerimento.
         self.st.multi_step = looks_multi_step(last_user_request(ui_messages))
@@ -1082,18 +1073,6 @@ class _Turno:
     # ------------------------------------------------------------------
     # Blocchi di coda
     # ------------------------------------------------------------------
-    def _blocco_libreria(self) -> str:
-        if self.schedario is None:
-            return ""
-        elenco = libreria.voci(self.schedario)
-        if not elenco:
-            return ""
-        indice = libreria.render_block(elenco)
-        aperto = self.tool_ctx.plan.current if self.tool_ctx.plan else None
-        contesto = (aperto.text if aperto else "") or last_user_request(self.ui_messages)
-        ripescato = libreria.precarico(self.schedario, elenco, contesto)
-        return "\n\n".join(p for p in (ripescato, indice) if p)
-
     def _esempio_delega(self) -> str:
         """L'ultima delega che in questo workspace ha funzionato al primo colpo."""
         if not self.spec_delega or not getattr(self.tool_ctx, "base", None):
@@ -1145,7 +1124,6 @@ class _Turno:
             preview_block=render_preview_note(tool_ctx.preview),
             notes_block=render_notes(tool_ctx.notes),
             skills_block=self.skills_block,
-            libreria_block=self.blocco_libreria,
             wiki_state_block=self._blocco_stato_wiki(),
             progetto_block=self._blocco_memoria_progetto(),
             verifiche_block=render_verifiche_aperte(self.verification.pendenti),
@@ -1349,8 +1327,6 @@ class _Turno:
         # sorvegliato. Senza piano la fase non cambia mai: vale per turno.
         if phase_changed and step > 1:
             st.watchdog_fires = 0
-        if phase_changed:
-            self.blocco_libreria = self._blocco_libreria()
 
         # I tool del passo appena chiuso contano per il punto a cui
         # appartenevano: si registrano **prima** di passare al punto nuovo.
@@ -1402,7 +1378,6 @@ class _Turno:
                 budgets=self.budgets,
                 strip_thinking=self.strip_thinking,
                 finestra=finestra_compat,
-                schedario=self.schedario,
                 should_stop=self.stopped,
             )
             if esito is None and not self.stopped():
@@ -1412,9 +1387,6 @@ class _Turno:
                 self.tool_ctx.read_cache.clear()
                 self.conta("compattazione")
                 st.avanzamento.cronologia_compattata()
-                # L'indice si rilegge dal disco solo qui: e' l'unico momento in
-                # cui puo' essere cambiato.
-                self.blocco_libreria = self._blocco_libreria()
                 api_messages = self._costruisci(step, blocco_piano)
                 yield HistoryCompacted(
                     messages=esito.messaggi_prima,

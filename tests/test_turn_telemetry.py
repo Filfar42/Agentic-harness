@@ -61,7 +61,7 @@ def _options(tmp_path, backend, *, tool_names=(), ctx=None, messages=None, **ext
         "system_prompt": "SYS", "env_header": None, "max_steps": 1,
         "enable_nudge": False, "require_summary": False, "require_plan": False,
         "plan_gate": False, "compact_history": False, "auto_preview": False,
-        "libreria_attiva": False, "spec_delega": False,
+        "spec_delega": False,
         "think_watchdog": False, "initialize_workspace": False,
     }
     options.update(extra)
