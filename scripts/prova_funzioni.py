@@ -239,7 +239,7 @@ def figlio(a: argparse.Namespace) -> None:
 def misura(d: Path) -> dict[str, Any]:
     t, g = leggi(d / "turno.json"), leggi(d / "giudizio.json")
     uso = [c.get("usage") or {} for c in leggi(d / "telemetria.json")["calls"]]
-    eventi = [json.loads(r) for r in (d / "eventi.jsonl").read_text(encoding="utf-8").splitlines()]
+    eventi = [json.loads(r) for r in (d / "eventi.jsonl").read_text(encoding="utf-8").split("\n") if r]
     nomi = [e["nome"] for e in eventi if e["tipo"] == "tool"]
     return {"rossi": sum(not e["ok"] for e in g) / len(g), "falliti": sum(not e["ok"] for e in g), "casi": len(g),
             "secondi": t["secondi"], "passi": t["passi"], "motivo": t["motivo"],

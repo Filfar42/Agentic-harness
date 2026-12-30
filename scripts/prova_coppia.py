@@ -65,7 +65,7 @@ def compito_di(corsa: str) -> str:
 
 def punto(d: Path) -> dict[str, Any]:
     """Dove l'harness ha chiamato il revisore: fin dove arriva la conversazione e che bozza c'era."""
-    eventi = [json.loads(r) for r in (d / "eventi.jsonl").read_text(encoding="utf-8").splitlines()]
+    eventi = [json.loads(r) for r in (d / "eventi.jsonl").read_text(encoding="utf-8").split("\n") if r]
     messaggi = leggi(d / "messaggi.json")
     i = next(i for i, e in enumerate(eventi) if e["tipo"] == "tool" and e["nome"] == "revisore")
     prima = [e for e in eventi[:i] if e["tipo"] == "tool" and not (e.get("args") or {}).get("notifica")]
