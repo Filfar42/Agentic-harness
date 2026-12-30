@@ -401,8 +401,8 @@ DEFAULTS: dict[str, Any] = {
     # durata massima di una generazione, che ha un tetto a parte nel transport.
     "timeout_seconds": 180,
     # Solo llama-server lanciato con ``-np 2`` o piu': lo slot riservato alle
-    # chiamate di servizio (compattazione, estratto del pensiero, riepilogo,
-    # delega, ricerca nella wiki). La conversazione usa un altro slot, e il suo
+    # chiamate di servizio (compattazione, riepilogo, delega,
+    # ricerca nella wiki). La conversazione usa un altro slot, e il suo
     # KV cache non viene spostato da quelle chiamate. -1 = spento.
     "slot_servizio": -1,
     # generazione

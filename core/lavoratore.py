@@ -165,7 +165,6 @@ def esegui(
         compact_history=False,
         plan_gate=False,
         abilita_delega=False,
-        libreria_attiva=False,
         initialize_workspace=False,
         memoria_progetto=False,
         profilo=profilo,

@@ -131,7 +131,7 @@ def _costruisci(storia: list[dict[str, Any]], budgets: Any) -> list[dict[str, An
     )
     # Il blocco di coda cambia a ogni passo per costruzione: fuori dal confronto.
     if api and api[-1].get("role") == "user" and str(api[-1].get("content", "")).startswith(
-        ("<comunicazione_turno>", "<piano", "<skill", "<anteprima", "<libreria", "<note")
+        ("<comunicazione_turno>", "<piano", "<skill", "<anteprima", "<note")
     ):
         api = api[:-1]
     return api
@@ -200,7 +200,7 @@ def rigioca(messaggi: list[dict[str, Any]], *, num_ctx: int, tetto: int,
             ) > soglia:
                 esito = agent_mod.compatta_cronologia(
                     storia, backend=RiassuntoreFinto(), params=params, budgets=budgets,
-                    strip_thinking=True, finestra=finestra, schedario=None,
+                    strip_thinking=True, finestra=finestra,
                 )
                 if esito is None:
                     fallite += 1

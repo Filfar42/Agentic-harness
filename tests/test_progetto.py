@@ -843,7 +843,7 @@ def test_crea_apri_elenco_togli(client_progetti):
     assert st.settings["workspace_dir"] == str(kv.resolve())
     corpo = r.json()
     assert corpo["progetto"]["nome"] == "Mio" and corpo["sessions"] == []
-    assert corpo["riprendi"] is None and corpo["libreria"] == []
+    assert corpo["riprendi"] is None
     assert corpo["memoria_automatica"] is True
 
     voci = client.get("/api/progetti").json()["progetti"]
@@ -951,9 +951,8 @@ def test_la_memoria_si_scrive_corregge_e_toglie_dalla_schermata(client_progetti)
         "path": str(base), "testo": "  "}).status_code == 400
 
 
-def test_la_home_porta_riprendi_da_qui_e_libreria(client_progetti):
+def test_la_home_porta_riprendi_da_qui(client_progetti):
     client, _st, td = client_progetti
-    from core import libreria as libreria_mod
     from core import session as session_mod
 
     base = td / "vv"
@@ -966,7 +965,6 @@ def test_la_home_porta_riprendi_da_qui_e_libreria(client_progetti):
                       {"id": "2", "text": "sessione", "status": "todo", "note": ""}],
              "checkpoint": {"motivo": "max_steps"}}
     session_mod.save_session(stato, force=True)
-    libreria_mod.archivia(base, riassunto="Il login usa la sessione", richieste=["rifai il login"])
 
     corpo = client.get("/api/progetti/home", params={"path": str(base)}).json()
     riprendi = corpo["riprendi"]
@@ -975,12 +973,6 @@ def test_la_home_porta_riprendi_da_qui_e_libreria(client_progetti):
     assert riprendi["piano"] == {"totale": 2, "fatti": 1,
                                  "aperti": [{"id": "2", "text": "sessione", "status": "todo"}]}
     assert riprendi["ultima_risposta"] == "Fatto il form, manca la sessione."
-    assert len(corpo["libreria"]) == 1
-    nome = corpo["libreria"][0]["nome"]
-    letta = client.get("/api/progetti/libreria", params={"path": str(base), "nome": nome}).json()
-    assert "Il login usa la sessione" in letta["testo"]
-    assert client.get("/api/progetti/libreria", params={
-        "path": str(base), "nome": "../agent_settings.json"}).status_code == 404
     assert client.get("/api/progetti/home",
                       params={"path": str(td / "fantasma")}).status_code == 404
 

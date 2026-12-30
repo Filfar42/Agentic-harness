@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from core import compaction, delega, pensiero
+from core import compaction, delega
 from core.backend import StreamEvent
 from core.config import GenParams
 from core.inference import service_text
@@ -52,11 +52,6 @@ class ControlledBackend:
 
 def invoke_service(which, backend, *, params=None, should_stop=None, text=None):
     params = params or GenParams()
-    if which == "pensiero":
-        return pensiero.estrai(
-            [text or "ragionamento verificato " * 200], punto="1", backend=backend,
-            params=params, should_stop=should_stop,
-        )
     if which == "compaction":
         return compaction.costruisci_riassunto(
             text or "[AGENTE] lavoro svolto", backend=backend,
@@ -70,7 +65,7 @@ def invoke_service(which, backend, *, params=None, should_stop=None, text=None):
     )
 
 
-@pytest.mark.parametrize("which", ["pensiero", "compaction", "delega"])
+@pytest.mark.parametrize("which", ["compaction", "delega"])
 @pytest.mark.parametrize("ending", ["error", "raise", "length", "max_tokens", "content_filter",
                                      "tool_call", "cancel", "cancelled", "interrupted",
                                      "close_cancel", "close_raise"])
@@ -86,14 +81,14 @@ def test_service_callers_discard_partial_results_and_close(which, ending):
     assert backend.calls[0][1] is None and backend.calls[0][2].think is False
 
 
-@pytest.mark.parametrize("which", ["pensiero", "compaction", "delega"])
+@pytest.mark.parametrize("which", ["compaction", "delega"])
 def test_already_cancelled_services_never_start_generation(which):
     backend = ControlledBackend()
     assert invoke_service(which, backend, should_stop=lambda: True) == ""
     assert backend.calls == []
 
 
-@pytest.mark.parametrize("which", ["pensiero", "compaction", "delega"])
+@pytest.mark.parametrize("which", ["compaction", "delega"])
 def test_completed_service_results_survive_and_streams_close(which):
     backend = ControlledBackend()
     assert invoke_service(which, backend) == "SCOPERTO: prima parte"
@@ -125,8 +120,7 @@ def test_cancellation_between_legacy_chunks_still_closes_stream():
     assert state["closed"]
 
 
-@pytest.mark.parametrize("which, ceiling, fraction", [("pensiero", 4096, 0.25),
-                                                       ("compaction", 8192, 0.5)])
+@pytest.mark.parametrize("which, ceiling, fraction", [("compaction", 8192, 0.5)])
 @pytest.mark.parametrize("window", [0, 4096, 8192, 131072, 1048576])
 def test_service_input_respects_both_fractional_and_absolute_budgets(which, ceiling, fraction, window):
     backend = ControlledBackend()

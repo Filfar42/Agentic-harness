@@ -119,7 +119,7 @@ def _gira(tmp_path: Path, steps: list[list[StreamEvent]], richiesta: str, **opzi
         "tools_schema": [*TOOLS_SCHEMA, *SCRIPT_TOOLS],
         "tool_ctx": ctx, "ui_messages": messaggi, "system_prompt": "SYS", "env_header": None,
         "max_steps": 12, "require_plan": False, "compact_history": False,
-        "auto_preview": False, "estratto_pensiero": False, "libreria_attiva": False,
+        "auto_preview": False, 
     }
     kwargs.update(opzioni)
     eventi = list(agent.run_turn(**kwargs))
