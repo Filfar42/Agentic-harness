@@ -40,7 +40,6 @@ from . import revisore as revisore_mod
 from . import lavoratore as lavoratore_mod
 from . import deposito as deposito_mod
 from . import libreria
-from . import pensiero
 from . import regia_pensiero as regia
 from .ciclo import specifica as specifica_mod
 from . import spec_delega as spec_delega_mod
@@ -721,7 +720,6 @@ def run_turn(
     soglia: float = SOGLIA_DEFAULT,
     compact_max_tokens: int = TETTO_TOKEN_DEFAULT,
     libreria_attiva: bool = True,
-    estratto_pensiero: bool = True,
     # Blocco di coda calcolato dal chiamante a ogni passo, ricevendo quanti
     # passi restano. Lo usa la delega per dire all'esploratore quanto tempo ha:
     # e' ``agent`` a conoscere ``delega``, non il contrario, quindi il testo
@@ -776,8 +774,7 @@ def run_turn(
         budgets=budgets, enable_nudge=enable_nudge, require_summary=require_summary,
         require_plan=require_plan, think_watchdog=think_watchdog, auto_preview=auto_preview,
         compact_history=compact_history, soglia=soglia, compact_max_tokens=compact_max_tokens,
-        libreria_attiva=libreria_attiva, estratto_pensiero=estratto_pensiero,
-        blocco_coda=blocco_coda, spec_delega=spec_delega, plan_gate=plan_gate,
+        libreria_attiva=libreria_attiva, blocco_coda=blocco_coda, spec_delega=spec_delega, plan_gate=plan_gate,
         skills_block=skills_block, abilita_delega=abilita_delega, should_stop=should_stop,
         images=images, allow_text_tool_calls=allow_text_tool_calls,
         initialize_workspace=initialize_workspace,
@@ -2577,37 +2574,6 @@ class _Turno:
         st = self.st
         tool_ctx = self.tool_ctx
         ui_messages = self.ui_messages
-        # --- estratto del pensiero dei punti appena chiusi ------------------
-        # La casella postale si svuota **sempre**, anche quando non si estrae.
-        chiusi = list(tool_ctx.punti_chiusi)
-        tool_ctx.punti_chiusi.clear()
-        if chiusi and self.estratto_pensiero and self.schedario is not None and not self.stopped():
-            # La traccia di questo passo si attacca adesso: il pensiero del
-            # passo che ha chiuso il punto appartiene a quel punto.
-            self.marca_pensiero()
-            for chiuso in chiusi:
-                blocchi = pensiero.blocchi_del_punto(ui_messages, chiuso["id"])
-                if not blocchi:
-                    continue
-                distillato = pensiero.estrai(
-                    blocchi,
-                    punto=chiuso["text"],
-                    backend=self.backend.scope("memory_extract"),
-                    params=self.params,
-                    should_stop=self.stopped,
-                )
-                if not distillato:
-                    continue
-                voce = libreria.archivia_estratto(
-                    self.schedario,
-                    punto=chiuso["text"],
-                    estratto=distillato,
-                    saltato=bool(chiuso.get("saltato")),
-                )
-                if voce is not None:
-                    # L'indice in coda cambia adesso, non al turno prossimo.
-                    self.blocco_libreria = self._blocco_libreria()
-
         if self.stopped():
             # A tool conclusi e risultati in cronologia: il punto piu' pulito.
             yield self.fine("stopped", step)

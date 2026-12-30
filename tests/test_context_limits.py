@@ -76,7 +76,7 @@ def test_tool_schema_pressure_triggers_compaction_before_generation(tmp_path, mo
         ui_messages=[{"role": "user", "content": "ciao"}],
         system_prompt="SYS", env_header=None, max_steps=1,
         require_plan=False, require_summary=False, plan_gate=False, enable_nudge=False,
-        estratto_pensiero=False, libreria_attiva=False, think_watchdog=False,
+        libreria_attiva=False, think_watchdog=False,
     ))
     assert len(calls) == 1
     assert callable(calls[0]["should_stop"])

@@ -224,37 +224,6 @@ def archivia(base: Path, *, riassunto: str, richieste: list[str]) -> Voce | None
     return _scrivi(base, titolo=_titolo(riassunto, richieste), corpo=corpo)
 
 
-def archivia_estratto(
-    base: Path, *, punto: str, estratto: str, saltato: bool = False
-) -> Voce | None:
-    """Archivia cio' che resta del ragionamento di un punto di piano chiuso.
-
-    Stessa cartella e stesse regole della compattazione -- append-only, un file
-    archiviato non si riapre mai -- ma un'intestazione diversa, e non e' un
-    dettaglio estetico: ``archivia`` scrive "Chiesto dall'utente, testuale", e
-    il testo di un punto di piano **non e' una frase dell'utente**, e' una
-    frase che il modello si e' scritto da solo. Riusare quella sezione
-    metterebbe in archivio, per sempre, una citazione falsa -- lo stesso
-    difetto gia' pagato due volte su questo progetto, dove una frase non vera
-    diventa una convinzione su cui il modello agisce.
-
-    ``saltato`` finisce nella voce perche' cambia quanta fiducia merita: un
-    punto abbandonato dopo una verifica rossa non deve rileggersi fra dieci
-    sessioni come una conclusione raggiunta.
-    """
-    estratto = (estratto or "").strip()
-    titolo = " ".join(str(punto or "").split()) or "punto di lavoro"
-    if not estratto:
-        return None
-    etichetta = "saltato" if saltato else "chiuso"
-    corpo = [
-        f"## Dal ragionamento di un punto {etichetta}",
-        estratto,
-        "",
-    ]
-    return _scrivi(base, titolo=titolo, corpo=corpo)
-
-
 def _scrivi(base: Path, *, titolo: str, corpo: list[str]) -> Voce | None:
     """Il gesto di scrittura, comune a tutti i modi di archiviare.
 

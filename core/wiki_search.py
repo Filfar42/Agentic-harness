@@ -183,7 +183,6 @@ def cerca_nella_wiki(
         touched_files=set(),
         memories=[],
         authored_tests=set(),
-        punti_chiusi=[],
         progetto_dir="",
         progetto_memoria=(),
         on_progetto_memoria_changed=None,

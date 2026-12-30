@@ -2923,8 +2923,8 @@ def _riprendi(sessioni: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def _libreria_del_progetto(base: Path) -> list[dict[str, Any]]:
-    """Le voci di ``.memoria/`` (riassunti delle compattazioni, estratti del
-    pensiero): la continuita' che l'harness scrive gia' da sola, da agosto."""
+    """Le voci di ``.memoria/`` (riassunti delle compattazioni): la
+    continuita' che l'harness scrive gia' da sola, da agosto."""
     return [
         {"numero": v.numero, "nome": v.nome, "titolo": v.titolo}
         for v in reversed(libreria_mod.voci(base))

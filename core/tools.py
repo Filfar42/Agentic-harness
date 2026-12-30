@@ -48,7 +48,7 @@ from .config import Budgets
 from .memory import add_memory, remove_memory
 from .notes import NoteError, Notes
 from . import deposito as deposito_mod
-from .plan import DONE, SKIPPED, Plan, PlanError, contratto_da, mancanti_contratto
+from .plan import Plan, PlanError, contratto_da, mancanti_contratto
 from .textutils import smart_truncate, truncate_lines
 from .tool_validation import validate_arguments
 
@@ -307,14 +307,6 @@ class ToolContext:
     # tre non e' un turno andato bene, e senza questo elenco la differenza fra
     # "tutto verde" e "tre rossi archiviati" non si vedrebbe da nessuna parte.
     rossi_ignorati: list[dict[str, str]] = field(default_factory=list)
-    # Punti di piano chiusi in questo passo, in attesa che ``agent`` ne
-    # distilli il ragionamento. E' una **casella postale, non una callback**:
-    # l'estrazione e' una chiamata al modello, e il modello qui dentro non si
-    # conosce (stessa ragione per cui ``on_delega`` e ``on_wiki_search``
-    # esistono). Farla dentro il tool bloccherebbe il passo a meta' e non
-    # comparirebbe in nessun evento; ``agent`` la svuota a tool finiti, quando
-    # ha backend, parametri e cronologia sotto mano.
-    punti_chiusi: list[dict[str, Any]] = field(default_factory=list)
     # Il primo manage_plan del turno che apre lavoro (``set``, o ``add`` su un
     # piano senza punti aperti) pretende il compito riscritto: obiettivo e
     # fatto_quando. Spento di default -- lo accende il server per il turno
@@ -2532,32 +2524,6 @@ def _consiglio_deposito(percorso: str | None) -> str | None:
     )
 
 
-def _annota_chiusura(
-    ctx: ToolContext, step: Any, *, saltato: bool, era_gia_chiuso: bool
-) -> None:
-    """Imbuca un punto appena chiuso perche' ``agent`` ne distilli il pensiero.
-
-    Vale anche sui punti **saltati**: e' li' che nasce piu' spesso uno
-    ``SCARTATO``, cioe' il fatto che serve a non rifare una strada gia' provata.
-    ``saltato`` viaggia insieme perche' finisce scritto nella voce archiviata:
-    un punto abbandonato dopo una verifica rossa non deve rileggersi, fra dieci
-    sessioni, come una conclusione raggiunta.
-
-    ``complete`` su un punto gia' chiuso e' permesso -- ``Plan.complete`` non
-    guarda lo stato di partenza, e va bene cosi': e' una mossa idempotente e
-    rifiutarla costerebbe un round-trip per niente. Ma **archiviarla** due
-    volte no: la libreria e' append-only, quindi un secondo estratto non
-    correggerebbe il primo, gli si affiancherebbe, e l'indice che il modello
-    rilegge ad ogni passo si riempirebbe di doppioni. Idempotente sul piano
-    deve voler dire idempotente anche in archivio.
-    """
-    if era_gia_chiuso:
-        return
-    ctx.punti_chiusi.append(
-        {"id": step.id, "text": step.text, "saltato": bool(saltato)}
-    )
-
-
 def _punto_sottinteso(plan: Any, action: str) -> tuple[Any, str] | None:
     """Su quale punto agire quando il modello non l'ha detto.
 
@@ -2590,12 +2556,6 @@ def _punto_sottinteso(plan: Any, action: str) -> tuple[Any, str] | None:
     if aperti:
         return (aperti[0], "il primo rimasto da fare")
     return None
-
-
-def _e_chiuso(ctx: ToolContext, step_id: str) -> bool:
-    """Lo stato del punto **prima** della mossa: dopo, sono tutti chiusi."""
-    step = ctx.plan.get(str(step_id))
-    return step is not None and step.status in (DONE, SKIPPED)
 
 
 def tool_manage_plan(
@@ -2778,10 +2738,8 @@ def tool_manage_plan(
                             {"step": str(step_id), "comando": comando,
                              "motivo": motivo, "via": "ignore_red"}
                         )
-            gia_chiuso = _e_chiuso(ctx, step_id)
             chiuso = ctx.plan.complete(step_id, note)
             chiuso_ora = chiuso
-            _annota_chiusura(ctx, chiuso, saltato=False, era_gia_chiuso=gia_chiuso)
             aperto = ctx.plan.avanza()
         elif action == "skip":
             # ``skip`` azzerava il registro delle verifiche esattamente come
@@ -2792,10 +2750,8 @@ def tool_manage_plan(
             # frase. Su questo progetto la differenza fra un rito e un invito e'
             # misurata, e un'uscita gratuita da un guard-rail diventa la strada.
             motivo = str(note or "").strip()
-            gia_chiuso = _e_chiuso(ctx, step_id)
             chiuso = ctx.plan.skip(step_id, motivo)
             chiuso_ora = chiuso
-            _annota_chiusura(ctx, chiuso, saltato=True, era_gia_chiuso=gia_chiuso)
             aperto = ctx.plan.avanza()
         elif action == "show":
             return _ok({"plan": ctx.plan.to_list()})

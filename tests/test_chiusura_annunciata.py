@@ -48,7 +48,7 @@ def _gira(tmp_path: Path, steps, **opzioni: Any):
         "tool_ctx": ToolContext(workspace=str(tmp_path), sandbox="host"),
         "ui_messages": messaggi, "system_prompt": "SYS", "env_header": None,
         "max_steps": 14, "require_plan": False, "compact_history": False,
-        "auto_preview": False, "estratto_pensiero": False, "libreria_attiva": False,
+        "auto_preview": False, "libreria_attiva": False,
     }
     kwargs.update(opzioni)
     return list(agent.run_turn(**kwargs)), messaggi

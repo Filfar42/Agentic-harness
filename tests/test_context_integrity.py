@@ -111,7 +111,7 @@ def run(backend, ctx, **kwargs):
         backend=backend, params=kwargs.pop("params", GenParams(think="high")),
         tools_schema=TOOLS_SCHEMA, tool_ctx=ctx, ui_messages=msgs,
         system_prompt="SYS", env_header=None, require_summary=False, require_plan=False,
-        enable_nudge=False, estratto_pensiero=False, plan_gate=False,
+        enable_nudge=False, plan_gate=False,
         compact_history=False, **kwargs,
     ))
     return msgs, events

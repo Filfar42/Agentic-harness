@@ -71,7 +71,7 @@ def esegui(h: dict[str, Any], sc: Any, backend: Any, params: Any, pensiero: bool
             kw = _kwargs_accettati(agent.run_turn, {
                 "backend": backend, "params": params, "tools_schema": schema, "tool_ctx": ctx,
                 "ui_messages": ui, "system_prompt": system, "env_header": env,
-                "max_steps": max_passi, "libreria_attiva": False, "estratto_pensiero": False,
+                "max_steps": max_passi, "libreria_attiva": False, 
                 "spec_delega": False, "plan_gate": False, "abilita_delega": False,
                 "auto_preview": False, "checkpoint_precedente": checkpoint,
             })

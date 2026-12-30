@@ -167,30 +167,6 @@ def strip_think(text: str | None) -> str:
     return _ANY_THINK_RE.sub("", text).strip()
 
 
-def estrai_think(text: str | None) -> str:
-    """Il contrario di ``strip_think``: **solo** i blocchi di pensiero.
-
-    Serve a una cosa sola, e va detto qui perche' altrove sembrerebbe un
-    controsenso: il pensiero non deve mai rientrare nel contesto, ma resta
-    scritto nel messaggio in sessione (lo strip avviene in
-    ``build_api_messages``, non in scrittura). E' quindi l'unica traccia di
-    cosa il modello ha capito lungo un punto di piano, e alla chiusura del
-    punto vale la pena distillarla prima che il turno la porti via.
-
-    I tag di apertura e chiusura si tolgono: quello che torna e' il testo.
-    """
-    if not text:
-        return ""
-    pezzi = []
-    for m in _ANY_THINK_RE.finditer(text):
-        corpo = m.group(0)
-        corpo = re.sub(r"^<[^>]*>", "", corpo)
-        corpo = re.sub(r"</[^>]*>$", "", corpo).strip()
-        if corpo:
-            pezzi.append(corpo)
-    return "\n\n".join(pezzi)
-
-
 # Involucri del template Qwen che il modello a volte scrive **da solo** nel
 # canale testuale invece di lasciarli generare al runtime. Vanno rimossi:
 # sono rumore per l'utente e, nel caso di <tool_response>, sono un risultato

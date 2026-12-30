@@ -417,7 +417,7 @@ def test_ogni_passo_apre_con_attesa_e_chiude_con_una_metrica_definitiva(tmp_path
         tools_schema=TOOLS_SCHEMA, tool_ctx=ToolContext(workspace=str(tmp_path), sandbox="host"),
         ui_messages=[{"role": "user", "content": "cosa c'e'?"}], system_prompt="SYS",
         env_header=None, max_steps=5, require_plan=False, compact_history=False,
-        auto_preview=False, estratto_pensiero=False, libreria_attiva=False,
+        auto_preview=False, libreria_attiva=False,
     ))
     metriche = [e for e in eventi if isinstance(e, Metriche)]
     definitive = [m for m in metriche if m.definitivo]

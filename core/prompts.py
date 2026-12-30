@@ -791,51 +791,6 @@ def render_ripresa(checkpoint: dict[str, Any], piano_aperto: list[str]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Estratto del pensiero alla chiusura di un punto di piano
-# ---------------------------------------------------------------------------
-# Misurato il 23/08/2026 su quattro sessioni qwen3.8: 2.427.071 caratteri
-# pensati contro 108.970 di risposte -- 22 a 1 -- e tutto buttato a fine passo
-# (`strip_think_from_context`). Dentro non c'e' ripetizione (8-grammi ripetuti
-# 0,5%, somiglianza fra blocchi consecutivi 0,15): il modello **delibera**, e
-# quella deliberazione contiene fatti verificati che nessun altro posto
-# registra. Il 10,1% e' ripensamento ('wait', 'actually') e il 5,9%
-# auto-istruzioni: e' quello che va lasciato indietro.
-#
-# Perche' alla chiusura di un punto e non ad ogni passo: `manage_plan
-# action='complete'` **pretende** gia' una nota e ne ha ottenute 23 su 24 in
-# tre sessioni, mentre `manage_notes`, che la propone e basta, e' stato usato 0
-# volte su 42 conversazioni. Il rito batte l'invito: l'estratto si attacca al
-# rito che gia' funziona, e costa una chiamata per punto invece che per passo.
-#
-# In italiano, e non e' un dettaglio di gusto: 344 blocchi su 350 pensano in
-# inglese mentre i punti di piano sono in italiano, e `libreria.precarico`
-# ripesca incrociando **lessicalmente** le parole del punto aperto con i titoli
-# delle voci. Un estratto in inglese scriverebbe una libreria che nessun
-# precarico sa piu' ritrovare.
-PROMPT_ESTRATTO_PENSIERO = """\
-Ricevi il ragionamento grezzo di un agente di programmazione lungo un solo \
-punto di lavoro, che adesso e' chiuso. Quel ragionamento sta per essere \
-cancellato: e' l'unico posto in cui sono passati certi fatti.
-
-Tieni solo cio' che sarebbe costoso riscoprire. In italiano, senza preamboli, \
-in punti elenco brevi, sotto queste due voci (salta quella vuota):
-SCOPERTO: fatti tecnici verificati -- errori veri con il loro testo, versioni, \
-percorsi, firme di funzione, comandi che funzionano, vincoli dell'ambiente.
-SCARTATO: strade provate che non hanno funzionato, e perche'. Servono a non \
-rifarle.
-
-Butta senza pieta': i ripensamenti ('aspetta', 'in realta''), le \
-auto-istruzioni ('dovrei...'), i piani su cosa fare dopo, le riformulazioni \
-della richiesta, e tutto cio' che e' gia' evidente dal testo del punto.
-
-Regole: solo cose presenti nel ragionamento, mai dedotte e mai completate a \
-intuito. Un'ipotesi che il ragionamento non ha verificato non e' uno SCOPERTO: \
-o la ometti, o scrivi che era un'ipotesi. Se non resta niente che valga la \
-pena conservare, rispondi esattamente NIENTE e nient'altro.\
-"""
-
-
-# ---------------------------------------------------------------------------
 # Quanto costa davvero il blocco fisso
 # ---------------------------------------------------------------------------
 

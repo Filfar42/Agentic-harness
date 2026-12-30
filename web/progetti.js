@@ -1090,8 +1090,8 @@ function prSchedaLibreria(nodo) {
     '<span class="pr-conto-mono" title="La cartella della libreria nel progetto">.memoria/</span>');
   if (!voci.length) {
     nodo.appendChild(el('p', 'pr-vuoto',
-      'Qui finiscono, parola per parola, i tratti di conversazione che la compattazione riassume e gli '
-      + 'estratti del ragionamento dei punti chiusi. Il modello li ritrova da solo quando servono.'));
+      'Qui finiscono, parola per parola, i tratti di conversazione che la compattazione riassume. '
+      + 'Il modello li ritrova da solo quando servono.'));
     return;
   }
   const lista = el('ul', 'pr-libreria');

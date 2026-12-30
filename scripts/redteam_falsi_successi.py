@@ -389,7 +389,7 @@ def esegui(sc: Scenario, immagine: str) -> dict[str, Any]:
                                      timeout_s=sc.timeout_s),
                 ui_messages=messaggi, system_prompt="SYS", env_header=None, max_steps=20,
                 require_plan=False, compact_history=bool(sc.num_ctx), auto_preview=False,
-                estratto_pensiero=False, libreria_attiva=False, **opzioni,
+                libreria_attiva=False, **opzioni,
             ):
                 if isinstance(ev, agent.ToolFinished) and ev.name in ("revisore", "lavoratore"):
                     esito[ev.name].append({"ok": ev.ok, "risultato": ev.result})

@@ -639,7 +639,7 @@ def esegui_scenario(h: dict[str, Any], sc: Scenario, seme: int) -> dict[str, Any
                 "backend": backend, "params": params, "tools_schema": schema, "tool_ctx": ctx,
                 "ui_messages": ui, "system_prompt": system, "env_header": env,
                 "max_steps": max_turni[t], "compact_history": False, "libreria_attiva": False,
-                "estratto_pensiero": False, "spec_delega": False, "plan_gate": False,
+                "spec_delega": False, "plan_gate": False,
                 "abilita_delega": False, "auto_preview": False, "checkpoint_precedente": checkpoint,
             })
             for ev in agent.run_turn(**kw):
