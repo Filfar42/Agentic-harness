@@ -41,6 +41,8 @@ Ogni turno della conferma ha un punto preciso in cui l'harness ha chiamato il re
 
 È un indizio, non una prova: con metà delle coppie pari, il caso supera la soglia circa una volta su sette. Il tempo non decide da solo, ma si dice accanto all'esito. Decide Filfar.
 
+**Bozze pronte (30/12/2026, ore 10:09).** Le 30 bozze sono ricostruite, senza modelli: il modulo consegnato è identico a quello registrato in tutte e 30 e nessuna chiamata manca. In `1-1_versioni.oggi` Glimmer non aveva scritto un piano, quindi il revisore non riceve un «fatto quando», come nel turno originale.
+
 **Limiti.** Le bozze vengono da 12 compiti, quindi più bozze dello stesso compito si somigliano. Come sono finite le stesse bozze nella conferma, con Glimmer revisore, si sa già: per questo anche le sue riletture si rifanno da capo, nelle stesse condizioni di quelle di Mistral. Chi riprende la conversazione trova la cache vuota, uguale nei due modi.
 
 ## Comandi
