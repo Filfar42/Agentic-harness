@@ -233,3 +233,25 @@ Se i lavori sbagliati sono meno di 10 si aggiungono quelli, cioe' i soli lavori 
 python scripts/prova_campagna.py revisore --api http://HOST:8090 --image IMMAGINE --out CARTELLA --dati conferma=CONFERMA --bracci ora --modello Mistral-5-Nano --imposta temperature=1.0 top_p=1.0 top_k=0 num_ctx=131072
 python scripts/prova_campagna.py revisore --api http://HOST:8090 --image IMMAGINE --out CARTELLA --dati conferma=CONFERMA --bracci alto
 ```
+
+### Esito della prova 5, 30/12/2026, 03:06-05:33, commit 5de5f1d: Mistral passa
+
+48 riletture, 24 a testa, nessuna caduta. I lavori sbagliati sono 14 su 24, quindi non si aggiunge niente. I rilievi sono stati eseguiti sulla consegna e sul riferimento prima di aprire la chiave con i nomi dei revisori.
+
+| | Mistral `low` | Glimmer `high` fisso |
+|---|---|---|
+| Lavori sbagliati con un difetto vero, su 14 | **11** (79%) | 8 (57%) |
+| Rilievi veri / falsi | 17 / 13 | 29 / 3 |
+| Lavori giusti con soli rilievi falsi, su 10 | 3 | 0 |
+| Riletture concluse, su 24 | 21 | 14 |
+| Mediana di tempo | 150 s | 191 s |
+
+- **Mistral:** passa le tre soglie (almeno il 60%, falsi non oltre i veri, non meno lavori di Glimmer). Con l'esame del 29/12 fa 21 lavori su 26.
+- **Glimmer `high`:** non passa, si ferma sotto il 60%. Con la prova 2 ripetuta fa 16 su 26. Quando parla ha quasi sempre ragione e trova piu' difetti nello stesso lavoro, ma in 10 riletture su 24 finisce i passi senza una conclusione.
+- **Insieme** arrivano a 12 lavori su 14. Restano fuori `agenda` e `difetti` in `leggero_senza_invito`.
+
+**I falsi di Mistral sono cresciuti:** 13 su 30, contro 3 su 29 nell'esame. Sono `giorni=[]` e quattro casi al limite di date e durate in `difetti` (cinque in tutto), le tabulazioni fra i vincoli in `versioni` (tre righe, una causa sola), lo sconto zero in `cassa`, `sottoreti` di un indirizzo solo in `reti`, due casi in `lavori` dove il riferimento fa lo stesso, e in `foglio` un intervallo con gli spazi attribuito al punto sbagliato del codice. Falsi di Glimmer: `memoryview` in `binari` e la zona in `togli` di `reti`, che la richiesta esclude, e una larghezza di 23 cifre in `formati`.
+
+Due rilievi veri sono in lavori che il giudice nascosto dava per giusti: il NaN con i bit persi in `binari` (Mistral) e l'ordine sbagliato di `spedisci` dopo una sostituzione in `magazzino` (Glimmer).
+
+**Prossimo passo:** Mistral revisore dentro turni interi, con Glimmer che corregge. I falsi sono il rischio da misurare: tre lavori giusti su dieci riceverebbero una segnalazione sbagliata.
