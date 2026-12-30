@@ -1,6 +1,6 @@
 # Testi corti e lavoro senza piano
 
-Protocollo del 30 dicembre 2026, scritto prima di qualunque corsa. **Filfar ha approvato la prova e la correzione delle note il 30 dicembre alle 0:49.** È l'ultima della coda su PC91: conferma, revisori, distillazione, riassunto, tool, poi questa.
+Protocollo del 30 dicembre 2026, scritto prima di qualunque corsa. **Filfar ha approvato la prova e la correzione delle note il 30 dicembre alle 0:49.** Alle 0:58 ha chiesto di accorciare anche le descrizioni dei tool, puntando a 1.000 token in tutto fra prompt e tool: il protocollo è stato rivisto prima di partire. È l'ultima della coda su PC91: conferma, revisori, distillazione, riassunto, tool, poi questa.
 
 ## Domande
 
@@ -20,19 +20,48 @@ La nota di chiusura di un punto si fermava a 200 caratteri senza dirlo. Nelle se
 | **Testi di oggi** | `testi_di_oggi` | `senza_piano` |
 | **Testi corti** | `corto` | `corto_senza_piano` |
 
-- **Testi corti:** il prompt breve; dopo il piano una regola sola («Chiudi un punto quando è finito e verificato») e i passi rimasti, al posto delle istruzioni ripetute a ogni passo; descrizione di `manage_plan` allineata; niente nota `<comunicazione_turno>`.
+- **Testi corti:** il prompt breve; le descrizioni corte di tutti gli strumenti; dopo il piano una regola sola («Chiudi un punto quando è finito e verificato») e i passi rimasti, al posto delle istruzioni ripetute a ogni passo; niente nota `<comunicazione_turno>`.
 - **Senza:** via `manage_plan` e `manage_notes`, il loro blocco e tutte le frasi che ne parlano, anche nei solleciti che possono scattare.
 
 Il revisore a fine turno resta acceso, con il suo prompt, in tutti i modi. Senza piano non riceve il «fatto quando»: fa parte di quello che si misura.
 
-Le varianti stanno solo in `scripts/testi_corti.py`. Nel codice dell'harness e nelle impostazioni non c'è niente, e un test lo controlla. Se una frase da cambiare non c'è più, lo script si ferma.
+Le varianti stanno solo in `scripts/testi_corti.py` e `scripts/strumenti_corti.py`. Nel codice dell'harness e nelle impostazioni non c'è niente, e un test lo controlla. Se una frase da cambiare non c'è più, lo script si ferma.
+
+## Le descrizioni dei tool e l'obiettivo di 1.000 token
+
+Conta l'app con gli strumenti nuovi e senza quelli mai usati: 12 strumenti, senza rete. I token sono stimati a 3,6 caratteri l'uno. Nelle sessioni del 19-21 dicembre il primo passo, contato dal server, era il 4% sopra la stima. Il conto vero di ogni modo lo dà `prova_scelte.py`.
+
+| Versione | Prompt | Strumenti | Totale |
+| --- | --- | --- | --- |
+| Oggi su `main`, 19 strumenti | 1.662 | 5.389 | 7.050 |
+| Strumenti nuovi, testi di oggi | 1.642 | 3.902 | 5.540 |
+| **Testi corti** | 437 | 1.686 | **2.120** |
+| Testi corti senza piano e note | 437 | 1.256 | 1.690 |
+| Nessuna descrizione, solo nomi e parametri | 437 | 1.080 | 1.520 |
+| Solo leggere, scrivere, modificare, cercare, comandi | 437 | 595 | 1.030 |
+
+A 1.000 si arriva solo togliendo strumenti: anche senza una parola di spiegazione i dodici ne pesano 1.080. L'ultima riga toglie anteprima, domande all'utente, piano, note, `script`, processi in background ed elenco dei file. I primi due servono all'utente e la shell non li sostituisce. Per questo la prova si ferma ai testi corti.
+
+Che cosa resta e che cosa va via:
+
+- **Resta:** ogni nome, parametro, tipo, valore ammesso e obbligatorio, e gli avvisi che evitano danni (leggere prima di scrivere, testo unico nelle modifiche, server su 0.0.0.0, chiedere prima di cancellare). Un test lo controlla.
+- **Va via dal testo, non dal controllo:** limiti di lunghezza e di valore. L'harness li verifica comunque e l'errore dice che cosa correggere.
+- **Va via:** esempi, ripetizioni e consigli di metodo.
+
+### Perché prompt e strumenti insieme
+
+Separarli vorrebbe dire sei modi e 72 turni, da 3 a 6 ore in più. Si provano insieme. Solo se «testi corti» non passa si corre `solo_prompt_corto` (prompt breve, strumenti lunghi) sui 12 compiti, 2-3 ore: dice di chi è la colpa.
+
+### La scelta dello strumento
+
+I turni interi non hanno `preview` e `ask_user_question`, che servono a una persona. Prima dei turni `prova_scelte.py` fa 12 richieste con tutti gli strumenti, due volte, con i testi di oggi e con quelli corti: 48 risposte singole, circa 15 minuti, senza eseguire niente. Se con i testi corti le scelte giuste sono almeno quelle di oggi meno 2 su 24, e al massimo una risposta in più ha argomenti rifiutati, si va avanti. Altrimenti gli strumenti sbagliati riprendono la descrizione lunga, si annota qui, e si rifà una volta sola. Poi i testi si congelano.
 
 ## La base
 
 Si parte dal codice che esce dalle prove precedenti: il modo della conferma che ha vinto (`--base`), con gli strumenti nuovi e il riassunto nuovo se sono passati. Prima della prima corsa si scrive qui sotto il commit e si congelano i testi. Dopo non si toccano più.
 
 - **Compiti:** i 12 della conferma, turni interi, un turno per modo, a rotazione. 48 turni.
-- **Durata:** da 7 a 12 ore, con un tetto di un'ora per turno. Non serve riavviare Basalt.
+- **Durata:** da 7 a 12 ore, con un tetto di un'ora per turno, più i 15 minuti delle scelte. Altre 2-3 ore solo se «testi corti» non passa. Non serve riavviare Basalt.
 
 ## Criteri
 
@@ -40,9 +69,11 @@ Ogni fattore ha 24 coppie. Per coppia si confronta la quota di casi nascosti fal
 
 | Fattore | Si adotta se | Altrimenti |
 | --- | --- | --- |
-| Testi corti | Saldo almeno −2, consegne perfette non meno di prima, al massimo un turno in più che non chiude da solo, tempo mediano al massimo +10% | Restano i testi di oggi e si correggono solo le contraddizioni |
+| Testi corti | Saldo almeno −2, consegne perfette non meno di prima, al massimo un turno in più che non chiude da solo, tempo mediano al massimo +10%, chiamate rifiutate per nome o argomenti sbagliati al massimo l'1% in tutti e due i modi corti | Si corre `solo_prompt_corto` |
 | Senza piano e note | Consegne perfette non meno di prima e: saldo almeno +5, oppure saldo almeno −2 con tempo mediano più basso di almeno il 10% | Il piano resta |
 
+- `solo_prompt_corto` ha 12 coppie con `testi_di_oggi`: se il saldo è almeno −1, le consegne perfette non calano e il tempo mediano cresce al massimo del 10%, si adotta il solo prompt corto. Altrimenti restano i testi di oggi e si correggono solo le contraddizioni.
+- Le chiamate rifiutate oggi sono zero su 1.127 nelle sessioni vere. Gli altri errori dei tool (file non trovato, testo da modificare non unico) si riportano ma non decidono.
 - Se il piano resta, le note libere (`manage_notes`) si tolgono comunque se compaiono in meno di 3 turni dei 24 che le hanno.
 - Se i due fattori passano da soli ma `corto_senza_piano` è il peggiore dei quattro per consegne perfette, si adottano solo i testi corti.
 - Se «senza piano» passa, non si toglie subito: prima qualche lavoro vero di Filfar.
@@ -52,28 +83,34 @@ Ogni fattore ha 24 coppie. Per coppia si confronta la quota di casi nascosti fal
 
 - Un cambiamento neutro supera la soglia di −2 circa tre volte su quattro. Uno che peggiora il 35% delle coppie e ne migliora il 15% la supera circa una volta su quattro. La prova ferma i danni grossi, non quelli piccoli.
 - I compiti durano al massimo un'ora e stanno in una sola richiesta. Il piano potrebbe servire di più nelle sessioni lunghe, dove la conversazione si riassume: qui non si vede.
-- «Testi corti» cambia più cose insieme: se passa o no, non si sa quale sia stata.
+- «Testi corti» cambia più cose insieme. Se passa si adottano tutte senza sapere quale conta.
+- `web_search`, `web_fetch`, `sculta`, `manage_memory` e gli aiutanti hanno il testo corto ma qui nessuno li misura: se la prova passa, il loro si adotta solo dopo un controllo a parte.
 
 ## Comandi
 
 ```
+python scripts/prova_scelte.py --base MODO --api http://10.0.48.135:8090 --out CARTELLA/scelte
 python scripts/prova_campagna.py testi --a-secco --base MODO --out CARTELLA
 python scripts/prova_campagna.py testi --base MODO --api http://10.0.48.135:8090 --image IMMAGINE --out CARTELLA
 python scripts/prova_campagna.py testi --riepilogo --out CARTELLA
+# solo se «testi corti» non passa
+python scripts/prova_campagna.py testi --bracci solo_prompt_corto --base MODO --api http://10.0.48.135:8090 --image IMMAGINE --out CARTELLA
 ```
 
 `--repo` indica un altro checkout, se gli strumenti nuovi sono ancora su un ramo a parte: deve contenere anche la correzione delle note. La corsa si può fermare e riprendere.
 
 ## Controllo a secco, 30 dicembre
 
-Senza modello, token stimati. I quattro turni interi sono stati provati anche contro un server finto.
+Senza modello, token stimati. I turni e la prova sulle scelte girano anche contro un server finto.
 
-| Modo | Prompt | Strumenti, base `oggi` | Strumenti, base `leggero` |
+Base `leggero`, senza `preview` e `ask_user_question`:
+
+| Modo | Prompt | Strumenti di `main` | Strumenti nuovi |
 | --- | --- | --- | --- |
-| `testi_di_oggi` | 1.662 (1.641 con `leggero`) | 4.479 | 3.337 |
-| `senza_piano` | 1.604 (1.582) | 3.385 | 2.244 |
-| `corto` | 437 | 4.415 | 3.274 |
-| `corto_senza_piano` | 437 | 3.385 | 2.244 |
+| `testi_di_oggi` | 1.641 | 3.337 | 3.002 |
+| `senza_piano` | 1.582 | 2.244 | 1.908 |
+| `corto` | 437 | 1.566 | 1.386 |
+| `corto_senza_piano` | 437 | 1.136 | 956 |
 
 I testi si adattano anche al ramo degli strumenti nuovi (`claude/project-thread-2lbk78`).
 

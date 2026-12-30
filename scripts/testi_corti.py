@@ -7,6 +7,7 @@ niente non deve partire.
 
 ``corti``  istruzioni di circa 440 token al posto di 1.660, piano senza le
            istruzioni ripetute a ogni passo, niente nota sulla comunicazione.
+``strumenti``  le descrizioni corte di ``strumenti_corti``.
 ``piano``  falso: niente ``manage_plan`` ne' ``manage_notes``, e nessun testo
            dell'harness che ne parli.
 """
@@ -16,6 +17,8 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from typing import Any
+
+import strumenti_corti
 
 PROMPT_CORTO = """\
 Sei un agente di programmazione. Lavori nella cartella dell'utente con gli strumenti di questo turno e rispondi in italiano.
@@ -36,16 +39,6 @@ Le prove temporanee vanno in .analisi/, che si svuota a ogni nuova richiesta. Pe
 Un messaggio senza chiamate chiude il turno: le azioni si fanno, non si annunciano. Chiudi quando la richiesta e' risolta e verificata, oppure quando sei bloccato.
 Nel messaggio finale scrivi che cosa hai fatto, con quale verifica e quale esito, e che cosa resta. Se l'utente ha chiesto un altro formato, usa il suo.
 """
-
-# Vale anche da sola: con i testi corti il prompt non parla del piano.
-PIANO_CORTO = (
-    "Piano di lavoro visibile all'utente, per le richieste con piu' obiettivi. "
-    "action='set' con 3-8 punti verificabili, e accanto obiettivo e "
-    "fatto_quando con parole tue. Il primo punto si apre da solo, e chiuderne "
-    "uno apre il successivo. Chiudi un punto quando e' finito e verificato, con "
-    "una nota su cio' che serve ricordare. Ogni punto comincia col tipo: "
-    "'esegui: ', 'indaga: ', 'diagnosi: ' o 'progetta: '."
-)
 
 INIZIO, FINE = "Sei un agente di programmazione", "comunica una volta sola il risultato confermato."
 PIANO, NOTE = "manage_plan", "manage_notes"
@@ -72,20 +65,24 @@ SENZA_PIANO_SOLLECITI = {
 }
 
 MODI: dict[str, dict[str, bool]] = {
-    "testi_di_oggi": {"corti": False, "piano": True},
-    "senza_piano": {"corti": False, "piano": False},
-    "corto": {"corti": True, "piano": True},
-    "corto_senza_piano": {"corti": True, "piano": False},
+    "testi_di_oggi": {"corti": False, "strumenti": False, "piano": True},
+    "senza_piano": {"corti": False, "strumenti": False, "piano": False},
+    "corto": {"corti": True, "strumenti": True, "piano": True},
+    "corto_senza_piano": {"corti": True, "strumenti": True, "piano": False},
 }
+# Si corre solo se i testi corti non passano: dice se la colpa e' del prompt o degli strumenti.
+RISERVA = {"solo_prompt_corto": {"corti": True, "strumenti": False, "piano": True}}
 FATTORI = {
     "testi corti": (("testi_di_oggi", "corto"), ("senza_piano", "corto_senza_piano")),
     "senza piano e note": (("testi_di_oggi", "senza_piano"), ("corto", "corto_senza_piano")),
+    "solo il prompt corto": (("testi_di_oggi", "solo_prompt_corto"),),
+    "gli strumenti corti, col prompt corto": (("solo_prompt_corto", "corto"),),
 }
 
 
 def bracci(base: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """I quattro modi sopra il braccio della conferma che e' diventato l'harness."""
-    return {nome: {**base, "testi": modo} for nome, modo in MODI.items()}
+    return {nome: {**base, "testi": modo} for nome, modo in {**MODI, **RISERVA}.items()}
 
 
 def _cambia(testo: str, cambi: list[tuple[str, str]]) -> str:
@@ -96,7 +93,7 @@ def _cambia(testo: str, cambi: list[tuple[str, str]]) -> str:
     return testo
 
 
-def prompt(testo: str, *, corti: bool, piano: bool) -> str:
+def prompt(testo: str, *, corti: bool, piano: bool, strumenti: bool = False) -> str:  # noqa: ARG001
     if corti:
         # Si sostituisce tutto: un'aggiunta (progetto, web, testo dell'utente) andrebbe persa in silenzio.
         if not (testo.startswith(INIZIO) and testo.rstrip().endswith(FINE)):
@@ -105,19 +102,23 @@ def prompt(testo: str, *, corti: bool, piano: bool) -> str:
     return testo if piano else _cambia(testo, SENZA_PIANO_PROMPT)
 
 
-def schemi(tool: list[dict[str, Any]], *, corti: bool, piano: bool) -> list[dict[str, Any]]:
+def schemi(tool: list[dict[str, Any]], *, corti: bool, piano: bool, strumenti: bool = False) -> list[dict[str, Any]]:
     nomi = {t["function"]["name"] for t in tool}
     if not {PIANO, NOTE} <= nomi:
         raise SystemExit("Mancano manage_plan o manage_notes gia' in partenza: la prova non misurerebbe il piano.")
     if not piano:
-        return [t for t in tool if t["function"]["name"] not in (PIANO, NOTE)]
+        tool = [t for t in tool if t["function"]["name"] not in (PIANO, NOTE)]
+    if strumenti:
+        return strumenti_corti.corti(tool)
     if not corti:
         return tool
-    return [{**t, "function": {**t["function"], "description": PIANO_CORTO}}
+    # Il prompt corto non parla del piano: la sua descrizione deve bastare, e dire la stessa regola.
+    return [{**t, "function": {**t["function"], "description": strumenti_corti.TESTI[PIANO][0]}}
             if t["function"]["name"] == PIANO else t for t in tool]
 
 
-def applica(testo: str, *, corti: bool, piano: bool, metti: Callable[[Any, str, Any], None] = setattr) -> None:
+def applica(testo: str, *, corti: bool, piano: bool, strumenti: bool = False,  # noqa: ARG001
+            metti: Callable[[Any, str, Any], None] = setattr) -> None:
     """I testi che l'harness scrive durante il turno. ``testo`` e' il prompt di questo turno:
     serve a non toccare i sotto-turni, che ne hanno un altro."""
     from core import agent, tools

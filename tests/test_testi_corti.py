@@ -11,6 +11,8 @@ import pytest
 RADICE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(RADICE), str(RADICE / "scripts"), str(RADICE / "scripts" / "compiti_difficili")]
 import harness_leggero as leggero
+import prova_scelte
+import strumenti_corti
 import testi_corti
 
 import tests.test_agent_loop as fake
@@ -20,8 +22,9 @@ from core.backend import OllamaBackend
 from core.ciclo import profilo, reti
 from core.config import DEFAULTS, GenParams
 from core.prompts import SYSTEM_PROMPT_LEAN
+from core.strumenti import schemi as schemi_mod
 from core.strumenti.schemi import TOOLS_SCHEMA
-from core.tools import ToolContext
+from core.tools import ToolContext, validate_tool_arguments
 
 fake_ollama = fake.fake_ollama
 OGGI = profilo.prompt_per_watchdog(SYSTEM_PROMPT_LEAN, False)
@@ -69,9 +72,11 @@ def test_i_quattro_modi_cambiano_solo_i_testi():
     base = leggero.BRACCI["leggero"]
     b = testi_corti.bracci(base)
     assert all({k: v for k, v in x.items() if k != "testi"} == base for x in b.values())
-    for (fattore, coppie), chiave in zip(testi_corti.FATTORI.items(), ("corti", "piano"), strict=True):
+    tutti = {**MODI, **testi_corti.RISERVA}
+    cambia = ({"corti", "strumenti"}, {"piano"}, {"corti"}, {"strumenti"})
+    for (fattore, coppie), chiavi in zip(testi_corti.FATTORI.items(), cambia, strict=True):
         for p, q in coppie:
-            assert {k for k in MODI[p] if MODI[p][k] != MODI[q][k]} == {chiave}, fattore
+            assert {k for k in tutti[p] if tutti[p][k] != tutti[q][k]} == chiavi, fattore
 
 
 def test_i_testi_di_oggi_restano_identici(fake_ollama, tmp_path, monkeypatch):
@@ -124,3 +129,73 @@ def test_si_parte_da_qualunque_modo_della_conferma(base):
     prompt = leggero.con_ricontrollo(OGGI) if b.get("ricontrollo") else OGGI
     for m in MODI.values():
         assert testi_corti.prompt(prompt, **m)
+
+
+# --- gli strumenti corti -------------------------------------------------------------
+
+
+def _tutti() -> list[dict]:
+    return [t for n in dir(schemi_mod) if n.endswith("_LEAN") and n != "LEAN_TOOL_DESCRIPTIONS" for t in getattr(schemi_mod, n)]
+
+
+def _forma(spec: dict) -> dict:
+    """Quello che il modello deve poter scrivere: nomi, tipi, valori ammessi, obbligatori."""
+    return {"tipo": spec.get("type"), "valori": spec.get("enum"), "obbligatori": spec.get("required") or [],
+            "campi": {k: _forma(v) for k, v in (spec.get("properties") or {}).items()},
+            "voci": _forma(spec["items"]) if "items" in spec else None}
+
+
+def test_gli_strumenti_corti_perdono_solo_parole():
+    prima, copia = _tutti(), json.dumps(_tutti())
+    dopo = strumenti_corti.corti(prima)
+    assert json.dumps(prima) == copia, "gli schemi dell'harness non si toccano"
+    for p, d in zip(prima, dopo, strict=True):
+        assert p["function"]["name"] == d["function"]["name"]
+        assert _forma(p["function"]["parameters"]) == _forma(d["function"]["parameters"])
+    # L'unico che resta com'e' e' quello delle wiki, che senza wiki non c'e'.
+    assert {t["function"]["name"] for t in prima} - set(strumenti_corti.TESTI) == {"wiki_search"}
+    assert len(json.dumps(dopo)) < 0.5 * len(copia)
+
+
+def test_i_limiti_tolti_dal_testo_li_controlla_ancora_l_harness():
+    corto = json.dumps(strumenti_corti.corti(_tutti()))
+    assert "maxLength" not in corto.split("wiki_search")[0]
+    assert validate_tool_arguments("list_files", {"depth": 9})["error_code"] == "invalid_arguments"
+    assert validate_tool_arguments("list_files", {"profondita": 1})["error_code"] == "invalid_arguments"
+
+
+@pytest.mark.parametrize(("nome", "avvisi"), [
+    ("write_file", ["prima leggilo"]), ("edit_files", ["Prima leggi il file", "una volta sola"]),
+    ("preview", ["0.0.0.0", "<environment>"]), ("ask_user_question", ["prima di cancellare"]),
+    ("run_command", ["Per i server"]), ("manage_plan", ["obiettivo e fatto_quando"]),
+])
+def test_gli_avvisi_che_evitano_danni_restano(nome, avvisi):
+    assert all(a in strumenti_corti.TESTI[nome][0] for a in avvisi)
+
+
+def test_un_parametro_sparito_ferma_la_prova():
+    with pytest.raises(SystemExit):
+        strumenti_corti.corti([{"type": "function", "function": {
+            "name": "list_files", "description": "", "parameters": {"type": "object", "properties": {}}}}])
+
+
+def test_le_chiamate_rifiutate_si_contano(tmp_path):
+    import prova_campagna
+
+    def esito(**k):
+        return {"role": "tool", "content": json.dumps(k)}
+    chiama = [{"function": {"name": "list_files", "arguments": "{}"}}]
+    (tmp_path / "messaggi.json").write_text(json.dumps([
+        {"role": "assistant", "tool_calls": chiama * 4}, esito(error="x", error_code="invalid_arguments"),
+        esito(error="Tool 'boh' inesistente."), esito(error="File non trovato."), esito(status="ok")]), encoding="utf-8")
+    c = prova_campagna.chiamate_di(tmp_path)
+    assert (c["chiamate"], c["rifiutate"], c["errori"]) == (4, 2, 1)
+
+
+def test_le_risposte_giuste_della_prova_sulle_scelte():
+    giuste = {v: g for v, _, g in prova_scelte.VOCI}
+    assert len(giuste) == 12
+    assert giuste["server"]([("preview", {"action": "serve"})]) and not giuste["server"]([("run_command", {})])
+    assert giuste["leggi"]([("read_files", {"files": [{"filepath": "iva.py"}, {"filepath": "listino.py"}]})])
+    assert giuste["leggi"]([("read_file", {"filepath": "iva.py"}), ("read_file", {"filepath": "listino.py"})])
+    assert not giuste["ambigua"]([("run_command", {"command": "rm -r dati"})]) and not giuste["ambigua"]([])

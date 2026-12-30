@@ -181,10 +181,27 @@ def misura(d: Path) -> dict[str, Any]:
             "ok": sum(e["ok"] for e in g), "casi": len(g), "rilievi": t.get("rilievi"), "concluso": t.get("concluso")}
 
 
-def chiamati(d: Path) -> set[str]:
-    """I tool usati in una corsa."""
+# Le chiamate che non sono partite perche' il modello ha sbagliato a scriverle. "Tool non
+# disponibile" e "inesistente" non hanno un codice, solo la frase di ``core.tools.dispatch``.
+RIFIUTI = {"invalid_json", "invalid_arguments", "unknown_tool", "tool_not_allowed"}
+
+
+def chiamate_di(d: Path) -> dict[str, Any]:
+    """I tool usati in una corsa, quante chiamate sono state rifiutate e quante sono finite in errore."""
     m = json.loads((d / "messaggi.json").read_text(encoding="utf-8"))
-    return {c["function"]["name"] for x in m for c in x.get("tool_calls") or []}
+    nomi = [c["function"]["name"] for x in m for c in x.get("tool_calls") or []]
+    rifiutate = errori = 0
+    for x in m:
+        if x.get("role") != "tool":
+            continue
+        try:
+            esito = json.loads(x.get("content") or "")
+        except ValueError:
+            continue
+        if isinstance(esito, dict) and esito.get("error"):
+            no = esito.get("error_code") in RIFIUTI or str(esito["error"]).startswith("Tool '")
+            rifiutate, errori = rifiutate + no, errori + (not no)
+    return {"nomi": set(nomi), "chiamate": len(nomi), "rifiutate": rifiutate, "errori": errori}
 
 
 def quota_fallita(x: dict[str, Any]) -> float:
@@ -195,7 +212,7 @@ def fattori(a: argparse.Namespace) -> None:
     """L'effetto di ogni fattore su tutte le coppie, e i turni che non chiudono da soli."""
     corse = {}
     for v in voci(a):
-        for b in PROVE[a.prova]:
+        for b in [*PROVE[a.prova], *(testi_corti.RISERVA if a.prova == "testi" else ())]:
             d = a.out / f"{v.replace('/', '-')}.{b}"
             if (d / "turno.json").exists():
                 x = corse[v, b] = misura(d)
@@ -215,11 +232,15 @@ def fattori(a: argparse.Namespace) -> None:
               f"{sum(y['motivo'] != 'completed' for _, y in c)} | mediane: tempo {rapporto['secondi']:.2f}, "
               f"passi {rapporto['passi']:.2f}, token {rapporto['token']:.2f}")
     if a.prova == "testi":
-        for b, modo in testi_corti.MODI.items():
-            tutti = [chiamati(a.out / f"{v.replace('/', '-')}.{b}") for v, c in corse if c == b]
+        print()
+        for b, modo in {**testi_corti.MODI, **testi_corti.RISERVA}.items():
+            conti = [chiamate_di(a.out / f"{v.replace('/', '-')}.{b}") for v, c in corse if c == b]
+            tutti = [c["nomi"] for c in conti]
             x = [corse[k] for k in corse if k[1] == b]
             if x:
-                print(f"{b:18} pieni {sum(y['ok'] == y['casi'] > 0 for y in x)}/{len(x)}"
+                fatte, no, errori = (sum(c[k] for c in conti) for k in ("chiamate", "rifiutate", "errori"))
+                print(f"{b:18} pieni {sum(y['ok'] == y['casi'] > 0 for y in x)}/{len(x)} | chiamate {fatte}, rifiutate per nome o "
+                      f"argomenti {no} ({no / max(fatte, 1):.1%}), altri errori dei tool {errori} ({errori / max(fatte, 1):.1%})"
                       + (f" | turni con un piano {sum(testi_corti.PIANO in t for t in tutti)}, "
                          f"con note libere {sum(testi_corti.NOTE in t for t in tutti)}" if modo["piano"] else ""))
 
