@@ -1,6 +1,6 @@
 # Riassunto del modello, scheda dell'harness o nessun taglio
 
-Protocollo del 29 dicembre 2026, ore 23:55, scritto prima di qualunque risultato. Filfar ha approvato alle 23:30 le due modifiche al riassunto e questa prova. Parte quando sono finite la conferma, la prova dei revisori e la terza prova, se la terza parte. L'esame da cui nasce è in `RIASSUNTO_CRONOLOGIA.md`.
+Protocollo del 29 dicembre 2026, ore 23:44 circa, scritto prima di qualunque risultato. Filfar ha approvato alle 23:30 le due modifiche al riassunto e questa prova. Parte quando sono finite la conferma, la prova dei revisori e la terza prova, se la terza parte. L'esame da cui nasce è in `RIASSUNTO_CRONOLOGIA.md`.
 
 ## Domanda
 

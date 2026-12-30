@@ -62,4 +62,51 @@ python scripts/prova_funzioni.py --conferma CONFERMA --base BRACCIO --out CARTEL
 
 ## Esiti
 
-Ancora nessuno.
+Prova finita il 30 dicembre 2026 alle 12:51, con base `oggi`: 48 turni validi su 48, nessun guasto del server. **Nessuna delle tre funzioni raggiunge il suo criterio.**
+
+| Funzione | Coppie | Meglio | Peggio | Pari | Lavori giusti | Tempo mediano | Criterio |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Distillazione | 16 | 6 | 3 | 7 | da 5 a 6 | +49% | non passa: serviva +4, ha +3 |
+| Archivio | 8 | 1 | 3 | 4 | da 3 a 2 | +18% | non passa: serviva +3, ha -2 |
+| Ragionamento intero | 8 | 3 | 3 | 2 | da 3 a 1 | -17% | non passa: serviva +3, ha 0 |
+
+Casi nascosti falliti dopo la seconda richiesta. L'asterisco segna i turni fermati dal limite di tempo.
+
+| Lavoro | Casi | Prima | `niente` | `distillato` | `intero` | `riassunto` | `archiviato` | `archiviato_distillato` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `lavori` | 36 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `difetti` | 941 | 6 | 5 | 7 | 6 | 5 | 4 | 3 |
+| `foglio` | 465 | 9 | 12 | 12 | 9 | 9 | 9 | 6 |
+| `binari` | 2091 | 64 | 9 | 7 | 7 | 7 | 9 | 9 |
+| `formati` | 1619 | 4 | 0 | 2* | 4 | 0* | 3 | 3 |
+| `regex` | 1647 | 58 | 58 | 61* | 1 | 1 | 58* | 1 |
+| `cassa` | 1563 | 0 | 5 | 0 | 5 | 5 | 5 | 0 |
+| `magazzino` | 420 | 0 | 0 | 0 | 46 | 0 | 0 | 0 |
+
+### Distillazione: che cosa si perde
+
+Dai ragionamenti sono usciti 61 fatti utili, scritti prima di aprire gli estratti. Di questi, 36 si leggono comunque altrove: nei messaggi, nelle note del piano, nei commenti del codice. Gli altri 25 stanno solo nel ragionamento, e gli estratti ne salvano 4.
+
+Il motivo sta in come è fatta la funzione:
+
+- legge al massimo 14.745 caratteri per punto, cioè il 19% del ragionamento di questi lavori;
+- butta l'estratto intero se supera 800 token. In 6 punti su 25, i più pesanti (42% dei caratteri), l'estratto è vuoto. La causa è dedotta dal codice e dalla durata delle chiamate, non registrata;
+- in `cassa` l'estratto del punto principale è una finta chiamata a uno strumento, senza un'informazione.
+
+Le due coppie di `cassa` contano fra i sei miglioramenti, ma quell'estratto non poteva aiutare. Senza `cassa` il conto è 4 meglio e 3 peggio.
+
+Neppure ridare tutto il ragionamento migliora le consegne (3 e 3). Un estratto fatto meglio avrebbe quindi poco da guadagnare. Il modo `intero` cambia però due cose insieme, come scritto nei limiti.
+
+### Archivio
+
+In tre lavori (`lavori`, `cassa`, `magazzino`) la conversazione non ha raggiunto la soglia in nessuno dei due modi, quindi l'archivio non è entrato in gioco. Negli altri cinque: 1 meglio, 3 peggio, 1 pari.
+
+### Proposta
+
+Togliere distillazione e archivio dal codice, e lasciare spento il ragionamento intero dopo la richiesta. Decide Filfar.
+
+### Scostamenti dal protocollo
+
+- Alle 11:30 il limite d'orario ha fermato la prova con 39 turni fatti. I tre lavori rimasti sono ripresi subito, con lo stesso codice. La decisione è stata presa prima di lanciare il riepilogo; erano visibili solo le prime righe della distillazione.
+- I ragionamenti sono 1,4 milioni di caratteri e non sono stati letti per intero: quattro finestre da 3.000 caratteri per lavoro, scelte a caso. I fatti e il conto sono giudizio di un solo lettore.
+- Il riepilogo si fermava su un carattere speciale nel registro degli eventi. Corretto dopo la prova; i dati non cambiano.
