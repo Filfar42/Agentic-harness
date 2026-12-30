@@ -232,3 +232,17 @@ def test_la_soglia_del_cancello_lascia_passare_i_compiti_corti():
     """Sotto, rifare il lavoro costa meno che interromperlo. Sopra, un piano
     storto si paga per venti passi."""
     assert 4 <= PUNTI_PER_IL_CANCELLO <= 8
+
+
+def test_l_harness_non_porta_skill_sue_nei_progetti_degli_altri():
+    """Quella del rilascio parla di questo repository e stava in ``skills/``, che vale ovunque.
+
+    Il 21/12/2026 "la versione corta" di un'etichetta l'ha richiamata in una cartella
+    di fogli Excel, e il modello ci ha creato ``core/config.py``. Ora sta nel progetto.
+    """
+    radice = Path(__file__).resolve().parents[1]
+    assert skills_mod.carica([(radice / "skills", "harness")]) == []
+    [rilascio] = skills_mod.carica([(radice / ".agente" / "skills", "progetto")])
+    assert rilascio.combacia("prepara il rilascio")
+    assert not rilascio.combacia("tieni come etichetta la versione corta con i punti")
+    assert not rilascio.combacia("voglio mantenere i tag delle linee")
