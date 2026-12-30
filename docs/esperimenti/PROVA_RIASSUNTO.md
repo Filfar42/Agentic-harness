@@ -37,6 +37,12 @@ Richieste dell'utente, file scritti ed esiti dei test ci sono in tutti e due i m
 
 **Limiti.** Con otto coppie un pareggio non dimostra che le due strade siano uguali: dice che il riassunto non mostra un vantaggio che valga una chiamata al modello. Il taglio avviene prima di 98.304 token, perché un turno solo non ci arriva: si misura che cosa si perde nel taglio, non che cosa succede in una sessione di ore. La telemetria non conta la chiamata del riassunto iniziale, il tempo sì.
 
+## Correzione al protocollo, 30 dicembre ore 19:20
+
+Il turno `lavori.modello` non è partito: il riassunto era riuscito, ma l'elenco di vincoli e cose aperte era di 2.619 caratteri contro un tetto di 1.800, e senza archivio l'harness rinuncia al taglio. Nel taglio iniziale l'elenco ora resta intero. È la scelta più favorevole al riassunto. Gli altri sette turni `modello` erano sotto il tetto e non cambiano.
+
+La correzione è scritta dopo aver visto gli altri 23 esiti e prima di rifare questo turno. Quel turno può cambiare la decisione fra scheda e riassunto: senza di lui la scheda ha 1 migliorato e 2 peggiorati su 7.
+
 ## Comandi
 
 Serve il codice dei due rami insieme, `claude/project-thread-u1usm7-leggero` e `claude/project-thread-u1usm7-riassunto`.

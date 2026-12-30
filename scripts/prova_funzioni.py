@@ -183,10 +183,16 @@ def taglia(kw: dict[str, Any], come: str) -> Any:
         return cronologia.estimate_messages_tokens(agent.build_api_messages(
             messaggi, system_prompt=kw["system_prompt"], env_header=kw["env_header"], strip_thinking=True, budgets=budgets))
 
-    prima = token()
-    esito = cronologia.compatta_cronologia(
-        messaggi, backend=kw["backend"], params=params, budgets=budgets, strip_thinking=True,
-        finestra=int(prima / config.HISTORY_COMPACT_THRESHOLD), should_stop=kw.get("should_stop"))
+    prima, limita = token(), compaction.limita_stato_attivo
+    # Senza archivio l'app rinuncia al taglio quando vincoli e cose aperte superano il tetto
+    # (e' successo in ``lavori``): in questo taglio restano interi.
+    compaction.limita_stato_attivo = lambda stato, *_a, **_k: stato
+    try:
+        esito = cronologia.compatta_cronologia(
+            messaggi, backend=kw["backend"], params=params, budgets=budgets, strip_thinking=True,
+            finestra=int(prima / config.HISTORY_COMPACT_THRESHOLD), should_stop=kw.get("should_stop"))
+    finally:
+        compaction.limita_stato_attivo = limita
     if esito is None:
         raise SystemExit("Il taglio non e' riuscito: la corsa non vale.")
     return eventi.HistoryCompacted(messages=esito.messaggi_prima, tokens_before=prima, tokens_after=token(),
