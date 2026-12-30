@@ -79,6 +79,28 @@ def test_un_nuovo_aperto_non_cancella_quelli_omessi():
     assert "seconda verifica" in stato and "mantenere CRLF" in stato
 
 
+def test_vincoli_e_aperti_stanno_una_volta_sola_nel_messaggio(tmp_path):
+    msgs = cronologia(14)
+    be = FintoBackend(
+        "FATTO:\n- modulo creato\nVINCOLI:\n- mantenere CRLF\n\nAPERTO:\n- verificare TLS\nSCOPERTO:\n- porta 8443",
+    )
+    assert _compatta(msgs, be, tmp_path)
+    testo = _ultimo(msgs)["content"]
+    assert testo.count("mantenere CRLF") == testo.count("verificare TLS") == 1
+    assert testo.index("<stato_attivo>") < testo.index("mantenere CRLF")
+    assert "modulo creato" in testo and "porta 8443" in testo
+    # Al giro dopo lo stato si ritrova, anche dagli aperti che il modello non ripete.
+    _continua(msgs, 14)
+    be.testo = "FATTO:\n- altro modulo"
+    assert _compatta(msgs, be, tmp_path)
+    assert _ultimo(msgs)["content"].count("verificare TLS") == 1
+
+
+def test_senza_stato_aperto_il_riassunto_resta_intero():
+    testo = "FATTO: tutto\nAPERTO: nessuno"
+    assert testo in compaction.render_messaggio(testo, [], stato=compaction.stato_attivo(testo))
+
+
 def test_formati_markdown_e_intestazioni_conservano_lo_stato():
     testo = (
         "**SCOPERTO:** una cosa gia' nota\n**APERTO:**\n- verificare TLS\n"
@@ -114,9 +136,11 @@ def test_stato_eccessivo_senza_archivio_non_viene_perso_silenziosamente():
 
 def test_legacy_non_strutturato_resta_nel_fallback_anche_se_archiviato(tmp_path):
     msgs = cronologia(14)
-    be = FintoBackend("Ricorda LEGACY_PENDING_MARKER prima della consegna.")
+    be = FintoBackend()
     assert _compatta(msgs, be, tmp_path)
     assert _ultimo(msgs)["archive_path"]
+    # Un riassunto cosi' oggi viene rifiutato, ma le sessioni salvate possono averlo.
+    _ultimo(msgs).update(content="Ricorda LEGACY_PENDING_MARKER prima della consegna.", active_state="")
     _continua(msgs, 14)
     be.testo = "FATTO: nuovo lavoro"
     assert _compatta(msgs, be, tmp_path)
