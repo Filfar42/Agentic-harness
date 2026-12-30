@@ -13,6 +13,8 @@ Uno studio esterno su un piano molto simile (arXiv 2609.20804) trova un vantaggi
 
 La nota di chiusura di un punto si fermava a 200 caratteri senza dirlo. Nelle sessioni vere 27 note su 51 li superavano, la più lunga di 617, e si perdeva il 30% del testo. Ora il tetto è 1.000 e, se si supera, il taglio si vede nella nota e nel risultato dello strumento. È una correzione, non una variante: vale in tutti e quattro i modi.
 
+Il ramo contiene anche il codice delle varianti leggere, tutte spente di serie: con `--base oggi` non se ne accende nessuna e un test lo controlla. L'unica differenza di comportamento da `main`, oltre alle note, è il conto delle letture nuove in `core/ciclo/avanzamento.py`, che c'era già in tutti i modi della conferma.
+
 ## I quattro modi
 
 | | Con piano e note | Senza |
@@ -29,18 +31,18 @@ Le varianti stanno solo in `scripts/testi_corti.py` e `scripts/strumenti_corti.p
 
 ## Le descrizioni dei tool e l'obiettivo di 1.000 token
 
-Conta l'app con gli strumenti nuovi e senza quelli mai usati: 12 strumenti, senza rete. I token sono stimati a 3,6 caratteri l'uno. Nelle sessioni del 19-21 dicembre il primo passo, contato dal server, era il 4% sopra la stima. Il conto vero di ogni modo lo dà `prova_scelte.py`.
+La conferma è finita il 30 dicembre alle 3:05 e l'harness leggero non passa, quindi restano anche gli strumenti mai usati (`esplora`, `lavoratore`, `simboli`) e quelli su richiesta. La tabella conta l'app con gli strumenti nuovi, senza rete: 17 strumenti. I token sono stimati a 3,6 caratteri l'uno. Nelle sessioni del 19-21 dicembre il primo passo, contato dal server, era il 4% sopra la stima. Il conto vero di ogni modo lo dà `prova_scelte.py`.
 
 | Versione | Prompt | Strumenti | Totale |
 | --- | --- | --- | --- |
 | Oggi su `main`, 19 strumenti | 1.662 | 5.389 | 7.050 |
-| Strumenti nuovi, testi di oggi | 1.642 | 3.902 | 5.540 |
-| **Testi corti** | 437 | 1.686 | **2.120** |
-| Testi corti senza piano e note | 437 | 1.256 | 1.690 |
-| Nessuna descrizione, solo nomi e parametri | 437 | 1.080 | 1.520 |
+| Strumenti nuovi, testi di oggi | 1.663 | 5.044 | 6.710 |
+| **Testi corti** | 437 | 2.329 | **2.770** |
+| Testi corti senza piano e note | 437 | 1.900 | 2.340 |
+| Testi corti senza i 5 strumenti che l'harness leggero nascondeva | 437 | 1.686 | 2.120 |
 | Solo leggere, scrivere, modificare, cercare, comandi | 437 | 595 | 1.030 |
 
-A 1.000 si arriva solo togliendo strumenti: anche senza una parola di spiegazione i dodici ne pesano 1.080. L'ultima riga toglie anteprima, domande all'utente, piano, note, `script`, processi in background ed elenco dei file. I primi due servono all'utente e la shell non li sostituisce. Per questo la prova si ferma ai testi corti.
+A 1.000 si arriva solo togliendo strumenti: anche senza una parola di spiegazione i dodici più usati ne pesano 1.080. L'ultima riga toglie anteprima, domande all'utente, piano, note, `script`, processi in background ed elenco dei file. I primi due servono all'utente e la shell non li sostituisce. Per questo la prova si ferma ai testi corti.
 
 Che cosa resta e che cosa va via:
 
@@ -58,10 +60,10 @@ I turni interi non hanno `preview` e `ask_user_question`, che servono a una pers
 
 ## La base
 
-Si parte dal codice che esce dalle prove precedenti: il modo della conferma che ha vinto (`--base`), con gli strumenti nuovi e il riassunto nuovo se sono passati. Prima della prima corsa si scrive qui sotto il commit e si congelano i testi. Dopo non si toccano più.
+Si parte dal codice che esce dalle prove precedenti: il modo `oggi` della conferma (`--base oggi`), salvo una scelta diversa di Filfar, con gli strumenti nuovi e il riassunto nuovo se sono passati. Prima della prima corsa si scrive qui sotto il commit e si congelano i testi. Dopo non si toccano più.
 
 - **Compiti:** i 12 della conferma, turni interi, un turno per modo, a rotazione. 48 turni.
-- **Durata:** da 7 a 12 ore, con un tetto di un'ora per turno, più i 15 minuti delle scelte. Altre 2-3 ore solo se «testi corti» non passa. Non serve riavviare Basalt.
+- **Durata:** circa 8 ore e mezza (i 12 turni `oggi` della conferma sono durati 2 ore e 7 minuti), fra 7 e 12, con un tetto di un'ora per turno, più i 15 minuti delle scelte. Altre 2-3 ore solo se «testi corti» non passa. Non serve riavviare Basalt.
 
 ## Criteri
 
@@ -89,12 +91,12 @@ Ogni fattore ha 24 coppie. Per coppia si confronta la quota di casi nascosti fal
 ## Comandi
 
 ```
-python scripts/prova_scelte.py --base MODO --api http://10.0.48.135:8090 --out CARTELLA/scelte
-python scripts/prova_campagna.py testi --a-secco --base MODO --out CARTELLA
-python scripts/prova_campagna.py testi --base MODO --api http://10.0.48.135:8090 --image IMMAGINE --out CARTELLA
+python scripts/prova_scelte.py --base oggi --api http://10.0.48.135:8090 --out CARTELLA/scelte
+python scripts/prova_campagna.py testi --a-secco --base oggi --out CARTELLA
+python scripts/prova_campagna.py testi --base oggi --api http://10.0.48.135:8090 --image IMMAGINE --out CARTELLA
 python scripts/prova_campagna.py testi --riepilogo --out CARTELLA
 # solo se «testi corti» non passa
-python scripts/prova_campagna.py testi --bracci solo_prompt_corto --base MODO --api http://10.0.48.135:8090 --image IMMAGINE --out CARTELLA
+python scripts/prova_campagna.py testi --bracci solo_prompt_corto --base oggi --api http://10.0.48.135:8090 --image IMMAGINE --out CARTELLA
 ```
 
 `--repo` indica un altro checkout, se gli strumenti nuovi sono ancora su un ramo a parte: deve contenere anche la correzione delle note. La corsa si può fermare e riprendere.
@@ -103,14 +105,14 @@ python scripts/prova_campagna.py testi --bracci solo_prompt_corto --base MODO --
 
 Senza modello, token stimati. I turni e la prova sulle scelte girano anche contro un server finto.
 
-Base `leggero`, senza `preview` e `ask_user_question`:
+Base `oggi`, senza `preview` e `ask_user_question`:
 
 | Modo | Prompt | Strumenti di `main` | Strumenti nuovi |
 | --- | --- | --- | --- |
-| `testi_di_oggi` | 1.641 | 3.337 | 3.002 |
-| `senza_piano` | 1.582 | 2.244 | 1.908 |
-| `corto` | 437 | 1.566 | 1.386 |
-| `corto_senza_piano` | 437 | 1.136 | 956 |
+| `testi_di_oggi` | 1.662 | 4.479 | 4.143 |
+| `senza_piano` | 1.604 | 3.385 | 3.050 |
+| `corto` | 437 | 2.209 | 2.029 |
+| `corto_senza_piano` | 437 | 1.780 | 1.600 |
 
 I testi si adattano anche al ramo degli strumenti nuovi (`claude/project-thread-2lbk78`).
 

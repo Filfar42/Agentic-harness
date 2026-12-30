@@ -79,6 +79,14 @@ def test_i_quattro_modi_cambiano_solo_i_testi():
             assert {k for k in tutti[p] if tutti[p][k] != tutti[q][k]} == chiavi, fattore
 
 
+def test_sulla_base_di_oggi_le_varianti_leggere_restano_spente():
+    """La conferma non le ha promosse: nel ramo ci sono, ma non si accendono."""
+    for b in testi_corti.bracci(leggero.BRACCI["oggi"]).values():
+        assert set(b) == {"regole", "senza", "testi"} and b["regole"] is False
+    ctx = ToolContext(workspace=".")
+    assert not ctx.sintassi_salva_riscritture and not ctx.senza_invito_a_chiudere
+
+
 def test_i_testi_di_oggi_restano_identici(fake_ollama, tmp_path, monkeypatch):
     assert testi_corti.prompt(OGGI, **MODI["testi_di_oggi"]) == OGGI
     assert testi_corti.schemi(TOOLS_SCHEMA, **MODI["testi_di_oggi"]) is TOOLS_SCHEMA
