@@ -136,9 +136,11 @@ def test_stato_eccessivo_senza_archivio_non_viene_perso_silenziosamente():
 
 def test_legacy_non_strutturato_resta_nel_fallback_anche_se_archiviato(tmp_path):
     msgs = cronologia(14)
-    be = FintoBackend("Ricorda LEGACY_PENDING_MARKER prima della consegna.")
+    be = FintoBackend()
     assert _compatta(msgs, be, tmp_path)
     assert _ultimo(msgs)["archive_path"]
+    # Un riassunto cosi' oggi viene rifiutato, ma le sessioni salvate possono averlo.
+    _ultimo(msgs).update(content="Ricorda LEGACY_PENDING_MARKER prima della consegna.", active_state="")
     _continua(msgs, 14)
     be.testo = "FATTO: nuovo lavoro"
     assert _compatta(msgs, be, tmp_path)

@@ -455,6 +455,13 @@ PROMPT_RIASSUNTO = (
 )
 
 
+FINE_TRASCRIZIONE = (
+    "\n\n[FINE DELLA TRASCRIZIONE] Non continuare il lavoro e non chiamare "
+    "strumenti. Scrivi adesso il riassunto, con le voci FATTO, SCOPERTO, "
+    "SCARTATO, APERTO, IPOTESI, VINCOLI."
+)
+
+
 def costruisci_riassunto(
     trascritto: str,
     *,
@@ -487,19 +494,23 @@ def costruisci_riassunto(
         {"role": "user", "content": trascritto},
     ]
     testo = service_text(backend, messaggi, p, should_stop=should_stop)
-    if testo or (should_stop is not None and should_stop()) or p.max_tokens >= min(
-        massimo, MAX_TOKEN_RIASSUNTO_TETTO
-    ):
+    if riassunto_strutturato(testo) or (should_stop is not None and should_stop()):
         return testo
+    pieno = min(massimo, MAX_TOKEN_RIASSUNTO_TETTO)
+    if not testo and p.max_tokens >= pieno:
+        return ""
     # Una sola ripresa, con il tetto pieno e la richiesta di stringere: una
     # risposta tagliata costava una compattazione rinviata e un prompt che
-    # continuava a crescere.
-    p = replace(p, max_tokens=min(massimo, MAX_TOKEN_RIASSUNTO_TETTO))
-    messaggi[0] = {
-        "role": "system",
-        "content": PROMPT_RIASSUNTO + "\n\nSii breve: al massimo 25 punti in tutto.",
-    }
-    return service_text(backend, messaggi, p, should_stop=should_stop)
+    # continuava a crescere. Vale anche per una risposta senza nessuna voce:
+    # il 30/12/2026 Glimmer, invece di riassumere, ha continuato il lavoro
+    # della trascrizione, e quel testo ha preso il posto di 52 messaggi.
+    messaggi = [
+        {"role": "system", "content": PROMPT_RIASSUNTO + "\n\nSii breve: al massimo 25 punti in tutto."},
+        {"role": "user", "content": trascritto + FINE_TRASCRIZIONE},
+    ]
+    testo = service_text(backend, messaggi, replace(p, max_tokens=pieno), should_stop=should_stop)
+    # Meglio il contesto pieno di una cronologia sostituita da altro.
+    return testo if riassunto_strutturato(testo) else ""
 
 
 def tetto_riassunto(trascritto: str) -> int:
