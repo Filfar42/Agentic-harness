@@ -118,10 +118,36 @@
   // del file (il percorso intero e' il titolo della riga): *cosa*, non *dove*.
   // ``frase`` e' la stessa cosa in minuscolo e in una stringa sola: e' quella
   // della striscia di attivita' del telefono ("legge tools.py").
+  const elencoFile = (voci) => [...new Set((Array.isArray(voci) ? voci : [])
+    .map((v) => String((v && v.filepath) || '')).filter(Boolean))];
+  const nomiFile = (voci) => {
+    const nomi = elencoFile(voci);
+    return nomi.length === 1 ? nomeFile(nomi[0]) : `${nomi.length} file`;
+  };
+  const percorsi = (voci) => elencoFile(voci).join('\n');
+
+  /** Una lettura o una modifica di gruppo con una voce sola si racconta come
+   *  quella singola: stessa riga, stesso estratto, stesso diff. */
+  function singola(nome, a, r) {
+    const voci = nome === 'read_files' ? a.files : nome === 'edit_files' ? a.edits : null;
+    if (!Array.isArray(voci) || voci.length !== 1 || !voci[0] || (r && r.error)) return [nome, a, r];
+    const esito = r && Array.isArray(r.files) ? r.files[0] : null;
+    return [nome === 'read_files' ? 'read_file' : 'edit_file', voci[0],
+      esito && nome === 'edit_files' ? { ...esito, replacements: esito.sostituzioni } : esito];
+  }
+
   const TOOL = {
     read_file: {
       icona: 'leggi', verbo: 'Legge', oggetto: (a) => nomeFile(a.filepath), titolo: (a) => a.filepath,
       frase: (a) => `legge ${nomeFile(a.filepath)}`,
+    },
+    read_files: {
+      icona: 'leggi', verbo: 'Legge', oggetto: (a) => nomiFile(a.files), titolo: (a) => percorsi(a.files),
+      frase: (a) => `legge ${nomiFile(a.files)}`,
+    },
+    edit_files: {
+      icona: 'modifica', verbo: 'Modifica', oggetto: (a) => nomiFile(a.edits), titolo: (a) => percorsi(a.edits),
+      frase: (a) => `modifica ${nomiFile(a.edits)}`,
     },
     write_file: {
       icona: 'scrivi', verbo: 'Scrive', oggetto: (a) => nomeFile(a.filepath), titolo: (a) => a.filepath,
@@ -177,6 +203,11 @@
     web_search: {
       icona: 'web', verbo: 'Cerca sul web', oggetto: (a) => `"${tronca(a.query, 60)}"`,
       frase: (a) => `cerca sul web "${tronca(a.query, 22)}"`,
+    },
+    web_fetch: {
+      icona: 'web', verbo: 'Legge sul web', titolo: (a) => a.url,
+      oggetto: (a) => tronca(String(a.url || '').replace(/^https?:\/\/(www\.)?/, ''), 60),
+      frase: (a) => `legge ${tronca(String(a.url || '').replace(/^https?:\/\/(www\.)?/, '').split('/')[0], 30)}`,
     },
     ask_user_question: {
       icona: 'domanda', verbo: 'Chiede', oggetto: (a) => tronca(a.question, 90),
@@ -265,10 +296,9 @@
    *  va letta come buona o cattiva notizia. La durata compare solo sopra il
    *  secondo: "0.01s" su ogni riga era rumore. Senza risultato (il tool sta
    *  ancora girando) la riga e' quella del verbo e basta. */
-  function riga(nome, args, risultato, ok, secondi) {
-    const a = argomenti(args);
+  function riga(nomeTool, args, risultato, ok, secondi) {
+    const [nome, a, r] = singola(nomeTool, argomenti(args), analizza(risultato));
     const def = TOOL[nome] || { icona: 'altro', verbo: String(nome || 'strumento'), oggetto: () => '' };
-    const r = analizza(risultato);
     const dati = {
       icona: def.icona,
       verbo: def.verbo,
@@ -310,6 +340,15 @@
         if (r.status === 'invariato') meta = 'già letto';
         else if (r.range && r.range !== 'intero file') meta = `righe ${String(r.range).replace('-', '–')}`;
         else if (r.total_lines != null) meta = plurale(Number(r.total_lines), 'riga', 'righe');
+      } else if (nome === 'read_files') {
+        const falliti = (r.files || []).filter((f) => f && f.error).length;
+        if (falliti) meta = plurale(falliti, 'non letto', 'non letti');
+      } else if (nome === 'edit_files') {
+        const parti = (Array.isArray(a.edits) ? a.edits : []).map((e) => diff(e || {}, null));
+        const piu = parti.reduce((n, d) => n + d.aggiunte, 0);
+        const meno = parti.reduce((n, d) => n + d.tolte, 0);
+        if (piu) dati.piu = `+${piu}`;
+        if (meno) dati.meno = `−${meno}`;
       } else if (nome === 'write_file') {
         const azione = r.action === 'sovrascritto' ? 'riscritto' : (r.action || 'scritto');
         meta = r.lines != null ? `${azione} · ${plurale(Number(r.lines), 'riga', 'righe')}` : azione;
@@ -383,11 +422,31 @@
    *    errore    il messaggio e il suggerimento del tool
    *    campi     chiave: valore, per tutti gli altri
    */
-  function vista(nome, args, risultato) {
-    const a = argomenti(args);
-    const r = analizza(risultato);
+  function vista(nomeTool, args, risultato) {
+    const [nome, a, r] = singola(nomeTool, argomenti(args), analizza(risultato));
     if (r && r.error) {
       return { tipo: 'errore', testa: nome, testo: String(r.error), suggerimento: r.hint ? String(r.hint) : '' };
+    }
+    if (nome === 'read_files' && r && Array.isArray(r.files)) {
+      const righe = [];
+      r.files.forEach((f, i) => {
+        const v = vista('read_file', (a.files || [])[i] || {}, f);
+        righe.push({ n: '', t: v.tipo === 'errore' ? `${f.filepath || ''}: ${v.testo}` : v.testa, nota: true });
+        if (v.tipo === 'estratto') righe.push(...v.righe);
+      });
+      return {
+        tipo: 'estratto', testa: nomiFile(a.files), righe: righe.slice(0, MAX_RIGHE),
+        nota: righe.length > MAX_RIGHE ? `altre ${righe.length - MAX_RIGHE} righe nel JSON grezzo` : '',
+      };
+    }
+    if (nome === 'edit_files' && Array.isArray(a.edits)) {
+      const righe = [];
+      for (const e of a.edits) {
+        righe.push({ n: '', segno: ' ', t: `── ${(e && e.filepath) || ''}` });
+        righe.push(...diff(e || {}, null).righe);
+      }
+      const avvisi = ((r && r.files) || []).map(avvisoSintassi).filter(Boolean);
+      return { tipo: 'diff', testa: nomiFile(a.edits), righe: righe.slice(0, MAX_RIGHE), nota: avvisi.join(' · ') };
     }
     if (nome === 'read_file' && r) {
       if (r.status === 'invariato') return { tipo: 'campi', testa: r.filepath || a.filepath || '', righe: [{ k: 'nota', v: String(r.note || 'già letto') }] };

@@ -148,7 +148,8 @@ EFFETTI: dict[str, Effetto] = {
 # I tool che non toccano il workspace. Stato dell'harness (piano, note,
 # memoria globale) o sola lettura: il diario e l'ombra non servono.
 SENZA_EFFETTI = frozenset({
-    "list_files", "read_file", "read_files", "search_files", "simboli", "web_search", "wiki_search",
+    "list_files", "read_file", "read_files", "search_files", "simboli", "web_search", "web_fetch",
+    "wiki_search",
     "esplora", "manage_plan", "manage_notes", "manage_memory",
 })
 
@@ -305,7 +306,7 @@ def _esito_orfano(call: dict[str, Any], record: dict[str, Any] | None, workspace
             "retryable": False,
             "hint": (
                 "Non si sa se e' stata eseguita. Se aveva un effetto, controlla lo "
-                "stato (read_file, git status) prima di ripeterla."
+                "stato (read_files, git status) prima di ripeterla."
             ),
         }
     else:
@@ -331,7 +332,7 @@ def _esito_orfano(call: dict[str, Any], record: dict[str, Any] | None, workspace
             else:
                 corpo["effetto"] = "avvenuto: il file e' cambiato dopo la chiamata"
                 corpo["hint"] = (
-                    "Rileggi il file con read_file prima di rifare la modifica: "
+                    "Rileggi il file con read_files prima di rifare la modifica: "
                     "potrebbe essere gia' applicata."
                 )
         elif impronte:

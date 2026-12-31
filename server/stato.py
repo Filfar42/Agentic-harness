@@ -61,6 +61,7 @@ from core.tools import (
     SCULTA_TOOLS_LEAN,
     TOOLS_SCHEMA,
     TOOLS_SCHEMA_LEAN,
+    con_immagini,
     WEB_SEARCH_TOOLS,
     WEB_SEARCH_TOOLS_LEAN,
     WIKI_SEARCH_TOOL,
@@ -89,6 +90,12 @@ class AppState:
     corrente" lato server: e' il client a dire su quale sta lavorando. Cosi'
     un turno in corso su A non viene disturbato se la UI passa a guardare B.
     """
+
+    # Prima che ``__init__`` abbia finito (o in uno stato montato a meta') la
+    # risposta sulle capability e' quella prudente, non un errore.
+    _lock = threading.RLock()
+    _backend: Any = None
+    _vision: tuple[tuple[Any, ...], bool] | None = None
 
     def __init__(self) -> None:
         # Default con sopra le scelte dell'ultimo avvio. Il system prompt entra
@@ -663,7 +670,7 @@ class AppState:
 
     def vision_enabled(self) -> bool:
         """Il modello in uso legge le immagini? Rilevato, non configurato."""
-        key = (self.settings["api_base"], self.settings["model_name"])
+        key = (self.settings.get("api_base"), self.settings.get("model_name"))
         if self._vision is not None and self._vision[0] == key:
             return self._vision[1]
         backend = self._backend_se_gia_pronto()
@@ -674,7 +681,9 @@ class AppState:
             if hasattr(backend, "supports_vision")
             else None
         )
-        if detected is not None:
+        # llama-server e Basalt lo decidono all'avvio, non per modello: la
+        # risposta non si ricorda qui, ``props`` ha gia' la sua scadenza.
+        if detected is not None and not hasattr(backend, "props"):
             self._vision = (key, bool(detected))
         return bool(detected)
 
@@ -721,6 +730,9 @@ class AppState:
             # Il lavoratore: solo nel profilo capace, dove il modello regge
             # un compito delegato senza le reti del guidato.
             base = base + (LAVORATORE_TOOLS_LEAN if snello else LAVORATORE_TOOLS)
+        if self.vision_enabled():
+            # Senza la vista ``schermata`` potrebbe solo fallire: non si mostra.
+            base = con_immagini(base)
         if not web_search:
             # Goccia "Ricerca online" spenta -> web_search non esiste per il
             # modello: nessuno schema, nessun token pagato per un tool che non
@@ -831,6 +843,7 @@ class AppState:
             # campo la guardia del tool rifiutava ogni chiamata anche col
             # flag vero (bug della sessione 20260822_211656_cdda).
             web_search_enabled=bool(web_search),
+            vede_immagini=self.vision_enabled(),
             sculta_cmd=sculta_mod.comando(self.settings),
             memories=self.memories,
             touched_files=self.touched(session_id),

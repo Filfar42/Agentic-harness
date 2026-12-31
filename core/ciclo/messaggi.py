@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from ..config import Budgets
@@ -18,6 +19,8 @@ from ..evidenze import mostra_registro
 from ..context import compact_result
 from ..jsonsafe import JsonBoundaryError, loads_object
 from ..textutils import estimate_tokens, estrai_think, strip_think
+from ..strumenti import immagini as immagini_mod
+from ..strumenti.argomenti import normalizza_argomenti
 from ..strumenti.nomi import ASK_USER_TOOL
 
 
@@ -41,6 +44,7 @@ def _compact_tool_result(
 _ARGOMENTI_PESANTI = {
     "write_file": ("content",),
     "edit_file": ("old_string", "new_string"),
+    "edit_files": ("old_string", "new_string"),
     # Gli script inline (``python3 - <<'EOF' ... EOF``): nei log del 25/09 il
     # 34,9% degli argomenti inviati era ``run_command.command``, la voce piu'
     # grossa dopo i corpi dei file -- e la potatura non la toccava. Si tiene la
@@ -53,6 +57,15 @@ _ARGOMENTI_PESANTI = {
 # Sotto questa lunghezza un corpo non si pota: il risparmio non ripaga la
 # riscrittura del messaggio, che fa divergere il prefisso.
 MIN_CORPO_DA_POTARE = 400
+
+
+def _corpi(
+    nome: str, args: dict[str, Any], chiavi: tuple[str, ...]
+) -> list[tuple[dict[str, Any], str]]:
+    """Dove stanno i corpi: negli argomenti, o in ogni voce di ``edits``."""
+    voci = args.get("edits") if nome == "edit_files" else [args]
+    return [(v, k) for v in (voci if isinstance(voci, list) else ())
+            if isinstance(v, dict) for k in chiavi]
 
 
 def _prune_tool_call(call: dict[str, Any]) -> dict[str, Any]:
@@ -81,8 +94,8 @@ def _prune_tool_call(call: dict[str, Any]) -> dict[str, Any]:
         return call
 
     potato = False
-    for chiave in chiavi:
-        corpo = args.get(chiave)
+    for voce, chiave in _corpi(nome, args, chiavi):
+        corpo = voce.get(chiave)
         if not isinstance(corpo, str) or len(corpo) < MIN_CORPO_DA_POTARE:
             # Sotto la soglia il risparmio non ripaga la riscrittura del
             # messaggio, che fa divergere il prefisso e costa un prompt eval.
@@ -90,14 +103,14 @@ def _prune_tool_call(call: dict[str, Any]) -> dict[str, Any]:
         righe = corpo.count("\n") + 1
         if nome in ("run_command", "script"):
             prima = corpo.split("\n", 1)[0][:160]
-            args[chiave] = (
+            voce[chiave] = (
                 f"{prima} <omesso: script di {righe} righe, {len(corpo)} caratteri, "
                 "gia' eseguito: l'esito e' nel risultato di questa chiamata.>"
             )
         else:
-            args[chiave] = (
+            voce[chiave] = (
                 f"<omesso: {righe} righe, {len(corpo)} caratteri di una modifica "
-                "eseguita. read_file restituisce la versione attuale del file, "
+                "eseguita. read_files restituisce la versione attuale del file, "
                 "che puo' differire da questo contenuto storico.>"
             )
         potato = True
@@ -113,7 +126,8 @@ def _prune_tool_call(call: dict[str, Any]) -> dict[str, Any]:
 def _costo_argomenti_pesanti(call: dict[str, Any]) -> int:
     """Token dei corpi che ``_prune_tool_call`` toglierebbe da questa chiamata."""
     fn = call.get("function") or {}
-    chiavi = _ARGOMENTI_PESANTI.get(str(fn.get("name") or ""))
+    nome = str(fn.get("name") or "")
+    chiavi = _ARGOMENTI_PESANTI.get(nome)
     if not chiavi:
         return 0
     try:
@@ -124,7 +138,7 @@ def _costo_argomenti_pesanti(call: dict[str, Any]) -> int:
         return 0
     return sum(
         estimate_tokens(corpo)
-        for corpo in (args.get(k) for k in chiavi)
+        for corpo in (voce.get(k) for voce, k in _corpi(nome, args, chiavi))
         if isinstance(corpo, str) and len(corpo) >= MIN_CORPO_DA_POTARE
     )
 
@@ -228,6 +242,24 @@ def zona_integrale(
 QUOTA_LETTURE_TENUTE = 0.75
 
 
+def _letture_nuove(nome: str, args: dict[str, Any], contenuto: str) -> list[dict[str, Any]]:
+    """Le voci di una lettura che portano davvero il file nel contesto: un
+    ``invariato`` rinvia a una copia precedente e non la sostituisce."""
+    if nome == "read_file":
+        return [] if '"invariato"' in contenuto else [args]
+    voci = normalizza_argomenti(nome, args).get("files")
+    voci = voci if isinstance(voci, list) else []
+    if '"invariato"' in contenuto or '"error"' in contenuto:
+        try:
+            esiti = json.loads(contenuto).get("files") or []
+        except (ValueError, AttributeError):
+            esiti = []
+        if len(esiti) == len(voci):
+            voci = [v for v, e in zip(voci, esiti, strict=True) if isinstance(e, dict)
+                    and e.get("status") != "invariato" and "error" not in e]
+    return [v for v in voci if isinstance(v, dict)]
+
+
 def _operazioni_sui_file(
     ui_messages: Sequence[dict[str, Any]],
 ) -> dict[int, tuple[str, frozenset[str]]]:
@@ -260,16 +292,12 @@ def _operazioni_sui_file(
         nome, args = chiamate.get(str(msg.get("tool_call_id") or ""), ("", {}))
         contenuto = str(msg.get("content") or "")
         if nome in ("read_file", "read_files"):
-            if '"invariato"' in contenuto and nome == "read_file":
-                continue
-            voci = [args] if nome == "read_file" else [
-                v for v in args.get("files") or [] if isinstance(v, dict)
-            ]
+            voci = _letture_nuove(nome, args, contenuto)
             file = frozenset(norm(v.get("filepath")) for v in voci if v.get("filepath"))
             if file:
                 esito[pos] = ("lettura", file)
         elif nome in ("write_file", "edit_file", "edit_files") and _esito_del_tool(contenuto):
-            voci = args.get("edits") if nome == "edit_files" else [args]
+            voci = normalizza_argomenti(nome, args).get("edits") if nome == "edit_files" else [args]
             file = frozenset(
                 norm(v.get("filepath")) for v in voci or [] if isinstance(v, dict)
                 and v.get("filepath")
@@ -330,46 +358,89 @@ def copie_superate(
         return set()
     esiti = {str(m.get("tool_call_id") or ""): (i, m) for i, m in enumerate(ui_messages)
              if m.get("role") == "tool"}
-    letture: list[tuple[int, str, bool]] = []      # (pos esito, file, intera)
-    eventi: list[tuple[int, str, str, bool]] = []  # (pos esito, file, tool, intera)
+    # Per esito: i file con la loro lettura intera o parziale. Una lettura di
+    # piu' file e' superata solo quando lo sono tutti: si compatta il messaggio.
+    letture: dict[int, list[tuple[str, bool]]] = {}
+    eventi: list[tuple[int, str, bool]] = []  # (pos esito, file, sostituisce tutto)
     for m in ui_messages:
         if m.get("role") != "assistant":
             continue
         for call in m.get("tool_calls") or []:
             fn = call.get("function") or {}
             nome = str(fn.get("name") or "")
-            if nome not in ("read_file", "write_file", "edit_file"):
+            if nome not in ("read_file", "read_files", "write_file", "edit_file", "edit_files"):
                 continue
             trovato = esiti.get(str(call.get("id") or ""))
             if trovato is None:
                 continue
             pos, esito = trovato
-            if esito.get("ok") is False or not _esito_del_tool(str(esito.get("content") or "")):
+            contenuto = str(esito.get("content") or "")
+            if esito.get("ok") is False or not _esito_del_tool(contenuto):
                 continue
             try:
                 args = json.loads(fn.get("arguments") or "{}")
             except (TypeError, ValueError):
                 continue
-            if not isinstance(args, dict) or not args.get("filepath"):
+            if not isinstance(args, dict):
                 continue
-            fp = str(args["filepath"]).replace("\\", "/").lstrip("./")
-            intera = not (args.get("start_line") or args.get("end_line"))
-            if nome == "read_file" and '"invariato"' in str(esito.get("content")):
-                # Il rinvio alla copia precedente non la sostituisce.
-                continue
-            eventi.append((pos, fp, nome, intera))
-            if nome == "read_file" and pos in zona:
-                letture.append((pos, fp, intera))
+            lettura = nome.startswith("read_")
+            if lettura:
+                voci = _letture_nuove(nome, args, contenuto)
+            elif nome == "edit_files":
+                voci = normalizza_argomenti(nome, args).get("edits") or []
+            else:
+                voci = [args]
+            for voce in voci:
+                if not isinstance(voce, dict) or not voce.get("filepath"):
+                    continue
+                fp = str(voce["filepath"]).replace("\\", "/").lstrip("./")
+                intera = not (voce.get("start_line") or voce.get("end_line"))
+                eventi.append((pos, fp, intera or not lettura))
+                if lettura and pos in zona:
+                    letture.setdefault(pos, []).append((fp, intera))
     superate: set[int] = set()
-    for pos, fp, intera in letture:
-        for pos_e, fp_e, nome_e, intera_e in eventi:
-            if not (pos < pos_e <= fino_a) or fp_e != fp:
-                continue
+    for pos, file in letture.items():
+        if all(
             # Una lettura parziale dopo non supera una lettura intera prima.
-            if nome_e != "read_file" or intera_e or not intera:
-                superate.add(pos)
-                break
+            any(pos < pos_e <= fino_a and fp_e == fp and (tutto or not intera)
+                for pos_e, fp_e, tutto in eventi)
+            for fp, intera in file
+        ):
+            superate.add(pos)
     return superate
+
+
+# Immagini aperte dai tool: se ne tengono fra 4 e 7. Un tetto fisso a 4
+# toglierebbe la piu' vecchia a ogni immagine nuova, cioe' riscriverebbe un
+# messaggio in mezzo alla cronologia (e il KV cache) ogni volta; a blocchi
+# succede una volta ogni quattro.
+IMMAGINI_DEI_TOOL = 4
+
+
+def _immagini_dei_tool(
+    ui_messages: Sequence[dict[str, Any]], posizioni: Sequence[int],
+    base: str | Path | None,
+) -> dict[int, list[str]]:
+    """Le immagini da allegare a ogni risultato di tool ancora integrale.
+
+    Un risultato con piu' immagini le porta tutte o nessuna: il suo testo le
+    dichiara allegate insieme.
+    """
+    if base is None:
+        return {}
+    citate = [
+        (pos, rif) for pos in posizioni for rif in immagini_mod.riferimenti(ui_messages[pos])
+    ]
+    fuori = max(0, len(citate) // IMMAGINI_DEI_TOOL - 1) * IMMAGINI_DEI_TOOL
+    escluse = {pos for pos, _ in citate[:fuori]} - {pos for pos, _ in citate[fuori:]}
+    esito: dict[int, list[str]] = {}
+    for pos, rif in citate:
+        if pos in escluse:
+            continue
+        immagine = immagini_mod.carica(base, rif)
+        if immagine:
+            esito.setdefault(pos, []).append(immagine)
+    return esito
 
 
 def build_api_messages(
@@ -392,6 +463,7 @@ def build_api_messages(
     avanzamento_block: str = "",
     nota_comunicazione: bool = True,
     rendi_pensiero: bool = False,
+    immagini_da: str | Path | None = None,
 ) -> list[dict[str, Any]]:
     """Costruisce l'array da inviare al modello a partire dal log della UI.
 
@@ -408,6 +480,9 @@ def build_api_messages(
     ``rendi_pensiero`` rimette nel campo ``reasoning_content`` il ragionamento
     dei passi del turno in corso, cioe' dopo l'ultimo messaggio visibile
     dell'utente. Quello dei turni gia' chiusi resta fuori.
+
+    ``immagini_da`` e' il workspace da cui allegare le immagini aperte dai tool
+    (vedi ``core/strumenti/immagini.py``); ``None`` se il modello non le vede.
     """
     budgets = budgets or Budgets()
     api: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}]
@@ -474,6 +549,8 @@ def build_api_messages(
         (i for i, m in enumerate(ui_messages)
          if m.get("role") == "user" and not m.get("hidden")), default=0,
     )
+    da_allegare = _immagini_dei_tool(ui_messages, sorted(recent_tools), immagini_da)
+
     for idx, msg in enumerate(ui_messages):
         role = msg.get("role")
 
@@ -526,6 +603,14 @@ def build_api_messages(
                 api.append(entry)
 
         elif role == "tool":
+            contenuto = str(msg.get("content", ""))
+            allegate = da_allegare.get(idx, [])
+            if not allegate and immagini_mod.ALLEGATA in contenuto and (
+                msg.get("name") in immagini_mod.TOOL_CON_IMMAGINI
+            ):
+                contenuto = contenuto.replace(
+                    immagini_mod.ALLEGATA, immagini_mod.NON_ALLEGATA
+                )
             api.append(
                 {
                     "role": "tool",
@@ -534,13 +619,14 @@ def build_api_messages(
                     # Una risposta umana e' un requisito, anche quando viaggia
                     # come risultato di ask_user_question. Non la riduciamo
                     # insieme ai log dei tool quando diventa meno recente.
-                    "content": str(msg.get("content", ""))
+                    "content": contenuto
                     if msg.get("answered") and msg.get("name") == ASK_USER_TOOL
                     else _compact_tool_result(
-                        str(msg.get("content", "")),
+                        contenuto,
                         full=idx in recent_tools,
                         budgets=budgets,
                     ),
+                    **({"images": allegate} if allegate else {}),
                 }
             )
 

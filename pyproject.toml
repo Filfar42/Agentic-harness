@@ -13,6 +13,8 @@ dependencies = [
     # Upload degli allegati: FastAPI ne ha bisogno per i form multipart.
     "python-multipart>=0.0.9",
     "qrcode>=8.2,<9",
+    # Ricerca online senza chiavi: piu' motori, cosi' un rifiuto non la ferma.
+    "ddgs>=9.16,<10",
 ]
 
 [project.optional-dependencies]

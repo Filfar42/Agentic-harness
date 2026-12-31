@@ -192,7 +192,7 @@ def test_l_esploratore_non_puo_scrivere_ne_eseguire():
     """Un sotto-turno che scrive e' un agente autonomo, e su un 27B sarebbe
     lavoro fatto in un contesto che nessuno ha rivisto."""
     nomi = {t["function"]["name"] for t in delega_mod.schema_ridotto(TOOLS_SCHEMA)}
-    assert nomi == {"list_files", "read_file", "search_files"}
+    assert nomi == {"list_files", "read_files", "search_files"}
     assert "run_command" not in nomi and "write_file" not in nomi
 
 

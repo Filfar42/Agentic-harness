@@ -546,3 +546,28 @@ def test_i_pezzi_di_app_js_si_caricano_prima_di_lui() -> None:
     assert {"prontezza.js", "anteprima.js"} <= set(nomi[:-1])
     for p in script_della_pagina():
         assert p.is_file(), p
+
+
+def test_un_gruppo_di_un_file_si_racconta_come_la_chiamata_singola(js) -> None:
+    voce = {"filepath": "core/a.py", "start_line": 3, "end_line": 4}
+    esito = {"filepath": "core/a.py", "range": "3-4", "total_lines": 9, "content": "x\ny"}
+    assert riga(js, "read_files", {"files": [voce]}, {"files": [esito]}) == riga(
+        js, "read_file", voce, esito)
+    modifica = {"filepath": "a.py", "old_string": "x", "new_string": "y\nz"}
+    d = riga(js, "edit_files", {"edits": [modifica]},
+             {"status": "ok", "files": [{"filepath": "a.py", "sostituzioni": 1}]})
+    assert (d["verbo"], d["oggetto"], d["piu"], d["meno"]) == ("Modifica", "a.py", "+2", "\u22121")
+
+
+def test_un_gruppo_di_piu_file_li_conta_e_li_mostra_tutti(js) -> None:
+    args = {"files": [{"filepath": "a.py"}, {"filepath": "b.py"}]}
+    esito = {"files": [{"filepath": "a.py", "range": "intero file", "content": "uno"},
+                       {"filepath": "b.py", "error": "non esiste"}]}
+    d = riga(js, "read_files", args, esito)
+    assert (d["oggetto"], d["meta"]) == ("2 file", "1 non letto")
+    v = valuta(js, f'Passi.vista("read_files", {json.dumps(args)}, {json.dumps(esito)})')
+    testi = [r["t"] for r in v["righe"]]
+    assert "uno" in testi and "b.py: non esiste" in testi
+    v = valuta(js, 'Passi.vista("edit_files", {"edits": [{"filepath": "a.py", "old_string": "x",'
+                   ' "new_string": "y"}, {"filepath": "b.py", "old_string": "k", "new_string": ""}]}, {})')
+    assert [r["t"] for r in v["righe"] if r["segno"] == "-"] == ["x", "k"]

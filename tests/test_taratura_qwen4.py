@@ -133,7 +133,7 @@ def test_il_prompt_non_promette_una_continuazione_che_llama_cpp_non_fa():
 
 
 def test_il_prompt_dice_che_piu_edit_sullo_stesso_file_stanno_in_un_passo():
-    assert "edit_file sullo\nstesso file" in sp.PROTOCOLLO
+    assert "una sola edit_files" in sp.PROTOCOLLO
     assert "in ordine" in sp.PROTOCOLLO
 
 

@@ -167,6 +167,23 @@ def strip_think(text: str | None) -> str:
     return _ANY_THINK_RE.sub("", text).strip()
 
 
+def estrai_think(text: str | None) -> str:
+    """Il contrario di ``strip_think``: solo i blocchi di pensiero, senza i tag.
+
+    Serve alla variante di prova ``rendi_pensiero`` (``core/ciclo/messaggi.py``),
+    che di serie e' spenta.
+    """
+    if not text:
+        return ""
+    pezzi = []
+    for m in _ANY_THINK_RE.finditer(text):
+        corpo = re.sub(r"^<[^>]*>", "", m.group(0))
+        corpo = re.sub(r"</[^>]*>$", "", corpo).strip()
+        if corpo:
+            pezzi.append(corpo)
+    return "\n\n".join(pezzi)
+
+
 # Involucri del template Qwen che il modello a volte scrive **da solo** nel
 # canale testuale invece di lasciarli generare al runtime. Vanno rimossi:
 # sono rumore per l'utente e, nel caso di <tool_response>, sono un risultato

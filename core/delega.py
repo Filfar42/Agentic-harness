@@ -74,7 +74,7 @@ MAX_TOKEN_CHIUSURA = 700
 # I soli tool che il figlio riceve. Niente scrittura, niente run_command
 # (che scrive eccome), niente piano, niente domande all'utente: il figlio non
 # ha con chi parlare.
-TOOL_DELEGA = ("list_files", "read_file", "search_files")
+TOOL_DELEGA = ("list_files", "read_file", "read_files", "search_files")
 
 # --- economia del sotto-turno -----------------------------------------------
 #
@@ -196,7 +196,7 @@ Ogni lettura ti arriva **troncata ai primi {MAX_LETTURA_FIGLIO} caratteri** e le
 ricerche a {MAX_MATCHES_FIGLIO} corrispondenze: non sono un difetto, sono il tuo \
 budget -- sei passi cosi' stretti ci stanno tutti nella finestra, con margine per \
 la risposta finale. Non rileggere lo stesso file sperando nel resto: punta dritto \
-con search_files su nomi di simboli o pattern precisi, poi read_file solo sul \
+con search_files su nomi di simboli o pattern precisi, poi read_files solo sul \
 file che hai davvero identificato.
 
 Chi ti ha chiamato non vedra' niente di quello che leggi: vedra' **solo la tua \
@@ -446,9 +446,11 @@ def esegui(
 
     letti = sorted(
         {
-            (m.get("args") or {}).get("filepath", "")
+            str(voce.get("filepath") or "")
             for m in messaggi
-            if m.get("role") == "tool" and m.get("name") == "read_file"
+            if m.get("role") == "tool" and m.get("name") in ("read_file", "read_files")
+            for voce in ((m.get("args") or {}).get("files") or [m.get("args") or {}])
+            if isinstance(voce, dict)
         }
         - {""}
     )

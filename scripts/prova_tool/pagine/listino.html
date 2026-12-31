@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><title>Listino</title><style>
+:root { --carta: #ffffff; --fondo: #1f4e79; --testo: #22303c; --accento: #1f4e79; }
+body { margin: 0; font: 16px sans-serif; color: var(--testo); background: #eef1f4; }
+header { background: var(--fondo); color: var(--carta); padding: 24px 40px; }
+.griglia { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 40px; }
+.piano { background: var(--carta); padding: 24px; border-radius: 8px; }
+.piano .prezzo { font-size: 30px; font-weight: bold; color: var(--accento); }
+.piano.consigliato { background: var(--fondo); color: var(--carta); }
+.piano ul { padding-left: 18px; }
+footer { padding: 0 40px 30px; }
+</style></head><body>
+<header><h1>Piani e prezzi</h1></header>
+<section class="griglia">
+<article class="piano"><h2>Base</h2><p class="prezzo" id="p1">9 euro</p><ul><li>1 utente</li><li>5 GB</li></ul></article>
+<article class="piano consigliato"><h2>Studio</h2><p class="prezzo" id="p2">24 euro</p><ul><li>5 utenti</li><li>50 GB</li></ul></article>
+<article class="piano"><h2>Azienda</h2><p class="prezzo" id="p3">79 euro</p><ul><li>25 utenti</li><li>500 GB</li></ul></article>
+</section><footer id="nota">Prezzi al mese, IVA esclusa.</footer>
+</body></html>

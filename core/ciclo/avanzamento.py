@@ -140,7 +140,7 @@ _OPZIONI_DI_FERMATA = frozenset({"-x", "--exitfirst"})
 
 # Tool di contabilita': registrano lo stato del lavoro, non lo fanno avanzare.
 CONTABILITA = frozenset({"manage_plan", "manage_notes", "manage_memory"})
-_ESTERNI = frozenset({"esplora", "web_search", "wiki_search", "preview", "processo"})
+_ESTERNI = frozenset({"esplora", "web_search", "web_fetch", "wiki_search", "preview", "processo"})
 _CONOSCIUTI = frozenset({
     "write_file", "edit_file", "edit_files", "read_file", "read_files", "search_files",
     "list_files", "run_command", "script", "simboli", "lavoratore",

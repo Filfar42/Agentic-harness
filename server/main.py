@@ -309,6 +309,7 @@ def contesto_usato(session_id: str) -> int:
         messages,
         system_prompt=prompt,
         env_header=header,
+        immagini_da=STATE.settings["workspace_dir"] if STATE.vision_enabled() else None,
     )
     usato = estimate_messages_tokens(api_messages) + STATE.tool_schema_tokens()
     sessione["_contesto_memo"] = (chiave, usato)
@@ -468,7 +469,6 @@ def start_turn(
     turn_state.settings = copy.deepcopy(STATE.settings)
     turn_state.settings["workspace_dir"] = STATE.workspace_di(session_id) or STATE.settings["workspace_dir"]
     STATE.session(session_id)["model_name"] = turn_state.settings["model_name"]
-    images, esclusi = turn_state.turn_images(session_id)
 
     def deliver(runner: TurnRunner, item: dict[str, str]) -> None:
         # Unico scrittore della cronologia. La conferma segue il salvataggio.
@@ -493,25 +493,30 @@ def start_turn(
         terminal_frame = sse("done", {"reason": "error"})
         runner.emit(sse("start", {"session_id": session_id, "turn_id": runner.inbox.turn_id,
                                   "t": ora_del_server()}))
-        # Gli allegati che non sono entrati in contesto si dicono, e si dicono
-        # PRIMA che il modello parli.
-        #
-        # ``load_images_b64`` calcolava gia' questa lista e il suo docstring
-        # dice perche' ("l'utente deve sapere che non sono in contesto"),
-        # ``turn_images`` la propagava, e la UI ha da sempre il commento che
-        # promette l'avviso ("immagini entrate in contesto, allegati esclusi").
-        # Mancava solo chi lo mandasse: la variabile veniva spacchettata e
-        # buttata. Si allegavano quattro immagini, una pesava troppo, il
-        # modello ne riceveva tre e rispondeva come se fossero tutte.
-        if esclusi:
-            runner.emit(sse("note", {"message":
-                f"Non sono entrati in contesto ({len(esclusi)}): "
-                + ", ".join(esclusi)
-                + f". Il tetto e' {MAX_IMAGES_IN_CONTEXT} immagini per "
-                f"turno e {MAX_IMAGE_BYTES // (1024 * 1024)} MB "
-                "ciascuna; anche un file illeggibile finisce qui."
-            }))
         try:
+            # Prima il backend, poi le immagini: se il modello le legge lo dice
+            # il server, e al primo turno dopo l'avvio nessuno gliel'ha ancora
+            # chiesto. Prima qui la risposta era "no" e gli allegati sparivano.
+            turn_state.backend()
+            images, esclusi = turn_state.turn_images(session_id)
+            # Gli allegati che non sono entrati in contesto si dicono, e si dicono
+            # PRIMA che il modello parli.
+            #
+            # ``load_images_b64`` calcolava gia' questa lista e il suo docstring
+            # dice perche' ("l'utente deve sapere che non sono in contesto"),
+            # ``turn_images`` la propagava, e la UI ha da sempre il commento che
+            # promette l'avviso ("immagini entrate in contesto, allegati esclusi").
+            # Mancava solo chi lo mandasse: la variabile veniva spacchettata e
+            # buttata. Si allegavano quattro immagini, una pesava troppo, il
+            # modello ne riceveva tre e rispondeva come se fossero tutte.
+            if esclusi:
+                runner.emit(sse("note", {"message":
+                    f"Non sono entrati in contesto ({len(esclusi)}): "
+                    + ", ".join(esclusi)
+                    + f". Il tetto e' {MAX_IMAGES_IN_CONTEXT} immagini per "
+                    f"turno e {MAX_IMAGE_BYTES // (1024 * 1024)} MB "
+                    "ciascuna; anche un file illeggibile finisce qui."
+                }))
             # Il livello della goccia e' un override puntuale: sostituisce
             # ``native_think`` per questo turno soltanto, senza toccare le
             # impostazioni, che restano quelle salvate.

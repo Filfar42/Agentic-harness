@@ -1,7 +1,7 @@
 """Le gocce dei file a fine ciclo: rotta di sistema e regola di derivazione.
 
 La lista dei file toccati la ricava la UI dai risultati dei tool (vedi
-``fileTocca`` in web/app.js): qui si controlla il lato server della
+``fileToccati`` in web/app.js): qui si controlla il lato server della
 scorciatoia -- l'apertura del file manager -- e che la regola in JavaScript
 esista in un solo posto, dato che deve valere sia in diretta sia alla
 riapertura di una sessione salvata.
@@ -124,7 +124,7 @@ def test_regola_dei_file_in_un_solo_posto():
     cambio di formato dei risultati di write_file.
     """
     app_js = (WEB / "app.js").read_text(encoding="utf-8")
-    assert app_js.count("function fileTocca(") == 1
+    assert app_js.count("function fileToccati(") == 1
     # Nessun modulo di ``core`` la ridefinisce, dovunque finisca il codice
     # dopo uno spezzamento dei file.
     import importlib

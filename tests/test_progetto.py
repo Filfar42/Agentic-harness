@@ -188,7 +188,7 @@ def _run_turn_che_risponde(risposta: str, spioni: dict):
 
 def test_schema_ridotto_espone_solo_lettura():
     nomi = [t["function"]["name"] for t in wiki_search.schema_ridotto(TOOLS_SCHEMA)]
-    assert nomi == ["list_files", "read_file", "search_files"]
+    assert nomi == ["list_files", "read_files", "search_files"]
 
 
 def test_cerca_nella_wiki_gira_sul_progetto_e_cita_le_fonti(tmp_path):
@@ -217,7 +217,7 @@ def test_cerca_nella_wiki_gira_sul_progetto_e_cita_le_fonti(tmp_path):
     compito = spioni["messaggi"][0]["content"]
     assert "stato_della_wiki" in compito and "Memex" in compito
     assert spioni["params"].think is False
-    assert spioni["nomi_tool"] == ["list_files", "read_file", "search_files"]
+    assert spioni["nomi_tool"] == ["list_files", "read_files", "search_files"]
     assert spioni["ctx"].tool_consentiti == frozenset(wiki_search.TOOL_CERCA)
     assert not spioni["ctx"].puo_usare("write_file")
     assert spioni["ctx"].on_delega is None and spioni["ctx"].on_wiki_search is None
