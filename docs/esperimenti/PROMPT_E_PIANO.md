@@ -60,7 +60,7 @@ I turni interi non hanno `preview` e `ask_user_question`, che servono a una pers
 
 ## La base
 
-Si parte dal codice che esce dalle prove precedenti: il modo `oggi` della conferma (`--base oggi`), salvo una scelta diversa di Filfar, con gli strumenti nuovi e il riassunto nuovo se sono passati. Prima della prima corsa si scrive qui sotto il commit e si congelano i testi. Dopo non si toccano più.
+Fissata il 31 dicembre 2026 alle 3 circa, prima di qualunque corsa: commit `c066bee`, cioè `main` `f13f3de` (riassunto corretto, soglia 98.304, via distillazione e archivio), il ramo dei tool `00b151d` (uno per leggere, uno per modificare, web; senza immagini, perché Basalt gira senza visione) e la correzione delle note. Modo `oggi` della conferma: né l'harness leggero né l'assenza dell'invito a chiudere sono passati. Revisore: Glimmer. I test del progetto passano, 2.351. Dopo `c066bee` cambiano solo questo documento e lo script che corre tutto in fila. **I testi sono congelati**, salvo quanto previsto se le scelte non passano.
 
 - **Compiti:** i 12 della conferma, turni interi, un turno per modo, a rotazione. 48 turni.
 - **Durata:** circa 8 ore e mezza (i 12 turni `oggi` della conferma sono durati 2 ore e 7 minuti), fra 7 e 12, con un tetto di un'ora per turno, più i 15 minuti delle scelte. Altre 2-3 ore solo se «testi corti» non passa. Non serve riavviare Basalt.
@@ -91,6 +91,9 @@ Ogni fattore ha 24 coppie. Per coppia si confronta la quota di casi nascosti fal
 ## Comandi
 
 ```
+# tutto in fila, staccato dalla sessione: scelte, poi i 48 turni se passano
+python scripts/corri_testi.py --api http://10.0.48.135:8090 --image IMMAGINE --out CARTELLA
+# gli stessi passi uno alla volta
 python scripts/prova_scelte.py --base oggi --api http://10.0.48.135:8090 --out CARTELLA/scelte
 python scripts/prova_campagna.py testi --a-secco --base oggi --out CARTELLA
 python scripts/prova_campagna.py testi --base oggi --api http://10.0.48.135:8090 --image IMMAGINE --out CARTELLA

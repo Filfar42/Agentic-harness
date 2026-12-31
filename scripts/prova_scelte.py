@@ -117,8 +117,9 @@ def chiedi(state: Any, messaggi: list[dict[str, Any]], schema: list[dict[str, An
             "secondi": round(time.perf_counter() - inizio, 1)}
 
 
-def riepilogo(out: Path) -> None:
-    giuste = {v: g for v, _, g in VOCI}
+def riepilogo(out: Path) -> bool:
+    """Stampa i conti e dice se i testi corti passano il criterio del protocollo."""
+    giuste, conti = {v: g for v, _, g in VOCI}, {}
     for modo in MODI:
         r = {f.name.split(".")[0]: json.loads(f.read_text(encoding="utf-8")) for f in sorted(out.glob(f"*.{modo}.json"))}
         r = {k: x for k, x in r.items() if not x["errore"]}
@@ -126,10 +127,13 @@ def riepilogo(out: Path) -> None:
         for k, x in r.items():
             if not bene[k] or x["rifiutate"]:
                 print(f"{modo:14} {k:12} {'giusta' if bene[k] else 'SBAGLIATA'} {[n for n, _ in x['chiamate']]} {x['rifiutate'] or ''}")
+        conti[modo] = (len(r), sum(bene.values()), sum(bool(x["rifiutate"]) for x in r.values()))
         if r:
             pesi = [x["prompt_tokens"] for x in r.values() if x["prompt_tokens"]]
             print(f"{modo}: {sum(bene.values())}/{len(r)} giuste, {sum(bool(x['rifiutate']) for x in r.values())} con chiamate "
                   f"rifiutate, prompt {min(pesi, default=0)} token veri, {sum(x['secondi'] for x in r.values()):.0f} s")
+    (n, prima, rotte), (m, dopo, rotte_corte) = (conti[x] for x in MODI)
+    return n == m > 0 and dopo >= prima - 2 and rotte_corte <= rotte + 1
 
 
 def main() -> int:
