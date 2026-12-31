@@ -193,13 +193,6 @@ class HistoryCompacted:
 
 
 @dataclass(slots=True)
-class NotesUpdated:
-    """Il foglio di note e' cambiato: la UI ridisegna la scheda."""
-
-    notes: list[dict[str, Any]] = field(default_factory=list)
-
-
-@dataclass(slots=True)
 class PlanUpdated:
     """Il piano e' cambiato: la UI ridisegna il pannello, niente altro.
 
@@ -255,7 +248,7 @@ class AgentError:
 # Tutto cio' che ``run_turn`` puo' emettere, e serve che sia **tutto**: e' il
 # contratto su cui il server scrive ``event_to_sse``, e un evento che non
 # compare qui e' un evento che chi legge non sa di dover gestire.
-# ``HistoryCompacted`` e ``NotesUpdated`` mancavano pur essendo emessi da anni.
+# ``HistoryCompacted`` mancava pur essendo emesso da anni.
 @dataclass(slots=True)
 class MemoriaProgetto:
     """L'harness sta aggiornando la memoria del progetto, o ha finito.
@@ -281,7 +274,6 @@ AgentEvent = (
     | ToolFinished
     | AwaitingUserInput
     | HistoryCompacted
-    | NotesUpdated
     | PlanUpdated
     | PreviewUpdated
     | TurnFinished

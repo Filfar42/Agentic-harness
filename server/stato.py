@@ -20,7 +20,6 @@ from typing import Any
 from fastapi import HTTPException
 
 from core import memory as memory_mod
-from core import notes as notes_mod
 from core import plan as plan_mod
 from core import progetto as progetto_mod
 from core import sandbox as sandbox_mod
@@ -341,13 +340,6 @@ class AppState:
         session = self.session(session_id)
         session["plan"] = plan.to_list()
         session["contratto"] = dict(plan.contratto)
-
-    def notes(self, session_id: str) -> notes_mod.Notes:
-        """Foglio di note della conversazione, ricostruito dal disco."""
-        return notes_mod.Notes.from_list(self.session(session_id).get("notes"))
-
-    def store_notes(self, session_id: str, notes: notes_mod.Notes) -> None:
-        self.session(session_id)["notes"] = notes.to_list()
 
     def save(self, session_id: str, *, riscrivi: bool = False) -> None:
         session = self._sessions.get(session_id)
@@ -811,12 +803,8 @@ class AppState:
         def persist_plan(plan: plan_mod.Plan) -> None:
             self.store_plan(session_id, plan)
 
-        def persist_notes(notes: notes_mod.Notes) -> None:
-            self.store_notes(session_id, notes)
-
         # Il progetto in cui si sta lavorando, se il workspace ne e' uno. Vuoto
-        # altrove: e' cio' che rende possibili la memoria del progetto e
-        # ``manage_notes ambito='progetto'`` qui, e un errore pulito altrove.
+        # altrove.
         workspace = str(self.settings["workspace_dir"])
         progetto_corrente = workspace if progetto_mod.is_registrato(workspace) else ""
         config_progetto = (
@@ -841,7 +829,6 @@ class AppState:
             known_files=self.known(session_id),
             authored_tests=self.authored(session_id),
             plan=self.plan(session_id),
-            notes=self.notes(session_id),
             preview=self.preview(session_id),
             preview_ports=self.preview_ports(),
             preview_autostart_backend=bool(
@@ -849,12 +836,10 @@ class AppState:
             ),
             on_memories_changed=persist,
             on_plan_changed=persist_plan,
-            on_notes_changed=persist_notes,
             allow_dangerous_commands=bool(self.settings["consenti_comandi_distruttivi"]),
             registri_progetti=self.progetti_con_wiki(),
             # La memoria del progetto si carica una volta per turno e vive nel
-            # contesto: cambia quando la cambia il modello (e il tool riscrive
-            # file e lista insieme) o l'harness a fine turno.
+            # contesto: la cambia l'harness a fine turno.
             progetto_dir=progetto_corrente,
             progetto_nome=config_progetto.nome if config_progetto else "",
             progetto_memoria=config_progetto.memoria if config_progetto else (),

@@ -1364,9 +1364,6 @@ function handleEvent(event, turn, status, setStatus) {
     case 'plan':
       renderPlan(event.steps);
       break;
-    case 'notes':
-      renderNotes(event.notes);
-      break;
     case 'memoria':
       // L'harness aggiorna la memoria del progetto: un passo in piu' a fine
       // turno, in coda alla conversazione. Lo disegna web/progetti.js.
@@ -1911,25 +1908,6 @@ function renderPlan(steps) {
   segnalaScorrimento(root);
 }
 
-function renderNotes(notes) {
-  const root = $('#notes');
-  const card = $('#notes-card');
-  if (!notes || !notes.length) {
-    card.style.display = 'none';
-    root.innerHTML = '';
-    return;
-  }
-  card.style.display = '';
-  $('#notes-count').textContent = String(notes.length);
-  root.innerHTML = '';
-  notes.forEach((nota) => {
-    const row = el('div', 'note-row');
-    row.innerHTML = `<span class="note-dot"></span><span>${esc(nota.text)}</span>`;
-    root.appendChild(row);
-  });
-  segnalaScorrimento(root);
-}
-
 /** Il cartello che segna dove la cronologia è uscita dalla vista del modello.
  *
  * Sopra questa riga i messaggi ci sono ancora e si leggono: è il modello che
@@ -2379,7 +2357,6 @@ async function showSession(payload, { entrando = false } = {}) {
   // Il piano arriva dal payload, non dagli eventi: riaprendo una chat vecchia
   // il pannello si ripopola anche se il turno che l'ha scritto e' finito ieri.
   renderPlan(payload.plan);
-  renderNotes(payload.notes);
   // Chiusa entrando, tranne dove l'agente sta lavorando **adesso**: li' il
   // pannello e' parte di cio' che si sta guardando accadere, e lo stream che
   // sta per riattaccarsi lo riaprirebbe comunque un istante dopo.
@@ -2417,7 +2394,6 @@ async function openSession(id) {
       try {
         const payload = await api(`/api/sessions/${encodeURIComponent(id)}`);
         renderPlan(payload.plan);
-        renderNotes(payload.notes);
         renderPreview(payload.preview);
         if (payload.stats) applyStats(payload.stats);
       } catch { /* il pannello resta com'era */ }

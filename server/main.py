@@ -665,7 +665,6 @@ def start_turn(
                         agent_mod.ToolFinished,
                         agent_mod.AwaitingUserInput,
                         agent_mod.PlanUpdated,
-                        agent_mod.NotesUpdated,
                         agent_mod.HistoryCompacted,
                         agent_mod.PreviewUpdated,
                     ),
@@ -1050,7 +1049,6 @@ def open_payload(session_id: str) -> dict[str, Any]:
         # conversazione il pannello si ridisegna anche se il turno che lo ha
         # scritto e' finito ieri.
         "plan": STATE.plan(session_id).to_list(),
-        "notes": STATE.notes(session_id).to_list(),
         "turn_telemetry": session_mod.bounded_turn_telemetry(
             STATE.session(session_id).get("turn_telemetry", [])
         ),

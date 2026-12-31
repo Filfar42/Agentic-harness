@@ -42,13 +42,18 @@ from . import sandbox as sandbox_mod
 from . import esito_shell
 from . import atomic
 from . import aggancio, sintassi
-from . import progetto as progetto_mod
 from . import sculta as sculta_mod
 from .config import Budgets
 from .memory import add_memory, remove_memory
-from .notes import NoteError, Notes
 from . import deposito as deposito_mod
-from .plan import Plan, PlanError, contratto_da, mancanti_contratto
+from .plan import (
+    MAX_NOTE_CHARS,
+    TAGLIO_NOTA,
+    Plan,
+    PlanError,
+    contratto_da,
+    mancanti_contratto,
+)
 from .textutils import smart_truncate, truncate_lines
 from .tool_validation import validate_arguments
 
@@ -73,7 +78,6 @@ from .strumenti.nomi import (
     PLAN_TOOL as PLAN_TOOL,
     DELEGA_TOOL as DELEGA_TOOL,
     WIKI_SEARCH_TOOL as WIKI_SEARCH_TOOL,
-    NOTES_TOOL as NOTES_TOOL,
     WEB_SEARCH_TOOL as WEB_SEARCH_TOOL,
     ASK_USER_TOOL as ASK_USER_TOOL,
     SCULTA_TOOL as SCULTA_TOOL,
@@ -184,14 +188,9 @@ class ToolContext:
     # esaurisce in un turno, e ricominciare il piano ad ogni messaggio
     # dell'utente sarebbe come non averlo.
     plan: Plan = field(default_factory=Plan)
-    # Foglio di note del compito in corso. Come il piano vive nel contesto e
-    # non nel ciclo agentico, ma per una ragione in piu': e' cio' che deve
-    # restare quando la cronologia viene compattata.
-    notes: Notes = field(default_factory=Notes)
     # Torna False se il salvataggio e' fallito: vedi ``memories_changed``.
     on_memories_changed: Callable[[list[dict[str, str]]], bool | None] | None = None
     on_plan_changed: Callable[[Plan], None] | None = None
-    on_notes_changed: Callable[[Notes], None] | None = None
     # Come si esegue una delega. Lo inietta il ciclo agentico, che ha in mano
     # backend e parametri: tenerli qui vorrebbe dire far conoscere il modello a
     # un modulo che si occupa di file.
@@ -207,15 +206,13 @@ class ToolContext:
     # sotto-turno di wiki_search per risolvere il nome in percorso.
     registri_progetti: list[dict[str, Any]] = field(default_factory=list)
     # Il progetto in cui si sta lavorando, se il workspace ne e' uno. Vuoto
-    # altrove: e' quello che rende ``manage_notes ambito='progetto'`` possibile
-    # qui e un errore pulito altrove.
+    # altrove.
     progetto_dir: str = ""
     # Il nome del progetto, per il blocco in coda (``<memoria_del_progetto
     # nome=...>``): e' quello scelto dall'utente, non quello della cartella.
     progetto_nome: str = ""
     # La memoria del progetto, caricata all'inizio del turno. Sta nel contesto
-    # e non si rilegge da disco ad ogni passo: cambia quando la cambia il
-    # modello (il tool la riscrive qui) o l'harness a fine turno.
+    # e non si rilegge da disco ad ogni passo: la cambia l'harness a fine turno.
     progetto_memoria: tuple[Any, ...] = ()
     on_progetto_memoria_changed: Callable[[tuple[Any, ...]], None] | None = None
     # La conversazione in cui gira il turno: id e titolo. Servono a dire da
@@ -435,10 +432,6 @@ class ToolContext:
     def plan_changed(self) -> None:
         if self.on_plan_changed:
             self.on_plan_changed(self.plan)
-
-    def notes_changed(self) -> None:
-        if self.on_notes_changed:
-            self.on_notes_changed(self.notes)
 
     def progetto_memoria_changed(self) -> None:
         if self.on_progetto_memoria_changed:
@@ -2799,6 +2792,12 @@ def tool_manage_plan(
         "punti": len(ctx.plan.steps),
         "current": ctx.plan.current.id if ctx.plan.current else None,
     }
+    if chiuso_ora is not None and chiuso_ora.note.endswith(TAGLIO_NOTA):
+        avvisi.append(
+            f"La nota superava {MAX_NOTE_CHARS} caratteri: la fine non e' stata "
+            "salvata. Se conteneva un fatto che serve ancora, richiama complete "
+            "(o skip) sullo stesso punto con una nota piu' corta."
+        )
     if chiuso_ora is not None:
         # Con lo step_id sottinteso il modello non sa da solo su cosa ha agito:
         # senza questa riga dovrebbe dedurlo dal blocco di coda al passo dopo,
@@ -2830,8 +2829,7 @@ def tool_manage_plan(
         esito["aperto_in_automatico"] = {"id": aperto.id, "text": aperto.text}
         esito["next_step"] = (
             f"Punto {aperto.id} aperto: {aperto.text}. Non serve action='start'. "
-            "Fai la prossima azione concreta, e quando l'ultima azione di questo "
-            "punto lo conclude chiudilo nello stesso passo."
+            "Fai la prossima azione concreta."
         )
     elif ctx.plan.finished:
         esito["next_step"] = (
@@ -2920,128 +2918,6 @@ def tool_wiki_search(
     return _ok(ctx.on_wiki_search(progetto=progetto.strip(), query=query.strip()))
 
 
-
-
-def tool_manage_notes(
-    ctx: ToolContext, action: str, text: str = "", ambito: str = "chat"
-) -> str:
-    """Foglio di note del compito in corso, o memoria del progetto.
-
-    Separato da ``manage_plan`` di proposito: il piano dice a che punto sei,
-    le note dicono cosa hai capito. Mescolarli riempirebbe il piano di scoperte
-    e lo renderebbe illeggibile proprio quando serve di piu'.
-
-    Separato anche da ``manage_memory``: quella vale ovunque e sopravvive a
-    tutte le sessioni, questa muore con il compito.
-
-    ``ambito='progetto'`` scrive invece nella memoria del progetto: stesso
-    gesto, altra durata. Non e' un terzo tool perche' la differenza fra i fogli
-    e' **quanto vivono**, non cosa ci si scrive -- e uno schema in piu' si paga
-    in finestra ad ogni passo di ogni turno. A un modello che scrive ancora
-    ``'vault'`` (il nome di prima) risponde gia' la validazione dello schema
-    con i valori ammessi; qui l'alias copre chi chiama la funzione direttamente.
-    """
-    action = (action or "").strip().lower()
-    if (ambito or "chat").strip().lower() in ("progetto", "vault", "project"):
-        return _note_del_progetto(ctx, action, text)
-    try:
-        if action == "add":
-            nota = ctx.notes.add(text)
-            esito: dict[str, Any] = {"status": "ok", "added": nota.to_dict()}
-        elif action == "remove":
-            nota = ctx.notes.remove(text)
-            esito = {"status": "ok", "removed": nota.to_dict()}
-        elif action == "clear":
-            esito = {"status": "ok", "cleared": ctx.notes.clear()}
-        elif action == "show":
-            return _ok({"notes": ctx.notes.to_list()})
-        else:
-            return _err(
-                f"Azione '{action}' non supportata.",
-                hint="Valori ammessi: add, remove, clear, show.",
-            )
-    except NoteError as exc:
-        return _err(str(exc))
-
-    ctx.notes_changed()
-    # Non si rimandano indietro tutte le note: sono gia' nel blocco di coda ad
-    # ogni passo, e ripeterle qui sarebbe pagarle due volte per niente.
-    return _ok({**esito, "action": action, "count": len(ctx.notes)})
-
-
-def _tipo_dal_testo(testo: str) -> tuple[str, str]:
-    """``"decisione: usiamo SQLite"`` -> ``("decisione", "usiamo SQLite")``.
-
-    Il tipo della voce viaggia come prefisso del testo e non come parametro:
-    un parametro in piu' nello schema si paga a ogni passo, e il prefisso e'
-    la forma che un modello scrive comunque quando elenca.
-    """
-    testo = str(testo or "").strip()
-    testa, sep, resto = testo.partition(":")
-    if sep and 0 < len(testa) <= 20:
-        tipo = progetto_mod._tipo(testa)
-        if tipo != progetto_mod.TIPO_DI_SERIE or testa.strip().lower() in ("fatto", "fatti"):
-            return tipo, resto.strip()
-    return progetto_mod.TIPO_DI_SERIE, testo
-
-
-def _note_del_progetto(ctx: ToolContext, action: str, text: str) -> str:
-    """La memoria del progetto: quello che si e' stabilito **in questo posto**.
-
-    Vale per tutte le conversazioni del progetto e non muore con nessuna di
-    esse. Vive in ``.progetto.json``, cioe' dentro la cartella: la memoria
-    segue la cartella, come il suo nome.
-    """
-    if not ctx.progetto_dir:
-        return _err(
-            "Qui non c'e' nessun progetto: questa cartella non ne fa parte.",
-            hint="Senza ambito='progetto' la nota va nel foglio di questa chat.",
-        )
-    try:
-        if action == "add":
-            tipo, testo = _tipo_dal_testo(text)
-            config, voce = progetto_mod.aggiungi_voce(
-                ctx.progetto_dir, testo, tipo=tipo, autore="modello",
-                chat=ctx.chat_id, titolo_chat=ctx.chat_titolo,
-            )
-            esito: dict[str, Any] = {"status": "ok", "added": {
-                "id": voce.id, "tipo": voce.tipo, "testo": voce.testo}}
-        elif action == "remove":
-            config, voce = progetto_mod.togli_voce(ctx.progetto_dir, text, autore="modello")
-            esito = {"status": "ok", "removed": {"id": voce.id, "testo": voce.testo}}
-        elif action == "show":
-            memoria = progetto_mod.leggi_config(ctx.progetto_dir).memoria
-            return _ok({"memoria": [
-                {"id": v.id, "tipo": v.tipo, "testo": v.testo, "autore": v.autore}
-                for v in memoria
-            ]})
-        elif action == "clear":
-            # Niente svuotamento in blocco. Il foglio di una chat si butta
-            # perche' muore con lei comunque; questa e' il lavoro di mesi, e
-            # una `clear` per sbaglio non ha un annulla.
-            return _err(
-                "La memoria del progetto non si svuota in blocco.",
-                hint="Togli le voci superate una per una con action='remove'.",
-            )
-        else:
-            return _err(
-                f"Azione '{action}' non supportata.",
-                hint="Valori ammessi con ambito='progetto': add, remove, show.",
-            )
-    except progetto_mod.MemoriaError as exc:
-        return _err(str(exc))
-    except progetto_mod.ScritturaError as exc:
-        # La voce non e' finita sul disco. Va detto: il modello che legge
-        # "registrata" ci costruisce sopra il resto del turno.
-        return _err(
-            f"Non ho potuto salvare la memoria del progetto: {exc}",
-            hint="La voce NON e' stata registrata. Controlla i permessi della "
-            "cartella del progetto, o riprova.",
-        )
-
-    ctx.progetto_memoria = tuple(config.memoria)
-    ctx.progetto_memoria_changed()
-    return _ok({**esito, "action": action, "ambito": "progetto", "count": len(config.memoria)})
 
 
 # ---------------------------------------------------------------------------
@@ -3363,7 +3239,6 @@ TOOL_IMPLS: dict[str, Callable[..., str]] = {
     "run_command": tool_run_command,
     "manage_memory": tool_manage_memory,
     PLAN_TOOL: tool_manage_plan,
-    NOTES_TOOL: tool_manage_notes,
     DELEGA_TOOL: tool_esplora,
     WIKI_SEARCH_TOOL: tool_wiki_search,
     PREVIEW_TOOL: tool_preview,
@@ -3387,7 +3262,6 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     "run_command": {"command", "timeout_sec"},
     "manage_memory": {"action", "content"},
     PLAN_TOOL: {"action", "steps", "step_id", "note", "ignore_red", "obiettivo", "fatto_quando", "ambiguita"},
-    NOTES_TOOL: {"action", "text", "ambito"},
     DELEGA_TOOL: {"compito"},
     WIKI_SEARCH_TOOL: {"progetto", "query"},
     PREVIEW_TOOL: {"action", "path", "command", "port", "url_path", "wait_s"},

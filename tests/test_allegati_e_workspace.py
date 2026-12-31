@@ -244,17 +244,17 @@ def test_la_colonna_di_destra_non_ha_piu_i_riquadri_traslocati():
     assert 'id="ws-path"' not in pannello
     assert 'id="ws-browse"' not in pannello
     # Il vecchio riquadro "Consumo" e' diventato il cruscotto (26/09/2026):
-    # velocita', turno, contesto, velocita' e contesto. Piano, note e file
+    # velocita', turno, contesto, velocita' e contesto. Piano e file
     # toccati restano. Le due schede del vault -- identita' e memoria -- sono
     # diventate la schermata del progetto; a destra resta solo la memoria del
     # progetto, e solo dentro una sua chat.
     assert 'id="usage-block"' not in pannello
     for scheda in ("cr-tachimetro", "cr-turno", "cr-contesto", "cr-dispersione",
-                   "plan-card", "notes-card", "files-card", "pr-mem-card"):
+                   "plan-card", "files-card", "pr-mem-card"):
         assert f'id="{scheda}"' in pannello, scheda
     for sparita in ("vault-card", "vault-mem-card"):
         assert f'id="{sparita}"' not in pannello, sparita
-    assert pannello.count("<h4") == 3            # piano, note, file
+    assert pannello.count("<h4") == 2            # piano, file
     assert pannello.count('class="card cr-card"') == 5
     assert '<section class="card cr-card" id="pr-mem-card" aria-label="Memoria del progetto" hidden>' in pannello
 

@@ -851,7 +851,7 @@ def blocco_memoria(config: ProgettoConfig, *, automatica: bool = True) -> str:
             "lavora: non serve che la riscrivi tu."
             if automatica
             else "Se stabilisci qualcosa che varra' anche nelle prossime chat, "
-            "aggiungilo con manage_notes ambito='progetto'."
+            "dillo nella risposta: la memoria la aggiorna l'utente."
         ),
     ]
     return "\n".join(righe)

@@ -98,7 +98,33 @@ def pulisci_testo(text: str) -> str:
     # spogliarlo fino all'osso nasconderebbe che l'ha scritto cosi'.
     testo = _NUMERAZIONE.sub("", testo, count=1).strip()
     return testo[:MAX_TEXT_CHARS]
-MAX_NOTE_CHARS = 200
+
+
+# Quando si chiude un punto, detto con le stesse parole ovunque: il blocco del
+# piano, la descrizione del tool e i solleciti che lo spiegano la prendono da qui.
+REGOLA_CHIUSURA = (
+    "Chiudi un punto (action='complete') quando hai visto l'esito della sua "
+    "ultima azione, insieme alla prima azione del punto successivo: e' una "
+    "chiamata in piu' in quel passo, non un passo in piu'."
+)
+
+# La nota di chiusura e' cio' che resta al modello di un punto finito. Fino al
+# 30/12/2026 il tetto era 200 e tagliava in silenzio: nelle sessioni vere di
+# glimmer 27 note su 51 lo superavano (la piu' lunga 617 caratteri) e il 30% del
+# testo andava perso. Il blocco di coda mostra solo gli ultimi
+# ``CLOSED_IN_BLOCK`` punti chiusi, quindi il costo resta limitato.
+MAX_NOTE_CHARS = 1000
+TAGLIO_NOTA = " […tagliata]"
+
+
+def pulisci_nota(note: Any) -> str:
+    """La nota di un punto. Se supera il tetto, il taglio si vede."""
+    testo = str(note or "").strip()
+    if len(testo) <= MAX_NOTE_CHARS:
+        return testo
+    return testo[: MAX_NOTE_CHARS - len(TAGLIO_NOTA)].rstrip() + TAGLIO_NOTA
+
+
 # Registro delle ipotesi di un punto di diagnosi. Poche righe e corte: e' il
 # posto dove il ragionamento di debugging sopravvive fra un passo e l'altro
 # (il pensiero viene scartato ad ogni turno), non un diario.
@@ -223,7 +249,7 @@ class Plan:
                         id=str(raw.get("id") or len(steps) + 1),
                         text=text,
                         status=status if status in STATUSES else TODO,
-                        note=str(raw.get("note") or "")[:MAX_NOTE_CHARS],
+                        note=pulisci_nota(raw.get("note")),
                         tipo=normalizza_tipo(raw.get("tipo")),
                         ipotesi=[
                             str(x)[:MAX_IPOTESI_CHARS]
@@ -439,13 +465,13 @@ class Plan:
     def complete(self, step_id: str, note: str = "") -> PlanStep:
         step = self._require(step_id)
         step.status = DONE
-        step.note = str(note or "").strip()[:MAX_NOTE_CHARS]
+        step.note = pulisci_nota(note)
         return step
 
     def skip(self, step_id: str, note: str = "") -> PlanStep:
         step = self._require(step_id)
         step.status = SKIPPED
-        step.note = str(note or "").strip()[:MAX_NOTE_CHARS]
+        step.note = pulisci_nota(note)
         return step
 
     def avanza(self) -> PlanStep | None:
@@ -550,18 +576,13 @@ def render_block(plan: Plan, *, steps_left: int | None = None) -> str:
         coda.append(
             f"Stai lavorando al punto {corrente.id}. Fai la prossima azione "
             "concreta per questo punto e basta: non ripianificare, il piano ce "
-            "l'hai qui sopra. Quando l'ultima azione del punto lo conclude, "
-            "mettici accanto manage_plan action='complete' nello **stesso "
-            "passo**: chiudere il punto non e' un passo a se', e il punto "
-            "successivo si apre da solo.\n"
-            # L'istruzione di sopra, presa alla lettera, chiedeva l'impossibile
-            # quando l'ultima azione era una verifica: il risultato non era
-            # ancora arrivato, quindi il completamento veniva deciso su un esito
-            # sconosciuto. Il caso non e' raro, e' il caso normale -- l'ultima
-            # azione di quasi ogni punto e' lanciare un test.
-            "Se pero' l'ultima azione e' una verifica, aspetta il suo esito e "
-            "chiudi il punto al passo dopo, senza rieseguire il comando che hai "
-            "gia' valutato. Un punto puo' chiudersi anche con una verifica "
+            "l'hai qui sopra. "
+            # Una regola sola. Prima erano due -- "nello stesso passo
+            # dell'ultima azione", ma "al passo dopo se e' una verifica", cioe'
+            # quasi sempre -- e in 32 passi di dicembre Glimmer si e' fermato a
+            # ragionare su quale valesse.
+            f"{REGOLA_CHIUSURA} Non rieseguire il comando che hai gia' "
+            "valutato. Un punto puo' chiudersi anche con una verifica "
             "rossa, se il rosso e' cio' che il punto doveva dimostrare: lo stato "
             "delle verifiche si tiene per conto suo e non si cancella chiudendo."
         )

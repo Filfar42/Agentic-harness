@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .plan import REGOLA_CHIUSURA
 from .tools import platform_summary, workspace_snapshot
 
 from .system_prompt import PROMPT_DI_SERIE_PRECEDENTI, SYSTEM_PROMPT, SYSTEM_PROMPT_LEAN
@@ -569,9 +570,7 @@ PLAN_NUDGE = (
     "ragionamento viene scartato dal contesto ad ogni turno, il piano no. "
     "Serve anche all'utente, che lo vede aggiornarsi mentre lavori.\n"
     "Solo la chiamata a manage_plan, senza altro testo: il primo punto si apre "
-    "da solo. Da li' in poi ogni action='complete' apre il successivo, quindi "
-    "chiudi ogni punto NELLO STESSO PASSO dell'ultima azione che lo conclude "
-    "-- una chiamata in piu' in quel passo, non un passo in piu'."
+    f"da solo, e ogni action='complete' apre il successivo. {REGOLA_CHIUSURA}"
 )
 
 # Il turno ha esaurito i passi senza scrivere una parola. Non e' un sollecito:

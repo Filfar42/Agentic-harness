@@ -329,8 +329,8 @@ def test_ogni_evento_del_ciclo_ha_un_nome_sul_filo():
     Il primo è il contratto scritto, il secondo quello che viaggia davvero:
     ``event_to_sse`` traduce un evento sconosciuto in ``"unknown"`` e lo manda
     lo stesso, quindi un evento nuovo non rompe niente -- arriva al browser
-    come un tipo che nessun ramo gestisce, e sparisce. ``HistoryCompacted`` e
-    ``NotesUpdated`` mancavano dall'unione pur essendo emessi da sempre.
+    come un tipo che nessun ramo gestisce, e sparisce. ``HistoryCompacted``
+    mancava dall'unione pur essendo emesso da sempre.
     """
     from core import agent as agent_mod
     from server import main as server_main
