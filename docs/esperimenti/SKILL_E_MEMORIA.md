@@ -95,4 +95,24 @@ Scelto prima di partire. Provato contro un server finto con questa base: domande
 
 ## Esiti
 
-Ancora nessuno.
+Prova del 31 dicembre, dalle 19:39 alle 21:31: 48 domande e 60 turni, tutti validi, nessuno scartato.
+
+| Modo | Casi `memoria` | `aggiornata` | `autonoma` | Lavori perfetti | Tempo mediano | Contro `niente` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `niente` | 23/62 | 4/4 | 38/40 | 1/12 | 99 s | |
+| `elenco` | 62/62 | 4/4 | 40/40 | 12/12 | 90 s | 11 meglio, 1 pari |
+| `skill` | 62/62 | 4/4 | 40/40 | 12/12 | 87 s | 11 meglio, 1 pari |
+| `memoria` | 54/62 | 4/4 | 40/40 | 7/12 | 109 s | 9 meglio, 3 pari |
+
+| Domanda | Esito |
+| --- | --- |
+| Le regole nel contesto servono? | Sì: 62, cioè 39 più di `niente` |
+| Glimmer apre le procedure da solo? | Sì: 12 chat su 12, stessi casi di `skill` |
+| La memoria automatica basta? | Sì: 54, cioè 31 più di `niente` |
+| Basta spiegargli lo strumento? | Nelle domande singole sì (oggi 9/12, `lunga` 10/12, `frase` 12/12, falsi 0/4), ma vedi sotto |
+
+- **Da solo non salva mentre lavora.** Nelle 12 prime chat aveva `manage_memory` con la descrizione di oggi e non l'ha mai chiamato, mentre a domanda singola lo chiama 9 volte su 12. `lunga` e `frase` non sono state provate dentro un lavoro intero: il loro sì non dice che lì funzionerebbero.
+- **La memoria automatica perde per come viene scritta, non per come viene letta.** Gli 8 casi persi, in 5 turni, riguardano regole che nelle voci mancano (`1_scorte`, `1_sensori`), sono solo nominate (`2_rubrica`: «sono definite») o sono accorciate (`turni`: manca che le matricole possono arrivare come numeri).
+- **Senza regole Glimmer non avvisa.** In `1_fatture.niente` ha cercato le note, non ha trovato niente ed è andato avanti con «convenzioni usuali italiane». Non poteva fare domande: lo strumento è escluso dalla prova.
+- `2_sensori.niente` ha 5 casi su 5 perché la prima chat aveva scritto le regole in una docstring: scriverle nel codice è un'altra strada che funziona.
+- `elenco` e `skill` partono da un testo completo scritto a mano: 62 su 62 è il massimo raggiungibile, non quello che succede da solo. `aggiornata` ha 4 casi soltanto e li passa anche `niente`: non distingue i modi.
