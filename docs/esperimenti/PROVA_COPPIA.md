@@ -57,4 +57,35 @@ I primi due passaggi, scelta e bozza, non usano nessun modello.
 
 ## Esiti
 
-Ancora nessuno.
+Prova del 30 e 31 dicembre 2026, dalle 22:29 alle 2:44: 60 riletture, 37 correzioni, nessun errore del server.
+
+**Mistral non entra come revisore.** Contro Glimmer migliora 8 lavori e ne peggiora 5: +3, ne servivano +5. Le altre due soglie sono rispettate.
+
+| | Bozza | Glimmer rivede | Mistral rivede |
+| --- | --- | --- | --- |
+| Lavori giusti, su 30 | 10 | 13 | 14 |
+| Migliorati / peggiorati rispetto alla bozza | | 7 / 0 | 10 / 1 |
+| Bozze giuste rovinate, su 10 | | 0 | 0 |
+| Rilettura e correzione, mediana | | 88 s | 256 s |
+| Riletture non concluse | | 11 | 2 |
+
+**Rilievi.** Tutti e 74 eseguiti sulla bozza, sulla consegna e sul riferimento prima di aprire la chiave con i nomi. E' falso anche un rilievo su cui il riferimento si comporta come la bozza. Chi verificava aveva gia' visto il riepilogo e due riletture di Mistral, quindi la prova alla cieca non e' perfetta.
+
+| | Glimmer | Mistral |
+| --- | --- | --- |
+| Rilievi veri / falsi | 19 / 12 | 28 / 15 |
+| Bozze sbagliate con almeno un rilievo vero, su 20 | 10 | 15 |
+| Veri corretti da Glimmer | 19 | 26 |
+| Falsi che hanno cambiato il codice | 8 | 14 |
+
+- **Glimmer corregge quello che gli si segnala:** 45 difetti veri su 47. Gli altri due sono in `binari.oggi_senza_invito`, dove la correzione ha finito i 1.200 secondi.
+- **Il revisore serve, chiunque sia.** Dalla stessa bozza Glimmer revisore migliora 7 lavori e non ne peggiora nessuno.
+- **Un rilievo falso ha fatto danni una volta.** In `foglio.oggi` Mistral ha segnalato formule con 3.000 addizioni e 1.200 parentesi, che nemmeno il riferimento regge. Glimmer ha riscritto il calcolo e da allora `=1+1/0` da' `#VALORE!` invece di `#DIV/0!`: i casi falliti passano da 81 a 116.
+
+**Dove nasce il vantaggio di Mistral.** In 5 degli 8 lavori in cui fa meglio, Glimmer non aveva concluso la rilettura, quindi non aveva segnalato niente. Delle sue 11 riletture non concluse, 8 erano su bozze sbagliate.
+
+- In 9 ha finito i 10 passi. Nella maggior parte stava ancora correggendo le proprie prove, che erano sbagliate; in `difetti.leggero` aveva gia' scritto «due fallimenti confermati».
+- In 2 ha detto «nessun rilievo» lasciando prove rosse, e l'harness non lo accetta.
+- **Difetto dell'harness:** in 12 riletture di Glimmer e 11 di Mistral il revisore ha ricevuto solleciti scritti per l'autore, come «il comando e' fallito e non l'hai ancora sistemato». Il revisore non puo' sistemare il codice. In 3 delle 11 non concluse c'era questo sollecito, e in almeno 2 e' arrivato dopo che Glimmer aveva gia' dato la risposta.
+
+**Prossimo passo proposto:** Glimmer revisore senza i solleciti per l'autore e con 20 passi invece di 10, sulle stesse 30 bozze. E' un'ipotesi: dare piu' passi potrebbe anche portare piu' rilievi falsi.
