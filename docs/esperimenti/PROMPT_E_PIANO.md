@@ -156,3 +156,15 @@ I due rifiuti sono `read_files` con 9 e 12 file, oltre il limite di 8, sulla ric
 - **Senza piano e note:** il margine è di un punto, e undici coppie contro cinque capitano per caso circa una volta su cinque. Con i soli testi di oggi, cioè il confronto che conta se i testi corti non entrano, il vantaggio è più piccolo: 5 migliorati, 3 peggiorati, perfette da 4 a 6, tempo mediano per coppia +6%. Quasi tutto il guadagno viene dai modi corti (6 contro 2). Prima di togliere il piano servono i lavori veri di Filfar.
 - **Note libere:** mai usate nei 24 turni che le avevano (il piano in 19). Si tolgono in ogni caso.
 - **Un turno anomalo:** `1-1_regex.corto` consegna 1 caso su 1.647. Glimmer ha letto i file, scritto un piano e chiuso annunciando il lavoro senza farlo; l'harness lo segna `completed`, quindi il conteggio di chi non chiude da solo non lo vede. Senza le sue due coppie i saldi sono −3 e +5: i verdetti non cambiano.
+
+**Riserva, `solo_prompt_corto`, finita il 31 dicembre alle 19:31: non passa.** 12 turni validi su 12, a confronto con `testi_di_oggi`.
+
+| | Limite | Risultato |
+| --- | --- | --- |
+| Migliorate, peggiorate, pari (saldo) | −1 | 4, 3, 5 (+1) |
+| Consegne perfette su 12 | 4 | 5 |
+| Tempo mediano per coppia | +10% | **+29%** |
+
+Chiamate rifiutate 0 su 464. Tempo totale circa 162 minuti contro 121, token mediani +22%. Con un turno solo per compito il tempo è una stima incerta, ma il limite era scritto prima.
+
+**Conclusione:** restano i testi di oggi, per il prompt e per gli strumenti. Si correggono le contraddizioni, si tolgono le note libere, si tiene la correzione delle note del piano (`54dd52f`). Il piano resta finché Filfar non lo prova senza su lavori veri. L'unione la decide Filfar.
