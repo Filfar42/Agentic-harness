@@ -1,6 +1,6 @@
 # I watchdog, uno a uno
 
-Protocollo del 31 dicembre 2026, scritto prima di qualunque corsa con Glimmer. Filfar ha chiesto di capire quali watchdog servono. **La prova con Glimmer aspetta il suo sì.**
+Protocollo del 31 dicembre 2026, scritto prima di qualunque corsa con Glimmer. Filfar ha chiesto di capire quali watchdog servono. Filfar ha approvato la prova con Glimmer, due giri, il 31 dicembre.
 
 ## Che cosa si sa senza Glimmer
 
