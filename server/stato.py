@@ -222,6 +222,10 @@ class AppState:
         """File gia' letti (o scritti) in questa conversazione."""
         return self._string_set(session_id, "known_files")
 
+    def authored(self, session_id: str) -> set[str]:
+        """I test creati dall'agente in questa conversazione: puo' correggerli."""
+        return self._string_set(session_id, "authored_tests")
+
     def preview_ports(self) -> tuple[int, int] | None:
         """Intervallo di porte da pubblicare, o None se non ha senso.
 
@@ -835,6 +839,7 @@ class AppState:
             memories=self.memories,
             touched_files=self.touched(session_id),
             known_files=self.known(session_id),
+            authored_tests=self.authored(session_id),
             plan=self.plan(session_id),
             notes=self.notes(session_id),
             preview=self.preview(session_id),
