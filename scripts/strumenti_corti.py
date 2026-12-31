@@ -64,6 +64,10 @@ TESTI: dict[str, tuple[str, dict[str, str]]] = {
             "scene": "false: solo l'ultima parte", "unit": "di serie m", "topic": "per spec"}),
 }
 
+# La prova sulle scelte del 31/12/2026 li ha visti sbagliare con i testi corti e non con quelli di
+# oggi: come dice il protocollo riprendono lo schema intero.
+LUNGHI = {"read_files", "run_command"}
+
 
 def _alleggerisci(spec: dict[str, Any]) -> None:
     for chiave in LIMITI | {"description"}:
@@ -82,7 +86,7 @@ def corti(tool: list[dict[str, Any]]) -> list[dict[str, Any]]:
     fatti = []
     for t in copy.deepcopy(tool):
         f = t["function"]
-        if f["name"] in TESTI:
+        if f["name"] in TESTI and f["name"] not in LUNGHI:
             f["description"], spiegati = TESTI[f["name"]]
             if f["name"] == "read_files" and "read_file" in nomi:  # la versione senza numeri di riga
                 f["description"] = f["description"].split(" I numeri")[0]

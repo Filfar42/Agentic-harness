@@ -162,12 +162,14 @@ def test_gli_strumenti_corti_perdono_solo_parole():
         assert _forma(p["function"]["parameters"]) == _forma(d["function"]["parameters"])
     # L'unico che resta com'e' e' quello delle wiki, che senza wiki non c'e'.
     assert {t["function"]["name"] for t in prima} - set(strumenti_corti.TESTI) == {"wiki_search"}
-    assert len(json.dumps(dopo)) < 0.5 * len(copia)
+    assert len(json.dumps(dopo)) < 0.6 * len(copia)
 
 
 def test_i_limiti_tolti_dal_testo_li_controlla_ancora_l_harness():
-    corto = json.dumps(strumenti_corti.corti(_tutti()))
-    assert "maxLength" not in corto.split("wiki_search")[0]
+    interi = strumenti_corti.LUNGHI | {"wiki_search"}
+    for prima, dopo in zip(_tutti(), strumenti_corti.corti(_tutti()), strict=True):
+        assert (prima == dopo) == (prima["function"]["name"] in interi)
+        assert prima == dopo or "maxLength" not in json.dumps(dopo)
     assert validate_tool_arguments("list_files", {"depth": 9})["error_code"] == "invalid_arguments"
     assert validate_tool_arguments("list_files", {"profondita": 1})["error_code"] == "invalid_arguments"
 
@@ -175,7 +177,7 @@ def test_i_limiti_tolti_dal_testo_li_controlla_ancora_l_harness():
 @pytest.mark.parametrize(("nome", "avvisi"), [
     ("write_file", ["prima leggilo"]), ("edit_files", ["Prima leggi il file", "una volta sola"]),
     ("preview", ["0.0.0.0", "<environment>"]), ("ask_user_question", ["prima di cancellare"]),
-    ("run_command", ["Per i server"]), ("manage_plan", ["obiettivo e fatto_quando"]),
+    ("manage_plan", ["obiettivo e fatto_quando"]),
 ])
 def test_gli_avvisi_che_evitano_danni_restano(nome, avvisi):
     assert all(a in strumenti_corti.TESTI[nome][0] for a in avvisi)
