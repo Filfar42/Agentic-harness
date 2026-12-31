@@ -86,6 +86,6 @@ Prova del 30 e 31 dicembre 2026, dalle 22:29 alle 2:44: 60 riletture, 37 correzi
 
 - In 9 ha finito i 10 passi. Nella maggior parte stava ancora correggendo le proprie prove, che erano sbagliate; in `difetti.leggero` aveva gia' scritto «due fallimenti confermati».
 - In 2 ha detto «nessun rilievo» lasciando prove rosse, e l'harness non lo accetta.
-- **Difetto dell'harness:** in 12 riletture di Glimmer e 11 di Mistral il revisore ha ricevuto solleciti scritti per l'autore, come «il comando e' fallito e non l'hai ancora sistemato». Il revisore non puo' sistemare il codice. In 3 delle 11 non concluse c'era questo sollecito, e in almeno 2 e' arrivato dopo che Glimmer aveva gia' dato la risposta.
+- **Difetto dell'harness:** in 12 riletture di Glimmer e 7 di Mistral il revisore ha ricevuto un sollecito scritto per l'autore: «il comando e' fallito e non l'hai ancora sistemato». Il revisore non puo' sistemare il codice. In 3 delle 11 non concluse c'era questo sollecito, e in almeno 2 e' arrivato dopo che Glimmer aveva gia' dato la risposta.
 
 **Prossimo passo proposto:** Glimmer revisore senza i solleciti per l'autore e con 20 passi invece di 10, sulle stesse 30 bozze. E' un'ipotesi: dare piu' passi potrebbe anche portare piu' rilievi falsi.
