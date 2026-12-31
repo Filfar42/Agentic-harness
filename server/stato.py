@@ -555,7 +555,10 @@ class AppState:
 
     def skills_block(self, richiesta: str) -> str:
         tutte = self.skills()
-        return skills_mod.render_blocco(skills_mod.scegli(tutte, richiesta))
+        return "\n\n".join(b for b in (
+            skills_mod.render_blocco(skills_mod.scegli(tutte, richiesta)),
+            skills_mod.render_elenco(tutte, SKILLS_SUBDIR_WORKSPACE),
+        ) if b)
 
     def system_prompt(
         self,

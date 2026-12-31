@@ -569,10 +569,10 @@ def test_le_operazioni_sbagliate_si_scartano_una_per_una(progetto):
 
 
 def test_un_giro_ha_un_tetto_di_operazioni(progetto):
-    ops = [{"azione": "aggiungi", "testo": f"voce {i}"} for i in range(10)]
+    ops = [{"azione": "aggiungi", "testo": f"voce {i}"} for i in range(progetto_mod.MAX_OPERAZIONI_PER_GIRO + 4)]
     esito = progetto_mod.applica_operazioni(progetto, ops)
     assert len(esito.aggiunte) == progetto_mod.MAX_OPERAZIONI_PER_GIRO
-    assert len(esito.rifiutate) == 10 - progetto_mod.MAX_OPERAZIONI_PER_GIRO
+    assert len(esito.rifiutate) == 4
 
 
 def test_un_giro_su_un_disco_che_dice_di_no_non_elenca_voci_fantasma(progetto, monkeypatch):

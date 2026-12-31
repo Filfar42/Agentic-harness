@@ -361,3 +361,10 @@ def test_il_riassunto_della_goccia():
     assert memoria_mod.riassunto_esito({"aggiunte": [1, 2], "modificate": [1], "tolte": [1, 2]}) \
         == "+2 · 1 modificata · 2 tolte"
     assert memoria_mod.riassunto_esito({}) == "nessun cambiamento"
+
+
+def test_la_richiesta_chiede_le_regole_dell_utente_per_intero():
+    """31/12/2026: «le regole sono definite ma non ancora implementate» non diceva quali."""
+    testo = memoria_mod.richiesta(progetto_mod.ProgettoConfig(nome="p"))
+    assert testo.index("regole che l'utente ha dato") < testo.index("Poi il resto")
+    assert "scrivere che esiste non basta" in testo

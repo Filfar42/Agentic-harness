@@ -716,7 +716,7 @@ class EsitoMemoria:
 # Tetto alle operazioni di un solo giro: un turno che vuole cambiare dieci
 # voci non sta distillando, sta riscrivendo la memoria. Le prime passano, le
 # altre si scartano dicendolo.
-MAX_OPERAZIONI_PER_GIRO = 6
+MAX_OPERAZIONI_PER_GIRO = 12
 
 
 def applica_operazioni(

@@ -58,9 +58,9 @@ from .progetto import (
     _attributo,
 )
 
-# Tetto alla risposta: sei operazioni da una riga stanno larghe in 700 token.
-# Stessa taglia del riepilogo forzato.
-MAX_TOKEN_MEMORIA = 700
+# Tetto alla risposta: dodici operazioni da ``MAX_VOCE_CHARS`` caratteri, con la
+# busta JSON, stanno in 1.400 token.
+MAX_TOKEN_MEMORIA = 1_400
 
 # I motivi di chiusura dopo cui si scrive. ``stallo`` e ``max_steps`` compresi:
 # un turno fermato a meta' e' proprio quello di cui la prossima chat deve
@@ -171,7 +171,13 @@ def richiesta(config: ProgettoConfig, *, piano_aperto: Sequence[str] = ()) -> st
         righe += ["", "Punti del piano rimasti aperti:", *[f"- {p}" for p in piano_aperto]]
     righe += [
         "",
-        "Tieni solo cio' che varra' ancora in un'altra chat, fra una settimana. Tipi:",
+        "Per prime le regole che l'utente ha dato in questa conversazione e che valgono "
+        "anche per i prossimi lavori: tutte, una voce ciascuna, comprese quelle che oggi "
+        "non sono servite. Riporta la regola stessa, con valori, eccezioni e casi "
+        "particolari come li ha detti lui: scrivere che esiste non basta, perche' il "
+        "messaggio originale non si vedra' piu'. Se non sta in una voce, usane due.",
+        "",
+        "Poi il resto, solo se varra' ancora in un'altra chat, fra una settimana. Tipi:",
         tipi,
         "",
         "Non scrivere i passi fatti uno per uno (il codice e' sul disco), cose gia' "
