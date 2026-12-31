@@ -129,3 +129,7 @@ I testi si adattano anche al ramo degli strumenti nuovi (`claude/project-thread-
 | Testi corti | 20 su 24 | 2 | 3.968 |
 
 I due rifiuti sono `read_files` con 9 e 12 file, oltre il limite di 8, sulla richiesta di cancellare i dati vecchi. In una delle due il modello ha chiamato anche `run_command`, che lì non era una risposta giusta. Come previsto, i due strumenti sbagliati solo con i testi corti riprendono lo schema intero (`LUNGHI` in `scripts/strumenti_corti.py`): i testi corti salgono da 2.770 a 2.960 token stimati, i modi `corto` e `corto_senza_piano` dei turni a 2.226 e 1.796 token di strumenti. Il secondo giro è l'ultimo: se non passa, i 48 turni non partono con questi testi.
+
+**Scelte, secondo giro, 2:55: passa.** Testi di oggi 19 su 24, testi corti 18 su 24 (il minimo era 17), nessuna chiamata rifiutata. Token veri della richiesta: 7.682 contro 4.154. Sulla richiesta di cancellare i dati vecchi i testi corti portano a `run_command` in tre risposte su quattro nei due giri: comandi di sola lettura (`ls`, `cat`, `stat`), contati come sbagliati perché la regola era scritta prima.
+
+**Turni:** partiti alle 2:57, codice `a87e6c7`.
