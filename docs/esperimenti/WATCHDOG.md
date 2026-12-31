@@ -22,6 +22,8 @@ Nel profilo usato da Filfar erano già spenti l'avviso sul ragionamento lungo, l
 
 **Difetto trovato e corretto su questo ramo.** L'elenco dei test scritti da Glimmer ripartiva vuoto a ogni richiesta. Dalla seconda richiesta di una chat la guardia li trattava come test dell'utente: 56 rifiuti in 19 seconde richieste su 72.
 
+**Buco trovato il 31 dicembre: il passo annunciato e non fatto.** In un turno Glimmer ha chiuso con «Ora implemento `motore.py`.» senza chiamare strumenti, e l'harness lo ha segnato completato: nessuna riga scritta, 1.646 casi falliti su 1.647. La rete che copre questo caso (`spinta`) è spenta nel profilo capace, e la frase non era comunque nel suo elenco. È successo 1 volta su 275 turni di prova e mai nelle 81 richieste vere di dicembre. La rete nuova `annuncio` vale in tutti e due i profili: guarda solo l'ultima frase e scatta una volta. Riletta su tutte quelle chiusure, riconosce quel caso e non dà falsi allarmi.
+
 ## Che cosa si prova
 
 L'avviso di rilettura dice a Glimmer che sta rileggendo righe che ha già davanti. Turni interi con e senza direbbero poco, perché l'avviso scatta in pochi turni e il resto è rumore. Si riparte invece da **16 turni già registrati, subito dopo il primo avviso**, con due corse gemelle:

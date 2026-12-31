@@ -169,6 +169,17 @@ def test_capace_niente_senza_prova(tmp_path):
     assert not any("nessuna scrittura" in s for s in _solleciti(capace))
 
 
+def test_anche_il_capace_non_chiude_su_un_passo_solo_annunciato(tmp_path):
+    passi = [
+        [StreamEvent("content", text="Specifica chiara. Ora scrivo `a.py`.")],
+        [_call("write_file", {"filepath": "a.py", "content": "x = 1\n"}, "w1")],
+        [StreamEvent("content", text="Fatto: creato a.py.")],
+    ]
+    _e, messaggi, _ = _gira(tmp_path, passi, "crea a.py", profilo="capace")
+    assert any("Hai annunciato" in s for s in _solleciti(messaggi))
+    assert (tmp_path / "a.py").read_text(encoding="utf-8") == "x = 1\n"
+
+
 # ---------------------------------------------------------------------------
 # Tool script
 # ---------------------------------------------------------------------------
