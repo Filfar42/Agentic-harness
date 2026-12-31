@@ -23,6 +23,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 from core import agent
 from core.backend import StreamEvent
 from core.ciclo import avanzamento as av
@@ -117,6 +119,32 @@ def test_senza_prova_tace_se_c_e_una_scrittura_o_la_richiesta_e_una_domanda():
     assert reti.rete_senza_prova(
         _contesto(richiesta="cosa fa stats.py?", risposta="Fatto: ecco la spiegazione.")
     ) is None
+
+
+@pytest.mark.parametrize("testo", [
+    # La chiusura vera del 31/12/2026: piano lungo, poi l'annuncio, zero scritture.
+    "Prima di scrivere ho verificato le semantiche.\n\n1. **Parser** da zero.\n\nOra implemento `motore.py`.",
+    "Ho letto i due file: ora scrivo l'implementazione completa.",
+    "The spec is clear. Now I will write the module.",
+])
+def test_annuncio_il_passo_detto_e_non_fatto_non_chiude(testo):
+    iv = reti.rete_annuncio(_contesto(risposta=testo))
+    assert iv is not None and iv.rete == "annuncio"
+    stato = StatoTurno(max_passi=20, max_passi_di_servizio=8)
+    stato.segna("annuncio")
+    assert reti.rete_annuncio(_contesto(stato=stato, risposta=testo)) is None
+
+
+@pytest.mark.parametrize("testo", [
+    "Fatto: motore implementato.\nVerifica: 12 passed.\nPoi: aggiungo altri casi.",
+    "I totali non tornano per due righe. Se vuoi correggo il foglio.",
+    "Con la tua conferma correggo, rieseguo i test e chiudo il punto 8.",
+    "Vuoi che scrivo anche i test?",
+    "Ora implemento la cache nel terzo modulo: era la riga sbagliata. Il difetto e' li'.",
+    "",
+])
+def test_annuncio_tace_su_resoconti_domande_e_offerte(testo):
+    assert reti.rete_annuncio(_contesto(risposta=testo)) is None
 
 
 def test_piano_aperto_rimanda_la_vittoria_prematura():

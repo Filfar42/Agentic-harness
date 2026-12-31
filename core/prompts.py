@@ -305,6 +305,13 @@ TOOL_NUDGE = (
     "dillo in una riga e spiega perche'."
 )
 
+# La risposta finisce con "Ora implemento X" e nessuna chiamata.
+ANNUNCIO_NUDGE = (
+    "Hai annunciato il passo successivo, ma nel messaggio non c'era nessuna "
+    "chiamata: non e' stato eseguito niente. Fallo adesso con il tool adatto. "
+    "Se invece il lavoro e' finito, scrivi il riepilogo di cio' che hai fatto."
+)
+
 # Iniettato quando il modello ha fatto la cosa giusta -- fermarsi e chiedere --
 # ma l'ha fatta a parole. Il testo libero non arriva all'utente come domanda:
 # resta nel flusso e il turno si chiude senza risposta. Il tool si', e mette
