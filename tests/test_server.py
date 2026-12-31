@@ -546,6 +546,37 @@ def test_native_dialog_degrades_cleanly_without_a_display():
     with pytest.raises(DialogUnavailable):
         pick_folder("/tmp")
 
+def test_i_test_dell_agente_restano_suoi_alla_richiesta_dopo(client):
+    """Nelle prove del 30/12/2026 la guardia ha respinto 56 correzioni di Glimmer
+    a test che aveva scritto lui, perche' ogni richiesta ripartiva da zero."""
+    from core import session as session_mod
+    from core.tools import tool_edit_file, tool_write_file
+    from server import main as server_main
+
+    stato = server_main.STATE
+    session_id = stato.new_session()
+    ctx = stato.tool_ctx(session_id)
+    (ctx.base / "test_utente.py").write_text("def test_u():\n    assert 1 == 1\n", encoding="utf-8")
+    tool_write_file(ctx, "test_mio.py", "def test_m():\n    assert 1 == 2\n")
+
+    def correggi(nome, prima, dopo):
+        dopo_ctx = stato.tool_ctx(session_id)
+        dopo_ctx.red_command = "python -m pytest -q"
+        dopo_ctx.known_files.add(nome)
+        return json.loads(tool_edit_file(dopo_ctx, nome, prima, dopo))
+
+    assert "error" not in correggi("test_mio.py", "assert 1 == 2", "assert 1 == 1")
+    assert "toglie o cambia" in correggi("test_utente.py", "assert 1 == 1", "assert 1 == 2")["error"]
+
+    # Anche dopo un riavvio: l'elenco sta nella conversazione salvata.
+    sess = stato.session(session_id)
+    sess["messages"] = [{"role": "user", "content": "x"}]
+    session_mod.save_session(sess)
+    riletta = {}
+    assert session_mod.load_session(riletta, session_id)
+    assert riletta["authored_tests"] == {"test_mio.py"}
+
+
 def test_known_files_survive_across_turns(client):
     """Letto una volta, l'agente non deve rileggere lo stesso file ogni turno."""
     from server import main as server_main
