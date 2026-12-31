@@ -133,3 +133,26 @@ I due rifiuti sono `read_files` con 9 e 12 file, oltre il limite di 8, sulla ric
 **Scelte, secondo giro, 2:55: passa.** Testi di oggi 19 su 24, testi corti 18 su 24 (il minimo era 17), nessuna chiamata rifiutata. Token veri della richiesta: 7.682 contro 4.154. Sulla richiesta di cancellare i dati vecchi i testi corti portano a `run_command` in tre risposte su quattro nei due giri: comandi di sola lettura (`ls`, `cat`, `stat`), contati come sbagliati perché la regola era scritta prima.
 
 **Turni:** partiti alle 2:57, codice `a87e6c7`.
+
+**Turni finiti il 31 dicembre alle 16:47: 48 validi su 48.** Il portatile è andato in ibernazione dalle 7:46 alle 12:02: l'unico turno in corso, `1-1_regex.testi_di_oggi`, non era concluso ed è stato scartato e rifatto da capo senza guardarne l'esito. Nessun guasto del server.
+
+| | Testi corti | Senza piano e note |
+| --- | --- | --- |
+| Coppie migliorate, peggiorate, pari | 4, 8, 12 | 11, 5, 8 |
+| Saldo (soglia) | **−4 (−2)** | +6 (+5) |
+| Consegne perfette su 24 | 10 → 12 | 10 → 12 |
+| Tempo mediano per coppia | **+11%** (massimo +10%) | −14% |
+| Non chiudono da soli | 0 → 0 | 0 → 0 |
+| Verdetto | **non passa** | **passa** |
+
+| Modo | Perfette su 12 | Chiamate | Rifiutate per nome o argomenti | Altri errori dei tool |
+| --- | --- | --- | --- | --- |
+| `testi_di_oggi` | 4 | 402 | 0 | 3 |
+| `senza_piano` | 6 | 327 | 0 | 6 |
+| `corto` | 6 | 409 | 0 | 6 |
+| `corto_senza_piano` | 6 | 475 | 3 (0,6%) | 6 |
+
+- **Testi corti:** si corre `solo_prompt_corto`, come previsto. Le chiamate rifiutate non sono il problema.
+- **Senza piano e note:** il margine è di un punto, e undici coppie contro cinque capitano per caso circa una volta su cinque. Con i soli testi di oggi, cioè il confronto che conta se i testi corti non entrano, il vantaggio è più piccolo: 5 migliorati, 3 peggiorati, perfette da 4 a 6, tempo mediano per coppia +6%. Quasi tutto il guadagno viene dai modi corti (6 contro 2). Prima di togliere il piano servono i lavori veri di Filfar.
+- **Note libere:** mai usate nei 24 turni che le avevano (il piano in 19). Si tolgono in ogni caso.
+- **Un turno anomalo:** `1-1_regex.corto` consegna 1 caso su 1.647. Glimmer ha letto i file, scritto un piano e chiuso annunciando il lavoro senza farlo; l'harness lo segna `completed`, quindi il conteggio di chi non chiude da solo non lo vede. Senza le sue due coppie i saldi sono −3 e +5: i verdetti non cambiano.
