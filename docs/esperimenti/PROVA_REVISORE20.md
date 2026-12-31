@@ -53,3 +53,28 @@ python scripts/prova_revisore20.py --bozze CARTELLA_DELLA_COPPIA --out CARTELLA 
 ```
 
 Una corsa salvata non si rifà: rilanciare il comando riprende da dove era.
+
+## Esiti
+
+Prova del 31 dicembre 2026, dalle 21:45 alle 23:16: 90 riletture valide su 90, nessun errore del server.
+
+**`venti` non raggiunge il criterio.** Trova un difetto vero in 13,5 bozze sbagliate su 20, contro 11,3 di `oggi`: 2,2 in più, ne servivano 3. Le segnalazioni false non crescono. Il revisore resta com'è.
+
+| Giro | Bozze sbagliate con un difetto vero | Segnalazioni vere / false | Non concluse | Secondi, mediana |
+| --- | --- | --- | --- | --- |
+| `venti`, primo | 14 su 20 | 21 / 7 | 0 su 30 | 52 |
+| `venti`, secondo | 13 su 20 | 24 / 6 | 1 su 30 | 54 |
+| `oggi`, questa prova | 11 su 20 | 25 / 7 | 10 su 30 | 59 |
+| `oggi`, prova della coppia | 10 su 20 | 19 / 12 | 11 su 30 | vedi [PROVA_COPPIA.md](PROVA_COPPIA.md) |
+| `oggi`, conferma | 13 su 20 | 22 / 6 | 4 su 30 | 49 |
+
+- **Il giro nuovo di `oggi` sta in mezzo agli altri due**, quindi quelli già noti non spostano il confronto.
+- **Le riletture si concludono quasi sempre, ma questo non basta.** Nelle bozze sbagliate `oggi` ha lasciato 7 riletture non concluse e 2 «nessun rilievo» su 20. `venti` ne ha lasciate 0 e 12 su 40. Una parte di quello che prima restava aperto adesso si chiude con un via libera sbagliato, che è peggio di un «non concluso».
+- **I passi in più si usano:** 25 riletture `venti` su 40 bozze sbagliate hanno superato i 10 passi, 14 delle quali con un difetto vero. Il tempo non cresce.
+- **Il sollecito nuovo** è arrivato in 10 riletture su 60. In `oggi` quello da autore è arrivato in 9 su 30.
+
+**Regola di giudizio.** Vale il confronto con il riferimento, come nella prova della coppia. Con una regola più stretta, che conta come false anche le segnalazioni su dati che la richiesta esclude (per esempio `memoryview` in `binari`), la differenza scende a circa 1. Il conto stretto non è stato rifatto sulla prova della coppia. L'esito è lo stesso.
+
+**Osservazione fatta dopo, da non prendere per un risultato.** Due riletture della stessa bozza trovano difetti diversi. Sommando le segnalazioni di due giri di `oggi`, le bozze sbagliate con un difetto vero sono 15, 17 e 17 su 20 nelle tre coppie possibili; con i due giri di `venti` sono 16. Tutti e cinque i giri insieme arrivano a 19. Rileggere due volte sembra quindi aiutare più che cambiare passi e solleciti, ma raddoppia circa anche le segnalazioni false. Se questo migliori i lavori finiti non è stato misurato.
+
+Voti e conti: `glimmer-campagna/analisi/revisore20/` (`rilievi.md`, `conta.py`, `extra.py`).
