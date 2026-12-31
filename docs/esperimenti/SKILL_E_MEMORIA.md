@@ -87,6 +87,12 @@ python scripts/prova_memoria.py riepilogo --out CARTELLA/turni
 
 Si può fermare e riprendere: un turno finito non si rifà. Se nel frattempo la base cambia (strumenti nuovi, testi corti), `--repo` indica il checkout, uguale per tutti i modi.
 
+## Base della prova, 31 dicembre
+
+Il codice dell'harness in prova è `c066bee` (`--repo`): main f13f3de più il ramo degli strumenti `claude/project-thread-2lbk78`, con i testi di oggi e il piano, senza le varianti della prova su prompt e piano. Gli script sono quelli di questo ramo. La PR 34 (main 55b395c) non è nella base: conserva i test scritti da Glimmer fra le richieste della stessa chat, mentre qui la seconda chat è una conversazione nuova, che parte senza anche nell'app.
+
+Scelto prima di partire. Provato contro un server finto con questa base: domande e due progetti in tutti i modi, nessun errore, stessa impronta nei quattro modi.
+
 ## Esiti
 
 Ancora nessuno.
