@@ -271,7 +271,6 @@ html[data-theme="dark"] .pr-menu { box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5); }
   .pr-scheda[data-scheda="memoria"] { order: 2; }
   .pr-scheda[data-scheda="chat"] { order: 3; }
   .pr-scheda[data-scheda="istruzioni"] { order: 4; }
-  .pr-scheda[data-scheda="libreria"] { order: 5; }
   .pr-home { padding: 24px 18px 40px; }
   .pr-testa { flex-wrap: wrap; }
 }
@@ -452,15 +451,6 @@ html[data-theme="dark"] .pr-menu { box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5); }
   background: linear-gradient(transparent, var(--surface));
 }
 
-/* Libreria */
-.pr-libreria { list-style: none; margin: 0 -8px; padding: 0; }
-.pr-libreria button {
-  display: flex; align-items: baseline; gap: 9px; width: 100%; padding: 5px 8px; border-radius: 8px; text-align: left;
-}
-.pr-libreria button:hover { background: var(--bg-subtle); }
-.pr-libreria .n { flex: none; font-family: var(--mono); font-size: 11px; color: var(--text-faint); width: 2.6em; }
-.pr-libreria .t { flex: 1; min-width: 0; font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
 /* Scheletro di caricamento: righe grigie al posto del testo, non uno spinner
    in mezzo alla pagina. */
 .pr-scheletro { display: flex; flex-direction: column; gap: 8px; }
@@ -476,7 +466,7 @@ html[data-theme="dark"] .pr-menu { box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5); }
 .pr-errore-pagina h2 { margin: 0 0 6px; font-size: 18px; }
 .pr-errore-pagina p { margin: 0 0 16px; color: var(--text-muted); font-size: 13.5px; }
 
-/* ---------- finestre (nuovo progetto, impostazioni, libreria) ---------- */
+/* ---------- finestre (nuovo progetto, impostazioni) ---------- */
 
 .pr-velo {
   position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
@@ -491,7 +481,6 @@ html[data-theme="dark"] .pr-velo { background: rgba(0, 0, 0, 0.58); }
   box-shadow: 0 28px 70px rgba(6, 20, 24, 0.30), 0 3px 10px rgba(6, 20, 24, 0.10);
   overflow: hidden; animation: imp-entra 220ms var(--ease-out) both;
 }
-.pr-finestra.larga { width: min(760px, 100%); }
 html[data-theme="dark"] .pr-finestra { box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55); }
 .pr-finestra-testa { display: flex; align-items: flex-start; gap: 12px; padding: 20px 22px 6px; }
 .pr-finestra-testa h2 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.015em; }
@@ -545,11 +534,6 @@ html[data-theme="dark"] .pr-finestra { box-shadow: 0 28px 70px rgba(0, 0, 0, 0.5
 }
 .pr-zona-rischio div { flex: 1; min-width: 0; font-size: 12px; color: var(--text-muted); line-height: 1.5; }
 .pr-zona-rischio strong { display: block; color: var(--text); font-size: 13px; }
-
-.pr-lettura {
-  font-size: 13.5px; line-height: 1.65; color: var(--text);
-}
-.pr-lettura pre { white-space: pre-wrap; }
 
 /* ---------- la goccia della memoria in chat ---------- */
 

@@ -151,7 +151,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
         stesa: list[float] = []
         ciclo: dict[str, Any] = {
             "max_steps": MAX_PASSI, "profilo": "capace", "revisore": True, "compact_max_tokens": 98304,
-            "plan_gate": False, "auto_preview": False, "libreria_attiva": False, "memoria_progetto": False,
+            "plan_gate": False, "auto_preview": False, "memoria_progetto": False,
             **accettate(agent.run_turn, livello_pensiero_fisso=True, controllo_regole=scelta["regole"]),
             # Le varianti in prova non passano da ``accettate``: un nome sbagliato deve fermare tutto.
             **scelta.get("ciclo", {})}

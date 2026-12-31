@@ -951,3 +951,36 @@ def test_un_riassunto_tagliato_si_riprova_una_volta_col_tetto_pieno():
     assert testo
     assert len(be.chiamate) == 2
     assert be.chiamate[1][1].max_tokens == compaction.MAX_TOKEN_RIASSUNTO_TETTO
+
+
+# Quello che Glimmer ha scritto davvero il 30/12/2026 al posto di un riassunto.
+CONTINUA_IL_LAVORO = "Correggo i cinque difetti segnalati.filepath: foglio.py\nstart_line: 440\nend_line: 560"
+
+
+def test_una_risposta_che_non_e_un_riassunto_si_riprova_una_volta():
+    class ContinuaUnaVolta(FintoBackend):
+        def stream(self, messages, tools, params):
+            if not self.chiamate:
+                self.chiamate.append((messages, params))
+                yield StreamEvent(kind="content", text=CONTINUA_IL_LAVORO)
+                return
+            yield from super().stream(messages, tools, params)
+
+    be = ContinuaUnaVolta()
+    testo = compaction.costruisci_riassunto(
+        "riga di lavoro\n" * 200, backend=be, params=GenParams(num_ctx=65536, max_tokens=32768)
+    )
+    assert testo == be.testo
+    assert len(be.chiamate) == 2
+    assert be.chiamate[1][0][-1]["content"].endswith(compaction.FINE_TRASCRIZIONE)
+
+
+def test_se_non_arriva_un_riassunto_la_cronologia_resta_intera():
+    msgs = cronologia(14)
+    prima = list(msgs)
+    be = FintoBackend(CONTINUA_IL_LAVORO)
+    esito = compatta_cronologia(
+        msgs, backend=be, params=GenParams(num_ctx=8192), budgets=Budgets(), strip_thinking=True)
+    assert esito is None
+    assert msgs == prima
+    assert len(be.chiamate) == 2

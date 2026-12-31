@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from core import libreria, spec_delega
+from core import spec_delega
 from core.prompts import DELEGA_ESEMPIO, DELEGA_NUDGE
 
 
@@ -56,15 +56,6 @@ def test_oltre_la_finestra_escono_i_piu_vecchi(tmp_path):
     fatti = spec_delega.leggi(tmp_path)
     assert len(fatti) == spec_delega.MAX_FATTI
     assert fatti[-1]["domanda"].endswith(str(spec_delega.MAX_FATTI + 9))
-
-
-def test_i_fatti_stanno_dove_la_libreria_non_li_vede(tmp_path):
-    """Una cartella nascosta sola invece di due: il file comincia per punto e
-    `libreria.voci()` raccoglie i *.md, quindi non lo incrocia mai."""
-    spec_delega.registra(tmp_path, domanda="x", passi=1, riuscito=True)
-    libreria.archivia(tmp_path, riassunto="FATTO: qualcosa", richieste=["fai"])
-    assert len(libreria.voci(tmp_path)) == 1
-    assert (tmp_path / ".memoria" / spec_delega.NOME).exists()
 
 
 def test_un_file_illeggibile_vale_come_nessun_fatto(tmp_path):

@@ -316,7 +316,7 @@ def _gira(tmp_path: Path, passi, **opzioni: Any):
         tools_schema=[*TOOLS_SCHEMA, *SCRIPT_TOOLS, *LAVORATORE_TOOLS],
         tool_ctx=ToolContext(workspace=str(tmp_path), sandbox="host"), ui_messages=messaggi,
         system_prompt="SYS", env_header=None, max_steps=16, require_plan=False, compact_history=False,
-        auto_preview=False, estratto_pensiero=False, libreria_attiva=False,
+        auto_preview=False, 
         **{"profilo": "capace", **opzioni}))
     return eventi, messaggi
 

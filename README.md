@@ -524,6 +524,19 @@ modello richiesto.
 
 ## Storia delle revisioni
 
+**Via la distillazione del ragionamento e la libreria** (30/12/2026, versione
+non ancora numerata) — nella prova con Glimmer nessuna delle due ha migliorato
+le consegne quanto serviva: la distillazione 6 meglio e 3 peggio su 16, con il
+49% di tempo in piu'; la libreria 1 meglio e 3 peggio su 8.
+
+- **Alla chiusura di un punto** non parte piu' la chiamata che riassumeva il
+  ragionamento.
+- **Il riassunto della cronologia** non finisce piu' in `.memoria/`: quello
+  precedente entra nel nuovo, e vincoli e cose aperte hanno 4.000 caratteri
+  invece di 1.800.
+- **Dalla schermata del progetto** sparisce la scheda Libreria. I file gia'
+  scritti in `.memoria/` restano dove sono.
+
 **Menu piu' corto** (29/12/2026, versione non ancora numerata) — 25 voci in
 meno su 67. Ogni voce era una combinazione in piu' da provare, e quasi nessuna
 veniva toccata.
@@ -617,9 +630,8 @@ ripartiva da capo. Ora la scrive l'harness:
 **La schermata del progetto** e' un cruscotto: testata e composer (una chat
 nuova parte gia' nel progetto), poi le schede **Riprendi da qui** (l'ultima
 chat: piano, checkpoint, ultima risposta), **Memoria** (filtri per tipo,
-provenienza, aggiunta e correzione in riga), **Conversazioni**, **Istruzioni**
-e **Libreria** (`.memoria/`, con lettore). Sotto gli 860 px diventa una
-colonna sola. La creazione e' guidata (cartella esistente o nuova, nome,
+provenienza, aggiunta e correzione in riga), **Conversazioni** e
+**Istruzioni**. Sotto gli 860 px diventa una colonna sola. La creazione e' guidata (cartella esistente o nuova, nome,
 istruzioni, wiki facoltativa) e le impostazioni del progetto hanno una
 finestra loro.
 

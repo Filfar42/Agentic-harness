@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 
 from core import agent as agent_mod
-from core import compaction, pensiero, prompts, regia_pensiero
+from core import compaction, prompts, regia_pensiero
 from core import system_prompt as sp
 from core.backend import StreamEvent
 from core.config import DEFAULTS, GenParams
@@ -39,12 +39,9 @@ def test_senza_tipo_il_budget_resta_il_tetto_storico():
     assert tabella[regia_pensiero.DECISIONE] == agent_mod.THINK_CEILING_FIRST
 
 
-def test_riassunto_ed_estratto_hanno_spazio_per_le_risposte_misurate():
+def test_il_riassunto_ha_spazio_per_le_risposte_misurate():
     # Compattazioni Qwen4: 561, 700 (tagliata), 700 (tagliata).
     assert compaction.MAX_TOKEN_RIASSUNTO >= 1000
-    # Estratti Qwen4 riusciti fino a 473 token, tre tagliati a 500.
-    assert pensiero.MAX_TOKEN_ESTRATTO >= 700
-    assert pensiero.MAX_TOKEN_ESTRATTO < compaction.MAX_TOKEN_RIASSUNTO
 
 
 # ---------------------------------------------------------------------------

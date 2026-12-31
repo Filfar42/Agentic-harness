@@ -239,7 +239,6 @@ def esegui(
         plan_gate=False,
         enable_nudge=False,
         abilita_delega=False,
-        libreria_attiva=False,
         initialize_workspace=False,
         memoria_progetto=False,
         profilo=CAPACE,

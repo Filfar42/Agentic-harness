@@ -28,7 +28,7 @@ const state = {
   progetto: null,
   progettoHome: false,
   // Tutto quello che serve alla schermata (chat, archiviate, "Riprendi da
-  // qui", libreria): arriva in una chiamata sola da /api/progetti/home.
+  // qui"): arriva in una chiamata sola da /api/progetti/home.
   progettoDati: null,
   // Albero dei progetti nella colonna di sinistra. ``progettiAperti`` sono i
   // percorsi espansi, ``progettoChat`` le chat di ciascuno, chieste quando
@@ -42,7 +42,6 @@ const state = {
   memoriaModulo: null,
   istruzioniInModifica: false,
   istruzioniTutte: false,
-  libreriaTutta: false,
   progettoCerca: '',
   progettoArchiviateAperte: false,
   // Voci della memoria appena cambiate: si evidenziano per qualche secondo.
