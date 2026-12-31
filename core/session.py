@@ -95,7 +95,7 @@ def _read_metadata(path: Path) -> dict[str, Any] | None:
         for key in ("touched_files", "known_files", "authored_tests"):
             if key in data and (not isinstance(data[key], list) or any(not isinstance(x, str) for x in data[key])):
                 raise JsonBoundaryError(f"Invalid storage field: {key}")
-        for key in ("messages", "attachments", "plan", "notes"):
+        for key in ("messages", "attachments", "plan"):
             if key in data and (not isinstance(data[key], list) or any(not isinstance(x, dict) for x in data[key])):
                 raise JsonBoundaryError(f"Invalid storage field: {key}")
         if data.get("preview") is not None and not isinstance(data["preview"], dict):
@@ -545,7 +545,6 @@ def save_session(state: Any, *, force: bool = False, riscrivi: bool = False) -> 
         # Foglio di note del compito: come il piano sopravvive ai turni, e a
         # differenza della cronologia sopravvive anche alla compattazione --
         # e' esattamente il motivo per cui esiste.
-        "notes": list(state.get("notes", [])),
         # Ultima anteprima mostrata: riaprendo la conversazione il pannello
         # torna com'era. Le anteprime di applicazioni si ricontrollano al
         # momento -- un processo del turno di ieri non e' piu' vivo.
@@ -933,7 +932,6 @@ def load_session(state: Any, session_id: str) -> bool:
     state["authored_tests"] = set(data.get("authored_tests", []))
     state["plan"] = list(data.get("plan", []))
     state["contratto"] = dict(data.get("contratto") or {})
-    state["notes"] = list(data.get("notes", []))
     sidecar = _load_telemetry(session_id)
     inline = data.get("turn_telemetry")
     # Il campo inline esiste solo nelle sessioni legacy o nel fallback di un
@@ -980,7 +978,6 @@ def new_session(state: Any) -> str:
     state["authored_tests"] = set()
     state["plan"] = []
     state["contratto"] = {}
-    state["notes"] = []
     state["preview"] = None
     state["checkpoint"] = None
     state["attachments"] = []

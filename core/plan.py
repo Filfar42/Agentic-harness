@@ -100,6 +100,14 @@ def pulisci_testo(text: str) -> str:
     return testo[:MAX_TEXT_CHARS]
 
 
+# Quando si chiude un punto, detto con le stesse parole ovunque: il blocco del
+# piano, la descrizione del tool e i solleciti che lo spiegano la prendono da qui.
+REGOLA_CHIUSURA = (
+    "Chiudi un punto (action='complete') quando hai visto l'esito della sua "
+    "ultima azione, insieme alla prima azione del punto successivo: e' una "
+    "chiamata in piu' in quel passo, non un passo in piu'."
+)
+
 # La nota di chiusura e' cio' che resta al modello di un punto finito. Fino al
 # 30/12/2026 il tetto era 200 e tagliava in silenzio: nelle sessioni vere di
 # glimmer 27 note su 51 lo superavano (la piu' lunga 617 caratteri) e il 30% del
@@ -568,18 +576,13 @@ def render_block(plan: Plan, *, steps_left: int | None = None) -> str:
         coda.append(
             f"Stai lavorando al punto {corrente.id}. Fai la prossima azione "
             "concreta per questo punto e basta: non ripianificare, il piano ce "
-            "l'hai qui sopra. Quando l'ultima azione del punto lo conclude, "
-            "mettici accanto manage_plan action='complete' nello **stesso "
-            "passo**: chiudere il punto non e' un passo a se', e il punto "
-            "successivo si apre da solo.\n"
-            # L'istruzione di sopra, presa alla lettera, chiedeva l'impossibile
-            # quando l'ultima azione era una verifica: il risultato non era
-            # ancora arrivato, quindi il completamento veniva deciso su un esito
-            # sconosciuto. Il caso non e' raro, e' il caso normale -- l'ultima
-            # azione di quasi ogni punto e' lanciare un test.
-            "Se pero' l'ultima azione e' una verifica, aspetta il suo esito e "
-            "chiudi il punto al passo dopo, senza rieseguire il comando che hai "
-            "gia' valutato. Un punto puo' chiudersi anche con una verifica "
+            "l'hai qui sopra. "
+            # Una regola sola. Prima erano due -- "nello stesso passo
+            # dell'ultima azione", ma "al passo dopo se e' una verifica", cioe'
+            # quasi sempre -- e in 32 passi di dicembre Glimmer si e' fermato a
+            # ragionare su quale valesse.
+            f"{REGOLA_CHIUSURA} Non rieseguire il comando che hai gia' "
+            "valutato. Un punto puo' chiudersi anche con una verifica "
             "rossa, se il rosso e' cio' che il punto doveva dimostrare: lo stato "
             "delle verifiche si tiene per conto suo e non si cancella chiudendo."
         )

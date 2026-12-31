@@ -780,3 +780,31 @@ def test_ignore_red_senza_motivo_non_giustifica_ma_non_blocca(tmp_path):
         "note": "Docker non disponibile in questo ambiente"}))
     assert buono["rossi_ignorati"] == 1
     assert not registro.pendenti
+
+
+def test_la_regola_di_chiusura_e_una_sola_ovunque():
+    """Erano due e si contraddicevano: "nello stesso passo dell'ultima azione",
+    ma "al passo dopo se e' una verifica", cioe' quasi sempre."""
+    from core.plan import REGOLA_CHIUSURA, Plan, render_block
+    from core.prompts import PLAN_NUDGE
+    from core.tools import PLAN_TOOL, TOOLS_SCHEMA, lean_tools_schema
+
+    p = Plan()
+    p.set_steps(["esegui: uno", "esegui: due"])
+    p.avanza()
+    testi = [render_block(p), PLAN_NUDGE]
+    for schemi in (TOOLS_SCHEMA, lean_tools_schema(TOOLS_SCHEMA)):
+        testi += [t["function"]["description"] for t in schemi
+                  if t["function"]["name"] == PLAN_TOOL]
+    assert len(testi) == 4
+    for testo in testi:
+        assert testo.count(REGOLA_CHIUSURA) == 1
+        assert "stesso passo" not in testo.lower() and "al passo dopo" not in testo
+
+
+def test_le_note_libere_non_ci_sono_piu():
+    from core.system_prompt import SYSTEM_PROMPT
+    from core.tools import TOOL_IMPLS, TOOLS_SCHEMA
+
+    assert "manage_notes" not in TOOL_IMPLS
+    assert "manage_notes" not in SYSTEM_PROMPT + json.dumps(TOOLS_SCHEMA)

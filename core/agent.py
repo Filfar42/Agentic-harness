@@ -46,7 +46,6 @@ from . import memoria_progetto as memoria_mod
 from . import progetto as progetto_mod
 from . import wiki_search as wiki_search_mod
 from . import verifiche as verifiche_mod
-from .notes import render_block as render_notes
 from .plan import render_block, render_summary
 from .prompts import (
     CONTROLLI_CHIUSURA_NOTA,
@@ -70,7 +69,6 @@ from .textutils import (
 )
 from .tools import (
     ASK_USER_TOOL,
-    NOTES_TOOL,
     PLAN_TOOL,
     PREVIEW_TOOL,
     ToolContext,
@@ -139,7 +137,6 @@ from .ciclo.eventi import (  # noqa: F401 - ri-esportati
     AwaitingUserInput,
     TurnFinished,
     HistoryCompacted,
-    NotesUpdated,
     PlanUpdated,
     PreviewUpdated,
     AgentError,
@@ -1122,7 +1119,6 @@ class _Turno:
             plan_block=blocco_piano,
             delega_block=self.blocco_coda(self.max_steps - step) if self.blocco_coda else "",
             preview_block=render_preview_note(tool_ctx.preview),
-            notes_block=render_notes(tool_ctx.notes),
             skills_block=self.skills_block,
             wiki_state_block=self._blocco_stato_wiki(),
             progetto_block=self._blocco_memoria_progetto(),
@@ -2519,8 +2515,6 @@ class _Turno:
                     )
                     yield self.fine("awaiting_user", step)
                     return FINE
-            if call["name"] == NOTES_TOOL and ok:
-                yield NotesUpdated(notes=tool_ctx.notes.to_list())
             anteprima = preview_from_result(
                 call["name"], args, result, ok, auto=self.auto_preview
             )
@@ -2646,13 +2640,7 @@ class _Turno:
             budgets=self.budgets,
             nota_comunicazione=False,
         )
-        # Le note della chat vanno dentro la richiesta: sono "cosa ha capito"
-        # il modello in questa conversazione, cioe' la materia prima migliore
-        # per la memoria -- e muoiono con la chat.
-        richiesta = "\n\n".join(
-            b for b in (render_notes(tool_ctx.notes),
-                        memoria_mod.richiesta(config, piano_aperto=aperti)) if b
-        )
+        richiesta = memoria_mod.richiesta(config, piano_aperto=aperti)
         api.append({"role": "user", "content": richiesta})
         tetto, _spazio = tetto_per_la_finestra(
             api,

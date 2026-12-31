@@ -735,7 +735,7 @@ html[data-theme="dark"] { --quiet: #8499a0; }
    Con dieci punti la scheda diventava un muro, quindi scorre da sola invece di
    allungare il pannello e spingere il contesto sotto la piega. */
 .plan-count { float: right; color: var(--text-faint); font-variant-numeric: tabular-nums; letter-spacing: 0; }
-#plan, #notes {
+#plan {
   max-height: 40vh; overflow-y: auto;
   /* Spazio per la barra di scorrimento, così non copre il testo quando c'è, e
      margine negativo perché quando non c'è la scheda resti allineata. */
@@ -1106,18 +1106,6 @@ table.grid td.no { color: var(--text-faint); }
   color: var(--text-faint); padding: 5px 6px;
 }
 .file-chips .chip-dir:hover { color: var(--accent); background: var(--accent-soft); }
-
-/* Note di lavoro ------------------------------------------------------------ */
-.note-row {
-  display: flex; gap: 7px; align-items: flex-start;
-  font-size: 12px; line-height: 1.45; color: var(--text-muted);
-  padding: 4px 0;
-}
-.note-row + .note-row { border-top: 1px solid var(--border); }
-.note-dot {
-  flex: none; width: 4px; height: 4px; border-radius: 50%;
-  background: var(--accent); margin-top: 7px;
-}
 
 /* Confine della compattazione ------------------------------------------------
    Una riga orizzontale nel thread, non una scheda: segna un punto nel tempo, e

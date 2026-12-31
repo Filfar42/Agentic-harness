@@ -79,7 +79,6 @@ def test_l_apertura_automatica_viene_detta_nel_risultato(ctx):
     )
     assert "Punto 2 aperto" in esito["next_step"]
     assert "non serve action='start'" in esito["next_step"].lower()
-    assert "stesso passo" in esito["next_step"]
 
 
 def test_la_regola_di_un_punto_per_volta_resta(ctx):
@@ -160,7 +159,7 @@ def test_la_regola_del_raggruppamento_nomina_scritture_e_piano():
 
     assert "quattro write_file" in SYSTEM_PROMPT_LEAN
     assert "contabilita'" in SYSTEM_PROMPT_LEAN
-    assert "STESSO PASSO" in PLAN_NUDGE
+    assert "insieme alla prima azione del punto successivo" in PLAN_NUDGE
     assert "si apre" in PLAN_NUDGE
 
 

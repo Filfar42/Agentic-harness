@@ -31,7 +31,6 @@ from core.tools import ToolContext, dispatch, validate_tool_arguments
     ("read_file", {"filepath": "a.txt", "start_line": 20, "end_line": 2}),
     ("manage_plan", {"action": "set", "steps": [{"text": "unexpected object"}]}),
     ("manage_plan", {"action": "complete", "step_id": "1", "ignore_red": "false"}),
-    ("manage_notes", {"action": "invented"}),
     ("read_file", []),
     ("read_file", None),
     ("read_file", "{}"),

@@ -33,7 +33,6 @@ _EVENT_NAMES = {
     agent_mod.ToolFinished: "tool_end",
     agent_mod.AwaitingUserInput: "question",
     agent_mod.PlanUpdated: "plan",
-    agent_mod.NotesUpdated: "notes",
     agent_mod.HistoryCompacted: "compacted",
     agent_mod.PreviewUpdated: "preview",
     agent_mod.TurnFinished: "done",

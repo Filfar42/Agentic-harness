@@ -164,7 +164,7 @@ class StatoPunto:
     def registra_passo(self, chiamate: Sequence[tuple[str, bool]]) -> None:
         """I tool del passo appena chiuso, con il loro esito."""
         self.passi += 1
-        nomi = [n for n, _ in chiamate if n not in ("manage_plan", "manage_notes")]
+        nomi = [n for n, _ in chiamate if n != "manage_plan"]
         if any(not ok for _, ok in chiamate):
             self.fallimenti += 1
         if nomi and all(n in TOOL_DI_LETTURA for n in nomi):
@@ -213,7 +213,7 @@ def decidi(
     motivo = "tipo del punto" if tipo_punto else "nessun tipo"
 
     if not ha_piano and passo_nel_turno > 1 and ultimo_passo:
-        nomi = [n for n, _ in ultimo_passo if n not in ("manage_plan", "manage_notes")]
+        nomi = [n for n, _ in ultimo_passo if n != "manage_plan"]
         if any(not ok for _, ok in ultimo_passo):
             tipo_eff, motivo = DIAGNOSI, "senza piano: il passo precedente e' fallito"
         elif nomi and all(n in TOOL_DI_LETTURA for n in nomi):

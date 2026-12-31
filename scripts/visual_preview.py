@@ -122,7 +122,6 @@ def payload(session_id: str = "design") -> dict:
         "running": False,
         "pending": None,
         "plan": PLAN if messages else [],
-        "notes": [],
         "preview": None,
         "workspace_dir": SETTINGS["workspace_dir"],
         "model": SETTINGS["model_name"],
