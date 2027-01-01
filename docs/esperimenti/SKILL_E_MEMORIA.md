@@ -129,7 +129,7 @@ Dopo gli esiti Filfar ha scelto di accendere la memoria in tutte le cartelle, te
 
 **Primo giro, 1 gennaio, 12:34-13:09: non valido.** 24 turni, 62/62 `memoria`, 4/4 `aggiornata`, 40/40 `autonoma`, ma con lo stesso difetto: la memoria la scriveva prima il revisore, e in 10 chat su 12 l'autore non l'ha poi cambiata. Non dice che cosa scriverebbe l'autore da solo, che è quello che succede nell'app.
 
-**Da rifare**, con lo script corretto e un test che lo controlla: 12 prime chat, 12 seconde chat `memoria` e 12 `elenco`, in una cartella non registrata, sul codice di questo ramo. Circa 55 minuti. Criteri fissati prima di partire:
+**Rifatta**, con lo script corretto e un test che lo controlla: 12 prime chat, 12 seconde chat `memoria` e 12 `elenco`, in una cartella non registrata, sul codice di questo ramo. Circa 55 minuti. Criteri fissati prima di partire:
 
 - **Memoria:** resta se passa almeno 50 casi `memoria` su 62 e almeno 38 `autonoma` su 40. Il confronto con i 54 di prima non vale più: 50 è la soglia che la prima prova chiedeva a `skill`, più severa dei 40 chiesti alla memoria.
 - **Elenco:** resta se la procedura è aperta in almeno 10 chat su 12 e passano almeno 50 casi `memoria` su 62.
@@ -138,3 +138,19 @@ Dopo gli esiti Filfar ha scelto di accendere la memoria in tutte le cartelle, te
 ```
 python scripts/prova_memoria.py turni --non-registrata --modi memoria elenco --api http://HOST:8090 --image IMMAGINE --out CARTELLA/uscita3
 ```
+
+### Esiti della prova rifatta, 1 gennaio, 14:26-15:20
+
+36 turni, tutti validi, codice `27cf6a5`. La memoria risulta scritta una volta sola per chat, dall'autore.
+
+| Modo | Casi `memoria` | `aggiornata` | `autonoma` | Lavori perfetti | Tempo mediano |
+| --- | --- | --- | --- | --- | --- |
+| `memoria` | 62/62 | 4/4 | 40/40 | 12/12 | 88 s |
+| `elenco` | 62/62 | 4/4 | 40/40 | 12/12 | 96 s, procedura aperta 12/12 |
+
+**Passano tutti e due.** Le 46 regole dette per il progetto nelle 12 prime chat sono tutte nella memoria, con le eccezioni.
+
+- **Il testo nuovo non è confrontato con il vecchio:** del vecchio non c'è una misura valida. `niente` (23/62) viene dalla prova del 31 dicembre, su un codice un po' diverso.
+- **Restano voci di troppo.** Nelle prime chat 6 su 69 descrivono solo la funzione chiesta. Nelle seconde quasi tutte le 26 aggiunte sono così, e 3 sono scelte di Glimmer, non regole di chi lo usa.
+- **Con molte chat la memoria può riempirsi.** Le voci sono al massimo 40, poi le nuove si rifiutano. Con due voci in più a chat ci si arriva in una ventina di chat nella stessa cartella. La prova ne fa due e non lo misura.
+- **Una regola cambiata si aggiorna:** in `sensori`, quando la richiesta dice che S3 è riparato, la voce è stata corretta in tutti e due i giri.
