@@ -169,6 +169,17 @@ def test_capace_niente_senza_prova(tmp_path):
     assert not any("nessuna scrittura" in s for s in _solleciti(capace))
 
 
+def test_l_avviso_di_rilettura_resta_solo_nel_guidato(tmp_path):
+    (tmp_path / "a.py").write_text("".join(f"x{i} = {i}\n" for i in range(40)), encoding="utf-8")
+    passi = [[_call("read_file", {"filepath": "a.py"}, f"r{i}")] for i in range(4)]
+    passi.append([StreamEvent("content", text="Il file assegna quaranta costanti.")])
+    _e, guidato, _ = _gira(tmp_path, list(passi), "che cosa fa a.py?")
+    _e, capace, _ = _gira(tmp_path, list(passi), "che cosa fa a.py?", profilo="capace")
+    forme = {"rilettura", "ripetizione"}
+    assert any(m.get("rete") in forme for m in guidato)
+    assert not any(m.get("rete") in forme for m in capace)
+
+
 def test_anche_il_capace_non_chiude_su_un_passo_solo_annunciato(tmp_path):
     passi = [
         [StreamEvent("content", text="Specifica chiara. Ora scrivo `a.py`.")],

@@ -68,6 +68,19 @@ python scripts/prova_watchdog.py --out CARTELLA --riepilogo
 
 `--dati` si legge soltanto. Si può fermare e riprendere: una corsa finita non si rifà.
 
-## Esiti
+## Esiti, 1 gennaio 2027
 
-Ancora nessuno.
+Prova girata dalle 23:29 alle 6:20, codice `55b395c`. Controllo a secco con Docker: 16 punti su 16. 64 corse finite e valide, nessun guasto del server. Nessuna corsa `senza` ha ricevuto l'avviso.
+
+| | Con avviso | Senza avviso |
+| --- | --- | --- |
+| Confronto sui casi nascosti (32 coppie) | 3 volte meglio | 7 volte meglio, 22 pari |
+| Lavori giusti | 11 | 13 |
+| Tempo totale | 201 minuti | 200 minuti |
+| Tempo mediano | 331 secondi | 370 secondi |
+| Token scritti in tutto | 1.317.037 | 1.300.169 |
+| Chiamate di lettura | 111 | 159 |
+
+Criterio: peggio meno meglio è -4 (massimo 2), due lavori giusti in più (minimo -1), tempo totale pari (massimo +10%). **Passa: l'avviso si toglie dal profilo capace.** Nel guidato resta, perché è pensato per modelli piccoli che qui non si sono provati.
+
+L'avviso fa quello che dice: con lui Glimmer legge meno. Ma leggere di più non costa tempo in tutto e non peggiora il lavoro. Questi dati non dimostrano che toglierlo migliori: 7 contro 3 può essere caso, e le differenze più grandi vengono da due corse singole (`regex`, da 58 a 1 casi falliti senza avviso; `foglio`, da 9 a 39 senza avviso).
