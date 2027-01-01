@@ -74,9 +74,16 @@ def prepara(modo: str, compito: str, prima: Path, registrata: bool = True) -> No
     from core import agent, progetto
 
     originale = agent.run_turn
+    partito = False
 
     @functools.wraps(originale)
     def avvolto(**k: Any) -> Any:
+        nonlocal partito
+        if partito:
+            # Revisore e deleghe passano da qui dentro il turno: restano come nell'app.
+            yield from originale(**k)
+            return
+        partito = True
         ctx = k["tool_ctx"]
         if modo == "elenco":
             k["skills_block"] = blocco_elenco(skill_di(compito))

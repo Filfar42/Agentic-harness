@@ -95,6 +95,12 @@ Scelto prima di partire. Provato contro un server finto con questa base: domande
 
 ## Esiti
 
+> **Correzione, 1 gennaio 2027.** Lo script applicava il modo anche al revisore, che nell'app non riceve le procedure e non scrive la memoria. Quindi:
+>
+> - **`memoria` (54/62) non è valido:** la memoria la scriveva prima il revisore e poi l'autore. Cade anche la spiegazione degli 8 casi persi.
+> - **`elenco` e `skill` (62/62) vanno rifatti o letti con cautela:** anche il revisore aveva la procedura, e può avere corretto errori che nell'app resterebbero. Che l'autore la apra da solo 12 volte su 12 resta vero: si conta sulle sue chiamate.
+> - **Restano validi** `niente` (23/62), le domande singole e il fatto che nelle prime chat Glimmer non ha mai chiamato `manage_memory`.
+
 Prova del 31 dicembre, dalle 19:39 alle 21:31: 48 domande e 60 turni, tutti validi, nessuno scartato.
 
 | Modo | Casi `memoria` | `aggiornata` | `autonoma` | Lavori perfetti | Tempo mediano | Contro `niente` |
@@ -119,14 +125,16 @@ Prova del 31 dicembre, dalle 19:39 alle 21:31: 48 domande e 60 turni, tutti vali
 
 ## Seconda prova: la memoria riscritta
 
-Dopo gli esiti Filfar ha scelto di accendere la memoria in tutte le cartelle, tenendo solo le regole dette da chi usa l'harness. È cambiata la richiesta fatta a Glimmer a fine turno: regole intere, tutte, una per voce, niente stato dei lavori. Questo testo non è ancora stato misurato.
+Dopo gli esiti Filfar ha scelto di accendere la memoria in tutte le cartelle, tenendo solo le regole dette da chi usa l'harness. È cambiata la richiesta fatta a Glimmer a fine turno: regole intere, tutte, una per voce, niente stato dei lavori.
 
-La prova rifà solo la parte cambiata: 12 prime chat e 12 seconde chat in modo `memoria`, in una cartella non registrata, sul codice di questo ramo. Circa 40 minuti.
+**Primo giro, 1 gennaio, 12:34-13:09: non valido.** 24 turni, 62/62 `memoria`, 4/4 `aggiornata`, 40/40 `autonoma`, ma con lo stesso difetto: la memoria la scriveva prima il revisore, e in 10 chat su 12 l'autore non l'ha poi cambiata. Non dice che cosa scriverebbe l'autore da solo, che è quello che succede nell'app.
 
-- **Resta** se passa almeno 54 casi `memoria` su 62, cioè non fa peggio del testo di prima, e almeno 38 `autonoma` su 40.
-- **Altrimenti** torna il testo di prima, con il filtro sulle sole regole.
-- **Limite:** i compiti sono gli stessi su cui si è visto che cosa si perdeva, quindi un miglioramento qui vale meno che su compiti nuovi. Anche il codice intorno è un po' diverso: main 272738e, senza il ramo degli strumenti e senza note libere.
+**Da rifare**, con lo script corretto e un test che lo controlla: 12 prime chat, 12 seconde chat `memoria` e 12 `elenco`, in una cartella non registrata, sul codice di questo ramo. Circa 55 minuti. Criteri fissati prima di partire:
+
+- **Memoria:** resta se passa almeno 50 casi `memoria` su 62 e almeno 38 `autonoma` su 40. Il confronto con i 54 di prima non vale più: 50 è la soglia che la prima prova chiedeva a `skill`, più severa dei 40 chiesti alla memoria.
+- **Elenco:** resta se la procedura è aperta in almeno 10 chat su 12 e passano almeno 50 casi `memoria` su 62.
+- **Limite:** i compiti sono gli stessi su cui si è visto che cosa si perdeva, quindi un buon esito qui vale meno che su compiti nuovi.
 
 ```
-python scripts/prova_memoria.py turni --non-registrata --modi memoria --api http://HOST:8090 --image IMMAGINE --out CARTELLA/turni2
+python scripts/prova_memoria.py turni --non-registrata --modi memoria elenco --api http://HOST:8090 --image IMMAGINE --out CARTELLA/uscita3
 ```

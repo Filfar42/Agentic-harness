@@ -32,3 +32,29 @@ def test_l_elenco_nomina_la_procedura_senza_dirne_le_regole(compito):
     blocco = prova.blocco_elenco(skill)
     assert f"{prova.CARTELLA_SKILL}/{skill.nome}.md" in blocco
     assert not [r for r in skill.corpo.splitlines() if r.startswith("- ") and r[2:] in blocco]
+
+
+@pytest.mark.parametrize("modo", prova.MODI)
+def test_il_modo_tocca_solo_il_turno_e_non_il_revisore(modo, tmp_path, monkeypatch):
+    """Fino all'01/01/2027 anche il revisore scriveva la memoria: nell'app non lo fa."""
+    from core import agent, progetto
+    from core.tools import ToolContext
+
+    visti: list[dict] = []
+
+    def finto(**k):
+        visti.append(k)
+        if len(visti) == 1:
+            yield from agent.run_turn(tool_ctx=k["tool_ctx"], memoria_progetto=False, skills_block="")
+
+    monkeypatch.setattr(agent, "run_turn", finto)
+    progetto.applica_operazioni(tmp_path, [{"azione": "aggiungi", "testo": "regola"}], solo_regole=True)
+    prima = tmp_path
+    lavoro = tmp_path / "lavoro"
+    lavoro.mkdir()
+    prova.prepara(modo, "spese", prima, registrata=False)
+    list(agent.run_turn(tool_ctx=ToolContext(workspace=str(lavoro)), memoria_progetto=False, skills_block=""))
+    assert len(visti) == 2
+    assert visti[0]["memoria_progetto"] is (modo == "memoria")
+    assert bool(visti[0]["skills_block"]) is (modo in ("elenco", "skill"))
+    assert visti[1]["memoria_progetto"] is False and visti[1]["skills_block"] == ""
