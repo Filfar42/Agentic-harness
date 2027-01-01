@@ -70,7 +70,7 @@ Prova del 1° gennaio 2027, dalle 19:07 alle 21:08: 54 riletture e 18 correzioni
 
 **Nemmeno una rilettura sola ha completato un lavoro.** Nessuna delle 9 bozze sbagliate è diventata giusta, in nessun modo. Nella prova precedente erano 3 su 20. Il campione è piccolo e non basta per dire che il revisore non serve.
 
-**Le riletture.** 15 su 54 hanno segnalato qualcosa, 21 hanno finito i 10 passi senza concludere. Un difetto vero è uscito in 9 riletture su 27 delle bozze sbagliate.
+**Le riletture.** 15 su 54 hanno segnalato qualcosa. 21 non si sono concluse: 18 hanno finito i 10 passi e 3 hanno lasciato prove rosse senza spiegarle. Un difetto vero è uscito in 9 riletture su 27 delle bozze sbagliate.
 
 **I tre lavori peggiorati**, su 15 correzioni partite da una rilettura sola:
 
