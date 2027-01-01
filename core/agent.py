@@ -2568,6 +2568,7 @@ class _Turno:
             enable_nudge=self.enable_nudge,
             abilita_delega=self.abilita_delega and self.profilo.nota_delega,
             esempio_delega=self._esempio_delega,
+            avvisa_riletture=self.profilo.nota_rilettura,
         )):
             self.conta(nota.conteggio)
             ui_messages.append({"role": "user", "content": nota.testo, "hidden": True,
