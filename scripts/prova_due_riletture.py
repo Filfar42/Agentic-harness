@@ -41,6 +41,20 @@ def rilievi(d: Path) -> str:
     return str(coppia.leggi(d / "esito.json")["rilievi"] or "").strip()
 
 
+def somma(prima: Path, seconda: Path, d: Path) -> None:
+    """In ``d`` le segnalazioni delle due riletture, una dopo l'altra, e le prove di tutte e due."""
+    if (d / "esito.json").exists():
+        return
+    altro = rilievi(seconda)
+    shutil.copytree(prima / "ws", d / "ws", dirs_exist_ok=True)
+    # I due revisori usano gli stessi nomi: le prove della seconda rilettura ne prendono uno loro.
+    for f in sorted((seconda / "ws" / ".analisi").glob("*.py")):
+        nuovo = f"test_bis_{f.name[5:]}" if f.name.startswith("test_") else f"bis_{f.name}"
+        shutil.copy(f, d / "ws" / ".analisi" / nuovo)
+        altro = altro.replace(f".analisi/{f.name}", f".analisi/{nuovo}")
+    coppia.scrivi(d / "esito.json", {"rilievi": f"{rilievi(prima)}\n{altro}", "concluso": True})
+
+
 def prepara(a: argparse.Namespace, corsa: str) -> list[str]:
     """Le cartelle da cui riparte Glimmer. Torna i modi che hanno bisogno di una correzione nuova."""
     prima, seconda = riletture(a, corsa)
@@ -54,15 +68,7 @@ def prepara(a: argparse.Namespace, corsa: str) -> list[str]:
         shutil.copy(seconda / "esito.json", d / "esito.json")
     if not uno:
         return ["seconda"]
-    d = a.out / f"rilettura-{corsa}.due"
-    if not (d / "esito.json").exists():
-        shutil.copytree(prima / "ws", d / "ws", dirs_exist_ok=True)
-        # I due revisori usano gli stessi nomi: le prove della seconda rilettura ne prendono uno loro.
-        for f in sorted((seconda / "ws" / ".analisi").glob("*.py")):
-            nuovo = f"test_bis_{f.name[5:]}" if f.name.startswith("test_") else f"bis_{f.name}"
-            shutil.copy(f, d / "ws" / ".analisi" / nuovo)
-            altro = altro.replace(f".analisi/{f.name}", f".analisi/{nuovo}")
-        coppia.scrivi(d / "esito.json", {"rilievi": f"{uno}\n{altro}", "concluso": True})
+    somma(prima, seconda, a.out / f"rilettura-{corsa}.due")
     return ["seconda", "due"]
 
 
