@@ -41,7 +41,7 @@ MAX_REFERTO_CHARS = 2_500
 # Gli stessi tool dell'esploratore: elencare, leggere, cercare. Niente
 # scrittura (il motivo sta nel docstring del modulo), niente comandi,
 # niente piano, niente domande all'utente.
-TOOL_CERCA = ("list_files", "read_file", "search_files")
+TOOL_CERCA = ("list_files", "read_file", "read_files", "search_files")
 
 PROMPT_CERCATORE = """\
 Sei il cercatore di una wiki personale mantenuta secondo il pattern LLM Wiki \

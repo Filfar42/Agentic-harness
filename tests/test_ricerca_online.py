@@ -53,6 +53,15 @@ class _RispostaFinta:
         pass
 
 
+@pytest.fixture(autouse=True)
+def senza_ddgs(monkeypatch):
+    """Nessun test deve uscire in rete: la prima via non torna niente, e si
+    prova la seconda. Chi vuole la prima la rimette da se'."""
+    from core.strumenti import ricerca_web
+
+    monkeypatch.setattr(ricerca_web, "_cerca_con_ddgs", lambda *_: [])
+
+
 @pytest.fixture()
 def rete_finta(monkeypatch):
     """Il tool fa `import httpx` dentro la funzione: si patcha il modulo vero."""
@@ -137,7 +146,10 @@ def test_accesso_lo_schema_e_la_clausola_compaino():
     schema = tools_mod.TOOLS_SCHEMA + tools_mod.WEB_SEARCH_TOOLS
     nomi = [t["function"]["name"] for t in schema]
     assert nomi.count("web_search") == 1
-    args = schema[-1]["function"]["parameters"]["properties"]
+    args = next(
+        t["function"]["parameters"]["properties"] for t in schema
+        if t["function"]["name"] == "web_search"
+    )
     assert set(args) == {"query", "max_results"}
     clausola = append_web_search_clause("# Prompt", enabled=True)
     assert clausola.startswith("# Prompt")

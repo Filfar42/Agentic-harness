@@ -238,8 +238,7 @@ function ricaricaAnteprima() {
 }
 
 function forseRicarica(name, args, content, ok) {
-  const file = fileTocca(name, args, content, ok);
-  if (!file || !toccaLAnteprima(file.path)) return;
+  if (!fileToccati(name, args, content, ok).some((file) => toccaLAnteprima(file.path))) return;
   // Un turno che riscrive sei file di fila e' una ricarica sola: si aspetta
   // che la raffica finisca, senno' si guarda una pagina a meta'.
   clearTimeout(ricaricaVivaTimer);

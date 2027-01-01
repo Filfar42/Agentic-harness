@@ -16,6 +16,7 @@ from .. import sandbox as sandbox_mod
 from ..jsonsafe import JsonBoundaryError, loads_object
 from ..textutils import smart_truncate
 from .base import WorkspaceError, _err, _ok, resolve_path
+from .immagini import tool_schermata
 
 if TYPE_CHECKING:
     from ..tools import ToolContext
@@ -440,6 +441,8 @@ def tool_preview(
     port: int = 0,
     url_path: str = "/",
     wait_s: int = 12,
+    width: int = 0,
+    height: int = 0,
 ) -> str:
     """Mostra qualcosa nel pannello di anteprima dell'utente.
 
@@ -484,6 +487,10 @@ def tool_preview(
             return _ok(risposta)
 
         return _ok({"status": "ok", "preview": _anteprima_statica(ctx, rel)})
+
+    if action == "schermata":
+        return tool_schermata(ctx, path=path, port=port, url_path=url_path,
+                              width=width, height=height, radice_di=preview_root)
 
     if action in {"serve", "stop", "logs", "terminal", "gui"}:
         if ctx.sandbox != "docker":
@@ -615,5 +622,6 @@ def tool_preview(
 
     return _err(
         f"Azione '{action}' non supportata.",
-        hint="Valori ammessi: file, serve, terminal, gui, stop, logs.",
+        hint="Valori ammessi: file, serve, terminal, gui, stop, logs"
+        + (", schermata." if ctx.vede_immagini else "."),
     )

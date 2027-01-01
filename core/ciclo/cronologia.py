@@ -264,7 +264,7 @@ def drop_oldest_turns(
         "content": (
             f"{PREFISSO_NOTA_HARNESS} i turni piu' vecchi di questa conversazione "
             "sono stati rimossi dal contesto per rientrare nella finestra. Se ti "
-            "serve un'informazione precedente, rileggila dal disco con read_file."
+            "serve un'informazione precedente, rileggila dal disco con read_files."
         ),
     }
     return head + ancora + [nota] + resto[i:]

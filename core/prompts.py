@@ -106,12 +106,13 @@ def build_system_prompt(base: str, *, native_think: bool) -> str:
 WEB_SEARCH_CLAUSE = """\
 
 # Ricerca online (attiva per questo turno)
-Hai a disposizione anche il tool ``web_search``: interroga un motore di \
-ricerca e restituisce titolo, URL e snippet dei risultati. Usalo quando la \
+Hai a disposizione anche ``web_search``, che interroga i motori di ricerca e \
+restituisce titolo, URL e snippet, e ``web_fetch``, che legge una di quelle \
+pagine: se lo snippet non basta, apri la pagina prima di rispondere. Usali quando la \
 risposta dipende da fatti attuali o esterni al workspace (notizie, versioni \
 recenti, documentazione non presente nel progetto), con query brevi e \
-specifiche; se citi un risultato indica l'URL. Non serve per cio' che sai \
-gia' o che sta nel workspace: li' usi list_files/read_file come sempre.\
+specifiche; se citi un risultato indica l'URL. Non servono per cio' che sai \
+gia' o che sta nel workspace: li' usi list_files/read_files come sempre.\
 """
 
 
@@ -258,7 +259,7 @@ def build_env_header(
         f"in cronologia una nota <{TAG_AGGIORNAMENTO}> con le differenze. Usa "
         "list_files solo per scendere oltre i livelli mostrati, o per rileggere "
         "una cartella dopo averci scritto dentro. Conosci i nomi dei file, non "
-        "il loro contenuto: quello richiede read_file."
+        "il loro contenuto: quello richiede read_files."
     )
 
 
@@ -290,7 +291,7 @@ def build_attachments_block(entries: list[dict] | None) -> str:
         f"{lines}\n"
         "</allegati>\n\n"
         "Sono gia' sul disco, dentro il workspace. Ne conosci nome e "
-        "dimensione, non il contenuto: per leggerli usa read_file sul percorso "
+        "dimensione, non il contenuto: per leggerli usa read_files sul percorso "
         "indicato. Se la richiesta dell'utente riguarda uno di questi file, "
         "aprilo prima di rispondere invece di chiedere cosa contiene."
     )
@@ -301,7 +302,7 @@ def build_attachments_block(entries: list[dict] | None) -> str:
 TOOL_NUDGE = (
     "Hai risposto a parole, ma la richiesta riguarda il workspace e il testo "
     "non tocca il disco. Esegui adesso l'azione chiamando il tool appropriato "
-    "(list_files, read_file, search_files, write_file, edit_file, run_command). "
+    "(list_files, read_files, search_files, write_file, edit_files, run_command). "
     "Solo la chiamata, senza altro testo. Se davvero non serve nessun tool, "
     "dillo in una riga e spiega perche'."
 )
@@ -395,7 +396,7 @@ VERIFY_NUDGE = (
     "Il comando `{command}` e' fallito (exit code {code}) e non l'hai ancora "
     "sistemato: il lavoro non e' finito.\n"
     "Rileggi lo stderr del risultato qui sopra, individua file e riga e correggi "
-    "con edit_file (se non ricordi il contenuto esatto, prima read_file). "
+    "con edit_files (se non ricordi il contenuto esatto, prima read_files). "
     "Rilancia `{command}` **dopo** aver cambiato qualcosa: rieseguirlo identico "
     "senza una modifica in mezzo ti ridara' lo stesso rosso, e ti costa un passo.\n"
     "Se questo rosso e' il risultato che ti aspettavi -- un test scritto apposta "
@@ -426,7 +427,7 @@ OSCILLAZIONE_NUDGE = (
 STALLO_NUDGE = (
     "Hai chiamato `{tool}` {quante} volte di fila con lo stesso esito e senza "
     "cambiare niente in mezzo: ripetere non lo sbloccera'.\n"
-    "Scegline una: (1) leggi con read_file il file che l'errore indica e cambia "
+    "Scegline una: (1) leggi con read_files il file che l'errore indica e cambia "
     "il codice; (2) isola il problema con un comando piu' piccolo -- un singolo "
     "test, un import; (3) se la decisione spetta all'utente, chiedi con "
     "ask_user_question. Se non si applica nessuna delle tre, chiudi il turno "
@@ -439,7 +440,7 @@ STALLO_NUDGE = (
 LOOP_NUDGE = (
     "Hai eseguito `{command}` {count} volte e continua a fallire nello stesso "
     "modo: ripeterlo non lo sistemera'.\n"
-    "Cambia approccio: rileggi con read_file il file che l'errore indica per "
+    "Cambia approccio: rileggi con read_files il file che l'errore indica per "
     "vedere com'e' davvero adesso, oppure isola il problema con un comando piu' "
     "piccolo (un singolo test, un import). Se il problema e' una scelta che "
     "spetta all'utente -- una dipendenza da installare, un requisito ambiguo -- "
@@ -475,7 +476,7 @@ RILETTURA_NUDGE = (
     "riempie di nuovo e il riassunto successivo te lo toglie ancora.\n"
     "Scrivi adesso, a pezzi: crea il file con la parte che sai gia' fare (per "
     "esempio i test di un solo modulo), eseguilo, poi aggiungi il resto con "
-    "edit_file. Per ogni pezzo leggi solo le righe che servono a quel pezzo "
+    "edit_files. Per ogni pezzo leggi solo le righe che servono a quel pezzo "
     "(search_files per trovarle). Le decisioni prese prima della "
     "compattazione sono nel riassunto: non rifarle."
 )
@@ -688,7 +689,7 @@ PIANO_APERTO_NUDGE = (
 SENZA_PROVA_NUDGE = (
     "Dichiari il lavoro fatto, ma in questo turno non c'e' nessuna scrittura "
     "riuscita: sul disco non e' cambiato niente.\n"
-    "Se la modifica serve, falla adesso con edit_file o write_file. Se invece "
+    "Se la modifica serve, falla adesso con edit_files o write_file. Se invece "
     "non serve, dillo in una riga e spiega perche'."
 )
 

@@ -20,6 +20,7 @@ from .nomi import (
     PLAN_TOOL,
     PREVIEW_TOOL,
     SCULTA_TOOL,
+    WEB_FETCH_TOOL,
     WEB_SEARCH_TOOL,
     WIKI_SEARCH_TOOL,
 )
@@ -30,7 +31,7 @@ from .script import SCRIPT_TOOL
 # Schemi di function calling
 # ---------------------------------------------------------------------------
 
-TOOLS_SCHEMA: list[dict[str, Any]] = [
+_SCHEMA_DI_BASE: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
@@ -108,10 +109,10 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                 "USALO quando l'utente chiede di creare, generare o riscrivere un "
                 "file: scrivi il codice direttamente qui, NON incollarlo come testo "
                 "in chat. Per una modifica puntuale a un file esistente preferisci "
-                "edit_file, che consuma molti meno token. "
+                "edit_files, che consuma molti meno token. "
                 "ATTENZIONE: se il file esiste gia' e non l'hai ancora letto in "
                 "questa conversazione, la chiamata viene rifiutata -- prima "
-                "read_file, per non cancellare lavoro che non hai visto."
+                "read_files, per non cancellare lavoro che non hai visto."
             ),
             "parameters": {
                 "type": "object",
@@ -171,14 +172,15 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
         "function": {
             "name": "edit_files",
             "description": (
-                "Piu' sostituzioni in una chiamata, anche su file diversi, "
-                "applicate tutte o nessuna: se una non si puo' fare (testo non "
-                "trovato, ambiguo, sintassi rotta) il disco resta com'era e "
-                "l'errore dice quale. Stesse regole di edit_file per ogni voce. "
+                "Modifica file esistenti: una o piu' sostituzioni in una "
+                "chiamata, anche su file diversi, applicate tutte o nessuna. "
+                "Ogni old_string va copiata esatta dal file, indentazione "
+                "inclusa e senza i numeri di riga della lettura, e deve "
+                "comparire una volta sola: se serve allargala con le righe "
+                "attorno. Se una non si puo' fare (testo non trovato, ambiguo, "
+                "sintassi rotta) il disco resta com'era e l'errore dice quale. "
                 "Piu' voci sullo stesso file si applicano in ordine, e ognuna "
-                "vede il risultato della precedente. Usalo quando una modifica "
-                "tocca piu' punti o piu' file insieme (una firma e i suoi "
-                "chiamanti, un nome e i suoi usi)."
+                "vede il risultato della precedente."
             ),
             "parameters": {
                 "type": "object",
@@ -214,9 +216,13 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
         "function": {
             "name": "read_files",
             "description": (
-                "Legge fino a 8 file (o porzioni) in una chiamata. Ogni voce "
-                "vale come una read_file; il limite di lunghezza si divide fra "
-                "i file, quindi per un file lungo chiedi un intervallo di righe."
+                "Legge il testo di uno o piu' file del workspace, fino a 8 per "
+                "chiamata: chiedi insieme quelli che ti servono. OBBLIGATORIO "
+                "prima di modificare un file esistente: non indovinare mai il "
+                "contenuto. Ogni riga arriva col suo numero ('12 | testo'): il "
+                "numero non fa parte del file, non copiarlo nelle modifiche. Il "
+                "limite di lunghezza si divide fra i file: per un file lungo "
+                "chiedi un intervallo di righe."
             ),
             "parameters": {
                 "type": "object",
@@ -257,7 +263,10 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                 "properties": {
                     "pattern": {
                         "type": "string",
-                        "description": "Regex o testo letterale da cercare (case-insensitive).",
+                        "description": (
+                            "Regex o testo letterale da cercare. Maiuscole e "
+                            "minuscole sono uguali, salvo case_sensitive."
+                        ),
                     },
                     "glob": {
                         "type": "string",
@@ -280,6 +289,12 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                             "*dove* sta una cosa, costa una frazione degli altri. "
                             "'count': percorso e quante volte. 'content' (default): "
                             "le righe che corrispondono."
+                        ),
+                    },
+                    "case_sensitive": {
+                        "type": "boolean",
+                        "description": (
+                            "true per distinguere maiuscole e minuscole. Default false."
                         ),
                     },
                     "context_lines": {
@@ -561,7 +576,7 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                 "aprire piu' file di quanti te ne servano davvero: 'dove e' "
                 "definita X e chi la usa', 'questo progetto come lancia i "
                 "test', 'esiste gia' qualcosa che fa Y'. Non usarlo per una "
-                "cosa che sai gia' o che si risolve con un read_file solo: "
+                "cosa che sai gia' o che si risolve con una read_files sola: "
                 "costa un giro di modello. L'esploratore non puo' scrivere ne' "
                 "eseguire comandi, e non vede questa conversazione."
             ),
@@ -620,7 +635,7 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
     },
 ]
 
-TOOLS_SCHEMA.append(
+_SCHEMA_DI_BASE.append(
     {
         "type": "function",
         "function": {
@@ -662,6 +677,19 @@ TOOLS_SCHEMA.append(
         },
     }
 )
+# Letture e modifiche si chiedono in gruppo: ``read_files`` ed ``edit_files``
+# fanno tutto quello che fanno i singolari, anche per un file solo, e due tool
+# con lo stesso mestiere sono una scelta in piu' a ogni passo. Il modello vede
+# solo i plurali; i singolari restano eseguibili, perche' una conversazione
+# salvata li mostra nella cronologia e chi li legge li richiama.
+SINGOLARI = frozenset({"read_file", "edit_file"})
+SINGOLARI_TOOLS: list[dict[str, Any]] = [
+    t for t in _SCHEMA_DI_BASE if t["function"]["name"] in SINGOLARI
+]
+TOOLS_SCHEMA: list[dict[str, Any]] = [
+    t for t in _SCHEMA_DI_BASE if t["function"]["name"] not in SINGOLARI
+]
+
 # La ricerca online NON sta in TOOLS_SCHEMA: finche' l'utente non accende la
 # modalita' dalla goccia nel composer, il modello non deve nemmeno sapere che
 # esiste. Il server aggiunge questo blocco agli schemi solo per i turni in cui
@@ -700,7 +728,31 @@ WEB_SEARCH_TOOLS: list[dict[str, Any]] = [
                 "required": ["query"],
             },
         },
-    }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": WEB_FETCH_TOOL,
+            "description": (
+                "Legge una pagina web pubblica e ne torna il testo pulito "
+                "(titoli, elenchi, tabelle, codice). Usalo dopo web_search, "
+                "sull'URL piu' promettente: i frammenti dei risultati spesso "
+                "non bastano per rispondere. Se la pagina e' lunga il testo "
+                "intero, con i link, sta nel file indicato in 'deposito'. Non "
+                "legge PDF ne' pagine che richiedono l'accesso."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string",
+                        "description": "Indirizzo completo, es. 'https://docs.python.org/3/'.",
+                    },
+                },
+                "required": ["url"],
+            },
+        },
+    },
 ]
 
 # Sculta, come la ricerca online, non sta in TOOLS_SCHEMA: il server aggiunge
@@ -718,7 +770,7 @@ SCULTA_TOOLS: list[dict[str, Any]] = [
                 "meccanici, ingranaggi, contenitori, staffe, filettature, "
                 "file .glb/.stl/.step/.3mf/.obj, render .png e tavole .svg "
                 "quotate. Metti lo script in un file .sculta del workspace "
-                "(write_file, poi correzioni con edit_file) e passalo in "
+                "(write_file, poi correzioni con edit_files) e passalo in "
                 "'file'. Se non conosci la sintassi chiama prima "
                 "action='spec': non indovinarla. L'output riporta per ogni "
                 "parte WT (deve essere ok), NM (deve essere 0), volume e "
@@ -929,11 +981,58 @@ SCRIPT_TOOLS: list[dict[str, Any]] = [
 # Il perimetro vero -- spento vuol dire inutilizzabile -- lo tiene
 # ``ToolContext.web_search_enabled`` dentro ``tool_web_search``, che e' il
 # posto dove un permesso si controlla.
+# Le immagini, solo per un modello che le vede: il server passa gli schemi da
+# qui (``AppState.tools_schema``). Per gli altri il testo resta quello di prima.
+_FRASI_IMMAGINI = {
+    "read_file": " Apre anche le immagini (PNG, JPEG, GIF, WebP): le vedi davvero.",
+    "read_files": " Apre anche le immagini (PNG, JPEG, GIF, WebP): le vedi davvero.",
+    PREVIEW_TOOL: (
+        " action='schermata' ti fa VEDERE la pagina o l'app com'e' sullo schermo "
+        "dell'utente: senza altro fotografa quello che c'e' nel pannello, con "
+        "path una pagina .html o .svg, con port e url_path un'app avviata. "
+        "Usala dopo aver cambiato qualcosa che si vede, prima di dire che e' a posto."
+    ),
+}
+_PARAMETRI_SCHERMATA = {
+    "width": {
+        "type": "integer",
+        "description": "Solo per action='schermata': larghezza in pixel (1280; 390 per un telefono).",
+    },
+    "height": {
+        "type": "integer",
+        "description": "Solo per action='schermata': altezza in pixel (800).",
+    },
+}
+
+
+def con_immagini(schema: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Gli stessi tool per un modello che vede. Non modifica quelli ricevuti."""
+    out: list[dict[str, Any]] = []
+    for tool in schema:
+        fn = tool["function"]
+        frase = _FRASI_IMMAGINI.get(fn["name"])
+        if not frase:
+            out.append(tool)
+            continue
+        fn = {**fn, "description": fn["description"] + frase}
+        if fn["name"] == PREVIEW_TOOL:
+            proprieta = dict(fn["parameters"]["properties"])
+            azione = proprieta["action"]
+            proprieta["action"] = {**azione, "enum": [*azione["enum"], "schermata"]}
+            fn["parameters"] = {
+                **fn["parameters"], "properties": {**proprieta, **_PARAMETRI_SCHERMATA},
+            }
+        out.append({**tool, "function": fn})
+    return out
+
+
 _TOOL_PARAMETER_SCHEMAS = {
     tool["function"]["name"]: tool["function"]["parameters"]
-    for tool in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS)
+    for tool in (*con_immagini(TOOLS_SCHEMA), *SINGOLARI_TOOLS, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS)
 }
-for _parameters in _TOOL_PARAMETER_SCHEMAS.values():
+for _parameters in (
+    *_TOOL_PARAMETER_SCHEMAS.values(), *(t["function"]["parameters"] for t in TOOLS_SCHEMA),
+):
     _parameters["additionalProperties"] = False
 for _tool_name, _field_name, _minimum, _maximum in (
     ("list_files", "depth", 1, 4),
@@ -946,6 +1045,8 @@ for _tool_name, _field_name, _minimum, _maximum in (
     ("processo", "attesa_sec", 0, 30),
     (PREVIEW_TOOL, "port", 1, 65535),
     (PREVIEW_TOOL, "wait_s", 1, 60),
+    (PREVIEW_TOOL, "width", 320, 1920),
+    (PREVIEW_TOOL, "height", 240, 4000),
     (WEB_SEARCH_TOOL, "max_results", 1, 10),
 ):
     _TOOL_PARAMETER_SCHEMAS[_tool_name]["properties"][_field_name].update(
@@ -968,12 +1069,16 @@ _TOOL_PARAMETER_SCHEMAS["edit_files"]["properties"]["edits"]["maxItems"] = 32
 _TOOL_PARAMETER_SCHEMAS["edit_files"]["properties"]["edits"]["minItems"] = 1
 _TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["maxItems"] = 8
 _TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["minItems"] = 1
+for _riga in ("start_line", "end_line"):
+    _TOOL_PARAMETER_SCHEMAS["read_files"]["properties"]["files"]["items"]["properties"][
+        _riga].update({"minimum": 1, "maximum": 2**31 - 1})
 _TOOL_PARAMETER_SCHEMAS["lavoratore"]["properties"]["file"]["maxItems"] = 20
 _TOOL_PARAMETER_SCHEMAS["lavoratore"]["properties"]["file"]["minItems"] = 1
 
 TOOL_NAMES = frozenset(
     t["function"]["name"]
-    for t in (*TOOLS_SCHEMA, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS, *RICCHI_TOOLS, *LAVORATORE_TOOLS)
+    for t in (*TOOLS_SCHEMA, *SINGOLARI_TOOLS, *WEB_SEARCH_TOOLS, *SCULTA_TOOLS, *SCRIPT_TOOLS,
+              *RICCHI_TOOLS, *LAVORATORE_TOOLS)
 )
 
 
@@ -1005,6 +1110,10 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
         "Cerca sul web e torna titolo, URL e snippet dei primi risultati. "
         "Per fatti attuali o esterni al workspace."
     ),
+    WEB_FETCH_TOOL: (
+        "Legge una pagina web pubblica e ne torna il testo. Per andare oltre i "
+        "frammenti di web_search; il testo intero, con i link, e' in 'deposito'."
+    ),
     WIKI_SEARCH_TOOL: (
         "Interroga la wiki di un altro progetto: torna solo la risposta "
         "dell'agente cercatore, coi link alle pagine usate."
@@ -1020,8 +1129,9 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
     ),
     "list_files": "Elenca file e cartelle di una sottocartella del workspace.",
     "edit_files": (
-        "Piu' sostituzioni, anche su piu' file, tutte o nessuna. Regole di "
-        "edit_file per ogni voce; le voci sullo stesso file si applicano in ordine."
+        "Una o piu' sostituzioni esatte, anche su piu' file, tutte o nessuna. "
+        "Ogni old_string deve comparire una volta sola nel suo file; le voci "
+        "sullo stesso file si applicano in ordine."
     ),
     "processo": (
         "Processi in background con un nome (max 4): start con command, logs, "
@@ -1036,8 +1146,9 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
         "definisce un file (elenco). Python, JS, TS."
     ),
     "read_files": (
-        "Legge fino a 8 file o porzioni in una chiamata; il limite di lunghezza "
-        "si divide fra i file."
+        "Legge uno o piu' file (fino a 8) o porzioni, con i numeri di riga "
+        "('12 | testo', non fanno parte del file). Obbligatorio prima di "
+        "modificare un file esistente. Il limite di lunghezza si divide fra i file."
     ),
     "read_file": (
         "Legge un file del workspace. Obbligatorio prima di modificarne uno "
@@ -1046,7 +1157,7 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
     "search_files": "Cerca un'espressione regolare nei file del workspace.",
     "write_file": (
         "Crea un file o lo riscrive per intero. Per un file esistente serve "
-        "averlo prima letto con read_file."
+        "averlo prima letto con read_files."
     ),
     "edit_file": (
         "Sostituisce una porzione esatta di un file. old_string deve comparire "

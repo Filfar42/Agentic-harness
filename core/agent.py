@@ -80,6 +80,8 @@ from .tools import (
     preview_root,
     reset_scratch,
     uncovered_symbols,
+    SINGOLARI,
+    normalizza_argomenti,
     validate_tool_arguments,
 )
 
@@ -319,7 +321,7 @@ def argomenti_illeggibili(
         "hint": (
             "Riemetterla identica finira' nello stesso punto. Spezzala: meno "
             "contenuto per chiamata, piu' chiamate -- per esempio una scrittura "
-            "corta e poi un edit_file che aggiunge il resto."
+            "corta e poi un edit_files che aggiunge il resto."
         ),
         "received": coda,
     }
@@ -505,17 +507,32 @@ def preview_from_result(
             return _NO_PREVIEW
         return payload["preview"]          # None = chiudi (action='stop')
 
-    if auto and name in {"write_file", "edit_file"}:
-        percorso = str(args.get("filepath") or "")
-        if percorso and preview_kind(percorso) == "render":
-            return {
-                "kind": "render",
-                "path": percorso,
-                "title": percorso.rsplit("/", 1)[-1],
-                "auto": True,
-            }
+    if auto and name in {"write_file", "edit_file", "edit_files"}:
+        voci = args.get("edits") if name == "edit_files" else [args]
+        for voce in voci if isinstance(voci, list) else ():
+            percorso = str(voce.get("filepath") or "") if isinstance(voce, dict) else ""
+            if percorso and preview_kind(percorso) == "render":
+                return {
+                    "kind": "render",
+                    "path": percorso,
+                    "title": percorso.rsplit("/", 1)[-1],
+                    "auto": True,
+                }
 
     return _NO_PREVIEW
+
+
+def _legge_un_file_solo(call: dict[str, Any]) -> bool:
+    if call["name"] == "read_file":
+        return True
+    if call["name"] != "read_files":
+        return False
+    try:
+        args = normalizza_argomenti("read_files", loads_object(call["arguments"]))
+    except JsonBoundaryError:
+        return False
+    voci = args.get("files")
+    return isinstance(voci, list) and len(voci) == 1
 
 
 def ultima_risposta(ui_messages: Sequence[dict[str, Any]]) -> str:
@@ -861,6 +878,9 @@ class _Turno:
         # cruscotto per chi si riattacca a turno in corso.
         self.turn_started_epoch = time.time()
         self.allowed_tools = {schema["function"]["name"] for schema in self.tools_schema}
+        # Chi ha il plurale puo' usare anche il singolare: lo schema non lo
+        # mostra piu', ma il modello lo ritrova nelle conversazioni salvate.
+        self.allowed_tools |= {n for n in SINGOLARI if f"{n}s" in self.allowed_tools}
         self.schema_tokens = (
             estimate_tokens(json.dumps(self.tools_schema, ensure_ascii=False))
             if self.tools_schema else 0
@@ -1105,6 +1125,10 @@ class _Turno:
             return ""
         return progetto_mod.blocco_memoria(config, automatica=bool(self.memoria_progetto))
 
+    def _immagini_da(self) -> Any:
+        ctx = self.tool_ctx
+        return ctx.base if getattr(ctx, "vede_immagini", False) else None
+
     def _costruisci(self, step: int, blocco_piano: str,
                     messaggi: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
         tool_ctx = self.tool_ctx
@@ -1114,6 +1138,7 @@ class _Turno:
             env_header=self.env_header,
             strip_thinking=self.strip_thinking,
             images=self.images,
+            immagini_da=self._immagini_da(),
             budgets=self.budgets,
             # ``max_steps - step`` e non ``- step + 1``: e' quanti passi
             # restano *dopo* questo, cioe' quelli su cui puo' contare.
@@ -2303,7 +2328,9 @@ class _Turno:
                 yield from self.halt(step)
                 return FINE
             try:
-                validated_args = loads_object(call["arguments"])
+                validated_args = normalizza_argomenti(
+                    call["name"], loads_object(call["arguments"])
+                )
             except JsonBoundaryError as exc:
                 error = argomenti_illeggibili(
                     call["arguments"], gen.done_reason,
@@ -2553,7 +2580,7 @@ class _Turno:
             st.esplorazioni_di_fila += 1
         else:
             st.esplorazioni_di_fila = 0
-        if len(gen.tool_calls) == 1 and gen.tool_calls[0]["name"] == "read_file":
+        if len(gen.tool_calls) == 1 and _legge_un_file_solo(gen.tool_calls[0]):
             st.letture_singole_di_fila += 1
         else:
             st.letture_singole_di_fila = 0
@@ -2639,6 +2666,7 @@ class _Turno:
             env_header=self.env_header,
             strip_thinking=self.strip_thinking,
             images=self.images,
+            immagini_da=self._immagini_da(),
             budgets=self.budgets,
             nota_comunicazione=False,
         )
