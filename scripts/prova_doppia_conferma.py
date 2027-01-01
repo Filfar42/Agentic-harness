@@ -34,7 +34,7 @@ PRODOTTO = {"bozza": "stato.json", "rilettura": "esito.json", "correzione": "tur
 
 def scelte(a: argparse.Namespace) -> list[dict[str, Any]]:
     """Quelle che la prova della coppia non ha preso: le altre di scelta.json, tutte."""
-    voci = coppia.leggi(a.coppia / "scelta.json")
+    voci = [v | {"falliti": coppia.INTERE.get(v["corsa"], v["falliti"])} for v in coppia.leggi(a.coppia / "scelta.json")]
     usate = [v for v in voci if v["falliti"]][:coppia.SBAGLIATE] + [v for v in voci if not v["falliti"]][:coppia.GIUSTE]
     return [v for v in voci if v not in usate]
 

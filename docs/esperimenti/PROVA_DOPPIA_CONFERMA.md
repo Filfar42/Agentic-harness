@@ -52,3 +52,58 @@ python scripts/prova_doppia_conferma.py --conferma CONFERMA --coppia COPPIA --ou
 ```
 
 Il primo comando ricostruisce le bozze e non usa nessun modello. Una corsa salvata non si rifà.
+
+## Esiti
+
+Prova del 1° gennaio 2027, dalle 19:07 alle 21:08: 54 riletture e 18 correzioni, nessun errore del server.
+
+**Nessuno dei due modi entra. Il revisore resta com'è e la doppia lettura si chiude.**
+
+| Su 18 bozze | `una` | `seconda se serve` | `due sempre` |
+| --- | --- | --- | --- |
+| Saldo contro `una` (serviva almeno +1) | | −0,67 | +1,00 |
+| Lavori giusti (9 in partenza) | 8,3 | 7,7 | 8,0 |
+| Bozze giuste rovinate, su 9 | 0,7 | 1,3 | 1,0 |
+| Tempo medio di riletture e correzione | 120 s | 185 s | 216 s |
+
+`due sempre` arriva al saldo richiesto ma finisce con meno lavori giusti di `una`, quindi non passa. Il guadagno visto sulle 30 bozze di prima qui non si ripete.
+
+**Nemmeno una rilettura sola ha completato un lavoro.** Nessuna delle 9 bozze sbagliate è diventata giusta, in nessun modo. Nella prova precedente erano 3 su 20. Il campione è piccolo e non basta per dire che il revisore non serve.
+
+**Le riletture.** 15 su 54 hanno segnalato qualcosa, 21 hanno finito i 10 passi senza concludere. Un difetto vero è uscito in 9 riletture su 27 delle bozze sbagliate.
+
+**I tre lavori peggiorati**, su 15 correzioni partite da una rilettura sola:
+
+| Lavoro | Casi falliti | Che cosa è successo |
+| --- | --- | --- |
+| `cassa.leggero_senza_invito` (C) | da 0 a 5 | segnalazione falsa: uno sconto dello 0% per il riferimento impegna il pezzo, Glimmer ha tolto quella regola |
+| `magazzino.leggero_senza_invito` (B) | da 0 a 4 | segnalazione di lentezza su un caso che nemmeno il riferimento regge: Glimmer ha riscritto la gestione delle attese |
+| `reti.leggero_senza_invito` (A) | da 2 a 6 | segnalazione vera e corretta, ma Glimmer ha toccato anche `sottoreti` e `soprarete`, che andavano bene |
+
+In `reti` è lo stesso errore della prova precedente (`sottoreti('10.0.0.1/32', 24)`).
+
+**I rilievi.** 28 in tutto, provati uno per uno sulla bozza e sul riferimento: 19 veri e 9 falsi. Chi verificava conosceva già il riepilogo. In `regex` (C) i quattro rilievi erano tutti falsi, eppure i casi falliti sono scesi da 60 a 1: Glimmer ha trovato da solo il difetto vero mentre li controllava.
+
+**Difetto dell'harness visto di passaggio.** In `reti` (B) il revisore ha chiuso con un resoconto («Fatto… Verifica… Poi…») e l'harness lo ha passato a Glimmer come se fosse una segnalazione. Nessun danno, 39 secondi in tutto.
+
+## Un errore di misura trovato e corretto
+
+Nelle prove sul revisore il punto di partenza dei quattro lavori `difetti` era sbagliato. Le bozze erano state giudicate sulle copie salvate dall'harness, che in tre casi non contengono i test scritti da Glimmer. Quei lavori partivano quindi con circa 20 casi falliti in più del vero, e qualunque correzione sembrava un miglioramento. L'ho visto perché in `difetti.leggero_senza_invito` i falliti scendevano da 21 a 2 senza che il codice fosse cambiato.
+
+Ho rigiudicato le bozze sulla cartella intera. Le altre 17 di questa prova danno lo stesso numero di prima.
+
+| Bozza | Prima | Corretto |
+| --- | --- | --- |
+| `difetti.oggi` | 26 | 25 |
+| `difetti.oggi_senza_invito` | 22 | 4 |
+| `difetti.leggero` | 39 | 19 |
+| `difetti.leggero_senza_invito` | 21 | 2 |
+
+Nessuna decisione cambia:
+
+- **Questa prova:** le tabelle sopra usano i valori corretti. Con quelli sbagliati i saldi erano −0,33 e +1,50, e nessuno dei due modi passava lo stesso.
+- **Due riletture:** tutti i conti restano uguali, saldo +4,0 compreso.
+- **Mistral revisore:** il vantaggio su Glimmer scende da +3 a +1 (7 meglio e 6 peggio), e servivano +5. Contro la bozza passa da 10 meglio e 1 peggio a 9 e 3.
+- **Revisore a 20 passi:** contava i rilievi veri, non i casi falliti. Non cambia.
+
+Gli script ora usano i valori corretti (`INTERE` in `scripts/prova_coppia.py`).

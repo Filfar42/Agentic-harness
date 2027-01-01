@@ -48,6 +48,11 @@ REVISORI: dict[str, dict[str, Any]] = {
     "glimmer": {},
 }
 SBAGLIATE, GIUSTE = 20, 10
+# La scelta giudicava le copie dell'harness, che non contengono i test scritti da Glimmer: in
+# ``difetti`` mancavano i venti casi su quei test. Valori rigiudicati sulla cartella intera il
+# 1 gennaio 2027. Quali bozze si provano non cambia.
+INTERE = {"1-1_difetti.oggi": 25, "1-1_difetti.oggi_senza_invito": 4, "1-1_difetti.leggero": 19,
+          "1-1_difetti.leggero_senza_invito": 2}
 
 
 def leggi(f: Path) -> Any:
@@ -95,7 +100,7 @@ def scegli(a: argparse.Namespace) -> list[dict[str, Any]]:
                              "quali": [f"{e['categoria']}/{e['nome']}" for e in g if not e["ok"]]})
                 print(f"{corsa:34} {voci[-1]['falliti']}/{len(g)}", flush=True)
         scrivi(f, voci)
-    voci = leggi(f)
+    voci = [v | {"falliti": INTERE.get(v["corsa"], v["falliti"])} for v in leggi(f)]
     return [v for v in voci if v["falliti"]][:SBAGLIATE] + [v for v in voci if not v["falliti"]][:GIUSTE]
 
 

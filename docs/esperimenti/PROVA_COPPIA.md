@@ -59,6 +59,8 @@ I primi due passaggi, scelta e bozza, non usano nessun modello.
 
 Prova del 30 e 31 dicembre 2026, dalle 22:29 alle 2:44: 60 riletture, 37 correzioni, nessun errore del server.
 
+> **Correzione del 1° gennaio 2027.** Il punto di partenza dei lavori `difetti` era sbagliato ([spiegazione](PROVA_DOPPIA_CONFERMA.md#un-errore-di-misura-trovato-e-corretto)). Con i valori giusti Mistral contro Glimmer fa 7 meglio e 6 peggio, quindi +1 e non +3, e contro la bozza 9 meglio e 3 peggio. I lavori giusti non cambiano e la decisione nemmeno. I numeri qui sotto sono quelli di allora.
+
 **Mistral non entra come revisore.** Contro Glimmer migliora 8 lavori e ne peggiora 5: +3, ne servivano +5. Le altre due soglie sono rispettate.
 
 | | Bozza | Glimmer rivede | Mistral rivede |

@@ -105,7 +105,7 @@ def main() -> int:
         a.radice = a.bozze
         coppia.rileggi(a, corsa, "glimmer")
         return 0
-    voci = coppia.leggi(a.bozze / "scelta.json")
+    voci = [v | {"falliti": coppia.INTERE.get(v["corsa"], v["falliti"])} for v in coppia.leggi(a.bozze / "scelta.json")]
     corse = [v for v in voci if v["falliti"]][:coppia.SBAGLIATE] + [v for v in voci if not v["falliti"]][:coppia.GIUSTE]
     corse = [v for v in corse if not a.solo or v["corsa"] in a.solo]
     if a.riepilogo:

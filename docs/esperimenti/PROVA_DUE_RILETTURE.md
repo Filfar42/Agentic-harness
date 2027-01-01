@@ -54,6 +54,8 @@ Una corsa salvata non si rifà: rilanciare il comando riprende da dove era.
 
 ## Esiti
 
+> **Aggiornamento del 1° gennaio 2027, sera.** La [conferma su 18 bozze nuove](PROVA_DOPPIA_CONFERMA.md) non ha ripetuto il guadagno: la doppia lettura non entra. Lì è spiegato anche un errore di misura sui lavori `difetti`, che qui non cambia nessun conto.
+
 Prova del 1° gennaio 2027, dalle 13:20 alle 14:23: 22 correzioni valide su 22, nessun errore del server.
 
 **`due` raggiunge il criterio, ma esattamente sul limite.** Saldo +4,0 (ne serviva 4), 14 lavori giusti contro 13 (ne serviva uno in più), una bozza giusta rovinata (una era il massimo). Un solo lavoro finito diversamente avrebbe cambiato l'esito, quindi è un indizio e non una prova.
