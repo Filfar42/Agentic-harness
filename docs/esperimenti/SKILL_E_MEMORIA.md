@@ -116,3 +116,17 @@ Prova del 31 dicembre, dalle 19:39 alle 21:31: 48 domande e 60 turni, tutti vali
 - **Senza regole Glimmer non avvisa.** In `1_fatture.niente` ha cercato le note, non ha trovato niente ed è andato avanti con «convenzioni usuali italiane». Non poteva fare domande: lo strumento è escluso dalla prova.
 - `2_sensori.niente` ha 5 casi su 5 perché la prima chat aveva scritto le regole in una docstring: scriverle nel codice è un'altra strada che funziona.
 - `elenco` e `skill` partono da un testo completo scritto a mano: 62 su 62 è il massimo raggiungibile, non quello che succede da solo. `aggiornata` ha 4 casi soltanto e li passa anche `niente`: non distingue i modi.
+
+## Seconda prova: la memoria riscritta
+
+Dopo gli esiti Filfar ha scelto di accendere la memoria in tutte le cartelle, tenendo solo le regole dette da chi usa l'harness. È cambiata la richiesta fatta a Glimmer a fine turno: regole intere, tutte, una per voce, niente stato dei lavori. Questo testo non è ancora stato misurato.
+
+La prova rifà solo la parte cambiata: 12 prime chat e 12 seconde chat in modo `memoria`, in una cartella non registrata, sul codice di questo ramo. Circa 40 minuti.
+
+- **Resta** se passa almeno 54 casi `memoria` su 62, cioè non fa peggio del testo di prima, e almeno 38 `autonoma` su 40.
+- **Altrimenti** torna il testo di prima, con il filtro sulle sole regole.
+- **Limite:** i compiti sono gli stessi su cui si è visto che cosa si perdeva, quindi un miglioramento qui vale meno che su compiti nuovi. Anche il codice intorno è un po' diverso: main 272738e, senza il ramo degli strumenti e senza note libere.
+
+```
+python scripts/prova_memoria.py turni --non-registrata --modi memoria --api http://HOST:8090 --image IMMAGINE --out CARTELLA/turni2
+```

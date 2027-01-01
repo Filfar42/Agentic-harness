@@ -1064,6 +1064,23 @@ def test_il_turno_riceve_il_progetto_nel_contesto_dei_tool(client_progetti):
     assert (ctx.chat_id, ctx.chat_titolo) == ("s1", "rifai il login")
 
 
+def test_una_cartella_qualsiasi_ha_la_memoria_delle_sole_regole(client_progetti):
+    _client, st, td = client_progetti
+    from server.main import AppState
+
+    base = td / "varie"
+    base.mkdir()
+    st.settings["workspace_dir"] = str(base)
+    st._sessions["s1"] = {"current_session_id": "s1", "messages": [], "titolo_utente": ""}
+    ctx = AppState.tool_ctx(st, "s1")
+    assert ctx.progetto_dir == str(base) and ctx.progetto_solo_regole
+    # Guardare non scrive niente nella cartella dell'utente.
+    assert list(base.iterdir()) == []
+    st.settings["memoria_progetto"] = False
+    ctx = AppState.tool_ctx(st, "s1")
+    assert ctx.progetto_dir == "" and not ctx.progetto_solo_regole
+
+
 def test_lo_stato_della_wiki_arriva_al_modello_in_coda(tmp_path, fake_ollama):
     """Anche alle wiki nate prima del file d'identita', riconosciute dalla struttura."""
     from core import agent as agent_mod

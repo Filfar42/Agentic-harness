@@ -32,6 +32,13 @@ C'e' anche un guadagno di qualita': il modello che scrive la memoria e' quello
 che ha appena fatto il lavoro, con tutto il turno davanti -- non un riassunto
 del turno.
 
+## Dove
+
+In ogni cartella di lavoro. In quelle registrate come progetto si tiene tutto;
+nelle altre solo le regole dette dall'utente (``solo_regole``), perche' li' le
+chat possono parlare di cose diverse. Prima del 01/01/2027 partiva solo nelle
+registrate, e in quattro mesi non ne era stata registrata nessuna.
+
 ## Quando
 
 Solo dopo i turni che hanno **lavorato**: scritto o modificato file, lanciato
@@ -54,6 +61,7 @@ from .progetto import (
     MAX_OPERAZIONI_PER_GIRO,
     MAX_VOCE_CHARS,
     MAX_VOCI_MEMORIA,
+    TIPI_REGOLA,
     ProgettoConfig,
     _attributo,
 )
@@ -157,6 +165,7 @@ def richiesta(config: ProgettoConfig, *, piano_aperto: Sequence[str] = ()) -> st
             ("scartato", "una strada provata che non funziona, e perche'"),
             ("aperto", "un lavoro rimasto da fare alla fine di questo turno"),
         )
+        if not config.solo_regole or tipo in TIPI_REGOLA
     )
     righe = [
         f'<{TAG_RICHIESTA} progetto="{_attributo(config.nome)}">',
@@ -167,7 +176,7 @@ def richiesta(config: ProgettoConfig, *, piano_aperto: Sequence[str] = ()) -> st
         f"Memoria attuale ({len(config.memoria)} voci su {MAX_VOCI_MEMORIA}):",
         *_righe_memoria(config),
     ]
-    if piano_aperto:
+    if piano_aperto and not config.solo_regole:
         righe += ["", "Punti del piano rimasti aperti:", *[f"- {p}" for p in piano_aperto]]
     righe += [
         "",
@@ -177,7 +186,10 @@ def richiesta(config: ProgettoConfig, *, piano_aperto: Sequence[str] = ()) -> st
         "particolari come li ha detti lui: scrivere che esiste non basta, perche' il "
         "messaggio originale non si vedra' piu'. Se non sta in una voce, usane due.",
         "",
-        "Poi il resto, solo se varra' ancora in un'altra chat, fra una settimana. Tipi:",
+        "Nient'altro: in questa cartella si tengono solo le regole dell'utente, non com'e' "
+        "fatto il codice, che cosa hai fatto o che cosa manca. Tipi:"
+        if config.solo_regole
+        else "Poi il resto, solo se varra' ancora in un'altra chat, fra una settimana. Tipi:",
         tipi,
         "",
         "Non scrivere i passi fatti uno per uno (il codice e' sul disco), cose gia' "

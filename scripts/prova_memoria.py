@@ -69,7 +69,7 @@ def skill_di(compito: str) -> Any:
     return skills._leggi(QUI / "compiti_memoria" / compito / "regole.md", "progetto")
 
 
-def prepara(modo: str, compito: str, prima: Path) -> None:
+def prepara(modo: str, compito: str, prima: Path, registrata: bool = True) -> None:
     """Avvolge ``run_turn``: aggiunge a un turno di oggi solo quello che il modo prevede."""
     from core import agent, progetto
 
@@ -83,6 +83,13 @@ def prepara(modo: str, compito: str, prima: Path) -> None:
         elif modo == "skill":
             from core import skills
             k["skills_block"] = skills.render_blocco([skill_di(compito)])
+        elif modo in ("prima", "memoria") and not registrata:
+            # Come in una cartella qualsiasi: la memoria tiene solo le regole dell'utente.
+            if modo == "memoria":
+                shutil.copy(prima / progetto.PROGETTO_FILE, ctx.workspace)
+            config = progetto.leggi_config(ctx.workspace)
+            ctx.progetto_dir, ctx.progetto_nome, ctx.progetto_solo_regole = ctx.workspace, config.nome, True
+            ctx.progetto_memoria, k["memoria_progetto"] = tuple(config.memoria), True
         elif modo in ("prima", "memoria"):
             # La memoria del progetto com'e' nell'app, con la cartella registrata.
             vecchia = progetto.leggi_config(prima) if modo == "memoria" else progetto.ProgettoConfig(nome=compito)
@@ -97,7 +104,7 @@ def prepara(modo: str, compito: str, prima: Path) -> None:
 def figlio(a: argparse.Namespace) -> None:
     sys.path.insert(0, str(a.repo))
     origine = QUI / "compiti_memoria" / a.figlio
-    prepara(a.modo, a.figlio, a.prima)
+    prepara(a.modo, a.figlio, a.prima, not a.non_registrata)
     if a.modo == "prima":
         base.SENZA = SENZA - {"manage_memory"}  # type: ignore[attr-defined]
         base.turno(a.repo, VIA + a.figlio, a.api, a.image, a.out, braccio="prima",
@@ -130,7 +137,8 @@ def turni(a: argparse.Namespace) -> None:
             with tempfile.TemporaryDirectory(prefix="memoria-") as cwd:
                 r = subprocess.run(
                     [sys.executable, str(Path(__file__).resolve()), "turni", "--figlio", compito, "--modo", modo,
-                     "--prima", str(prima), "--repo", str(a.repo), "--api", a.api, "--image", a.image, "--out", str(d)],
+                     "--prima", str(prima), "--repo", str(a.repo), "--api", a.api, "--image", a.image, "--out", str(d),
+                     *(["--non-registrata"] if a.non_registrata else [])],
                     cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                     env={**os.environ, "PYTHONUTF8": "1"}, timeout=base.MAX_SECONDI + 900)
             if r.returncode or not (d / "turno.json").exists() or json.loads(
@@ -149,8 +157,8 @@ def turni(a: argparse.Namespace) -> None:
         for n, compito in enumerate(a.solo or COMPITI):
             prima = a.out / f"{rip}_{compito}.prima"
             if corri(prima, compito, "prima", prima):
-                giro = (n + rip - 1) % len(MODI)
-                for modo in MODI[giro:] + MODI[:giro]:
+                giro = (n + rip - 1) % len(a.modi)
+                for modo in a.modi[giro:] + a.modi[:giro]:
                     corri(a.out / f"{rip}_{compito}.{modo}", compito, modo, prima / "consegna")
 
 
@@ -252,6 +260,8 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--rip", type=int, default=2)
     ap.add_argument("--solo", nargs="+", choices=COMPITI)
+    ap.add_argument("--modi", nargs="+", choices=MODI, default=MODI)
+    ap.add_argument("--non-registrata", action="store_true", help="la cartella non e' un progetto: solo le regole")
     ap.add_argument("--figlio", help=argparse.SUPPRESS)
     ap.add_argument("--modo", help=argparse.SUPPRESS)
     ap.add_argument("--prima", type=Path, help=argparse.SUPPRESS)
