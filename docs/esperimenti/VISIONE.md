@@ -52,4 +52,14 @@ Si può fermare e riprendere: i turni salvati non si rifanno. `USCITA/stato.json
 
 ## Esiti
 
-Da scrivere dopo la corsa.
+Corsa del 1° gennaio 2027, dalle 21:43 alle 23:17, codice `b052a25`. 48 turni validi su 48.
+
+| | Con | Senza | Migliorati / peggiorati | Soglia | Tempo con / senza |
+| --- | --- | --- | --- | --- | --- |
+| Totale, 24 | 24 | 17 | 7 / 0 | +5: **passa** | 491 s / 5.096 s |
+| Pagine, 12 | 12 | 12 | 0 / 0 | +3: **non dimostrato** | 239 s / 655 s |
+| Immagini, 12 | 12 | 5 | 7 / 0 | nessuna | 253 s / 4.440 s |
+
+**La visione aiuta**, e il vantaggio nei riusciti viene tutto dalle immagini da leggere. Senza, Glimmer prova a riconoscere le lettere dai pixel con Python: risponde a 5 domande su 6, ma sbaglia tutte e 6 le trascrizioni. Sei dei sette falliti sono stati fermati dal limite di 10 minuti: con più tempo qualcuno potrebbe riuscire, quindi +7 vale per questo limite. Il settimo (`connettore`) si è chiuso da solo dichiarando di aver verificato ogni carattere, con 12 nomi sbagliati su 12.
+
+**Sulle pagine la schermata non fa correggere di più**, perché Glimmer le corregge tutte anche leggendo solo il codice. È il limite previsto: questi difetti non bastano a mostrare una differenza. Non fa danno, e i turni con la schermata durano in tutto poco più di un terzo. Glimmer l'ha usata in tutte e 12 le pagine. Il tempo non era un criterio. Nella prima prova la schermata aveva invece allungato i turni, per un difetto poi corretto.
