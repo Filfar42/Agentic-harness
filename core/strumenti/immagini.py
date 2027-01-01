@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import functools
 import hashlib
+import html
 import http.server
 import os
 import re
@@ -29,9 +30,13 @@ import sys
 import tempfile
 import threading
 import zlib
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, unquote, urlsplit
+
+import httpx
 
 from .. import deposito as deposito_mod
 from .. import sandbox as sandbox_mod
@@ -296,13 +301,41 @@ def trova_browser() -> str | None:
     return next((trovato for nome in _BROWSER if (trovato := shutil.which(nome))), None)
 
 
-# Nel nuovo headless la finestra comprende una barra che non si vede: la pagina
-# riceve meno altezza di quella chiesta e la foto finisce con una striscia vuota.
-# Si chiede una finestra piu' alta e si taglia.
-_MARGINE_FINESTRA = 160
+# Nel nuovo headless la finestra comprende una barra che non si vede (93 pixel su
+# Windows, 200 su Linux) e non scende sotto i 500 di larghezza. La pagina riceve
+# quindi misure diverse da quelle chieste, e cio' che e' ancorato in fondo finisce
+# fuori dalla foto. La si mette in un riquadro delle misure giuste, dentro una
+# finestra piu' alta, e si taglia.
+_MARGINE_FINESTRA = 300
+_CORNICE = (
+    '<!doctype html><style>html,body{{margin:0;overflow:hidden}}'
+    'iframe{{display:block;border:0;width:{largo}px;height:{alto}px}}</style>'
+    '<iframe src="{url}"></iframe>'
+)
+
+
+def _si_lascia_incorniciare(url: str) -> bool:
+    """Una pagina puo' vietare i riquadri altrui: allora la foto sarebbe vuota."""
+    try:
+        with httpx.stream("GET", url, timeout=5, follow_redirects=True, trust_env=False) as risposta:
+            testate = risposta.headers
+    except httpx.HTTPError:
+        return True
+    regole = testate.get("content-security-policy", "").lower()
+    return "x-frame-options" not in testate and "frame-ancestors" not in regole
 
 
 def _foto_pagina(url: str, largo: int, alto: int) -> bytes:
+    if not _si_lascia_incorniciare(url):
+        return _scatta(url, largo, alto)
+    with tempfile.TemporaryDirectory(prefix="harness-cornice-", ignore_cleanup_errors=True) as tmp:
+        (Path(tmp) / "cornice.html").write_text(
+            _CORNICE.format(largo=largo, alto=alto, url=html.escape(url, quote=True)), encoding="utf-8")
+        with _servita(Path(tmp)) as radice:
+            return _scatta(f"{radice}/cornice.html", largo, alto)
+
+
+def _scatta(url: str, largo: int, alto: int) -> bytes:
     browser = trova_browser()
     if browser is None:
         raise RuntimeError("su questa macchina non trovo Chrome, Edge o Chromium")
@@ -400,17 +433,21 @@ class _ServerTemporaneo(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
 
 
-def _foto_file(radice: Path, relativo: str, largo: int, alto: int) -> bytes:
-    gestore = functools.partial(_ServiCartella, directory=str(radice))
+@contextmanager
+def _servita(cartella: Path) -> Iterator[str]:
+    """La cartella su una porta locale, per il tempo di una foto."""
+    gestore = functools.partial(_ServiCartella, directory=str(cartella))
     with _ServerTemporaneo(("127.0.0.1", 0), gestore) as server:
-        filo = threading.Thread(target=server.serve_forever, daemon=True)
-        filo.start()
+        threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            return _foto_pagina(
-                f"http://127.0.0.1:{server.server_address[1]}/{quote(relativo)}", largo, alto
-            )
+            yield f"http://127.0.0.1:{server.server_address[1]}"
         finally:
             server.shutdown()
+
+
+def _foto_file(radice: Path, relativo: str, largo: int, alto: int) -> bytes:
+    with _servita(radice) as indirizzo:
+        return _foto_pagina(f"{indirizzo}/{quote(relativo)}", largo, alto)
 
 
 def tool_schermata(

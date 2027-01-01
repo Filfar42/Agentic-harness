@@ -269,6 +269,27 @@ def test_fotografa_una_pagina_con_il_suo_foglio_di_stile(
     assert (esito["larghezza"], esito["altezza"]) == (400, 300)
     dati = (tmp_path / esito["immagine"]).read_bytes()
     assert pixel(dati, 5, 5) == (0, 170, 0)
+    # La barra ancorata in fondo si vede, tutta e larga quanto la pagina.
+    assert pixel(dati, 5, 279) == (0, 170, 0)
+    assert pixel(dati, 5, 281) == pixel(dati, 398, 299) == (0, 0, 255)
+
+
+@pytest.mark.skipif(_browser() is None, reason="nessun browser per le schermate")
+def test_una_pagina_che_vieta_i_riquadri_si_fotografa_lo_stesso(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HARNESS_BROWSER", str(_browser()))
+    originale = immagini._ServiCartella.end_headers
+
+    def con_divieto(self) -> None:
+        if self.path.startswith("/chiusa"):
+            self.send_header("X-Frame-Options", "DENY")
+        originale(self)
+
+    monkeypatch.setattr(immagini._ServiCartella, "end_headers", con_divieto)
+    (tmp_path / "chiusa.html").write_text("<body style='background:#0a0'>", encoding="utf-8")
+    dati = immagini._foto_file(tmp_path, "chiusa.html", 600, 300)
+    assert pixel(dati, 300, 150) == (0, 170, 0)
 
 
 def test_il_server_delle_schermate_non_esce_dalla_cartella(tmp_path: Path) -> None:

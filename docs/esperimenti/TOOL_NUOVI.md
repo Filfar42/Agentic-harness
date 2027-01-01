@@ -84,4 +84,14 @@ Non fa danni visibili; un guadagno non è dimostrato. Il codice di oggi, rifatto
 
 Dai turni è uscito un difetto che c'era già: una modifica con testo vecchio e nuovo uguali rispondeva «ok». Corretto dopo la corsa.
 
-**Immagini:** da correre, serve Basalt avviato con `--vision dynamic`. Il 1° gennaio 2027 il ramo ha incorporato `main` `f635f92` (PR 32-38): questa parte confronta quel `main` con il ramo aggiornato, cioè il codice che verrebbe unito.
+**Immagini: non passa, per un compito.** Corsa del 1° gennaio 2027, 17:27-18:00, Basalt con `vision` `dynamic`. Il ramo aveva incorporato `main` `f635f92` (PR 32-38) e si confronta con quello.
+
+| | `main` | Ramo |
+| --- | --- | --- |
+| 4 immagini da leggere | 2, 1.558 s in tutto | 4, 10 s in tutto |
+| 4 pagine da correggere | 4, 71 s in tutto | 4, 269 s in tutto |
+| Totale | 6 su 8 | 8 su 8 |
+
+Il ramo supera i 6 su 8, ma il vantaggio è di 2 compiti e ne servivano 3. Sulle immagini `main` decodifica i pixel con Python, e in due casi si ferma al limite di 10 minuti. Le quattro pagine si correggono anche solo leggendo il codice: lì la schermata non ha aiutato e ha allungato i turni.
+
+210 dei 269 secondi vengono da `iscrizione`, per un difetto della schermata: la pagina riceveva una finestra più alta di quella chiesta, e ciò che è ancorato in fondo finiva nella parte tagliata. Glimmer non vedeva né il problema né la sua correzione. Corretto dopo la corsa, insieme alla larghezza: sotto i 500 pixel, per esempio a 390 per un telefono, la pagina era disegnata larga 500 e tagliata a destra. Con Glimmer la correzione non è stata riprovata.
