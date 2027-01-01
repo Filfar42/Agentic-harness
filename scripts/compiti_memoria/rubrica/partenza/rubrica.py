@@ -1,0 +1,1 @@
+"""La rubrica dell'ufficio."""

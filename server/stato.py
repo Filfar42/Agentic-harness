@@ -554,7 +554,10 @@ class AppState:
 
     def skills_block(self, richiesta: str) -> str:
         tutte = self.skills()
-        return skills_mod.render_blocco(skills_mod.scegli(tutte, richiesta))
+        return "\n\n".join(b for b in (
+            skills_mod.render_blocco(skills_mod.scegli(tutte, richiesta)),
+            skills_mod.render_elenco(tutte, SKILLS_SUBDIR_WORKSPACE),
+        ) if b)
 
     def system_prompt(
         self,
@@ -818,7 +821,8 @@ class AppState:
         # Il progetto in cui si sta lavorando, se il workspace ne e' uno. Vuoto
         # altrove.
         workspace = str(self.settings["workspace_dir"])
-        progetto_corrente = workspace if progetto_mod.is_registrato(workspace) else ""
+        registrata = progetto_mod.is_registrato(workspace)
+        progetto_corrente = workspace if registrata or self.settings["memoria_progetto"] else ""
         config_progetto = (
             progetto_mod.leggi_config(progetto_corrente) if progetto_corrente else None
         )
@@ -854,6 +858,7 @@ class AppState:
             # La memoria del progetto si carica una volta per turno e vive nel
             # contesto: la cambia l'harness a fine turno.
             progetto_dir=progetto_corrente,
+            progetto_solo_regole=bool(progetto_corrente) and not registrata,
             progetto_nome=config_progetto.nome if config_progetto else "",
             progetto_memoria=config_progetto.memoria if config_progetto else (),
             chat_id=session_id,

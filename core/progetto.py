@@ -279,10 +279,14 @@ class ProgettoConfig:
     wiki: bool = False
     memoria: tuple[VoceMemoria, ...] = ()
     creato: str = ""
+    # La cartella non l'ha registrata l'utente: il file e' nato dalla memoria
+    # automatica e tiene solo le regole dette da lui.
+    solo_regole: bool = False
 
     def as_dict(self) -> dict[str, object]:
         return {
             "versione": VERSIONE_FILE,
+            **({"solo_regole": True} if self.solo_regole else {}),
             "nome": self.nome,
             "descrizione": self.descrizione,
             "istruzioni": self.istruzioni,
@@ -347,10 +351,16 @@ def percorso_vecchio(workspace: str | Path) -> Path:
 
 
 def is_registrato(workspace: str | Path) -> bool:
-    """True se la cartella si dichiara un progetto (anche col file di prima)."""
+    """True se la cartella si dichiara un progetto (anche col file di prima).
+
+    Un file nato dalla memoria automatica (``solo_regole``) non basta: quella
+    cartella l'utente non l'ha mai registrata.
+    """
     if not str(workspace or "").strip():
         return False
-    return percorso_config(workspace).is_file() or percorso_vecchio(workspace).is_file()
+    if percorso_config(workspace).is_file():
+        return not leggi_config(workspace).solo_regole
+    return percorso_vecchio(workspace).is_file()
 
 
 def _leggi_grezzo(base: Path) -> tuple[dict[str, Any], bool]:
@@ -393,6 +403,7 @@ def leggi_config(workspace: str | Path) -> ProgettoConfig:
         ),
         memoria=_voci_da_grezzo(memoria_grezza),
         creato=str(grezzo.get("creato") or "")[:32],
+        solo_regole=grezzo.get("solo_regole") is True,
     )
 
 
@@ -468,7 +479,8 @@ def aggiorna_config(workspace: str | Path, **campi: object) -> ProgettoConfig:
     """
     corrente = leggi_config(workspace)
     noti = {k: v for k, v in campi.items() if v is not None and k in _CAMPI_CONFIG}
-    return scrivi_config(workspace, replace(corrente, **noti))
+    # Chi cambia l'identita' sta registrando la cartella.
+    return scrivi_config(workspace, replace(corrente, **{"solo_regole": False, **noti}))
 
 
 def ensure_progetto(
@@ -493,8 +505,8 @@ def ensure_progetto(
     base = Path(workspace).expanduser().resolve()
     if not base.is_dir():
         raise NotADirectoryError(f"'{base}' non e' una cartella esistente.")
-    if not percorso_config(base).is_file():
-        corrente = leggi_config(base)
+    corrente = leggi_config(base)
+    if corrente.solo_regole or not percorso_config(base).is_file():
         if is_registrato(base):
             scrivi_config(base, corrente)
         else:
@@ -505,6 +517,8 @@ def ensure_progetto(
                     descrizione=descrizione,
                     istruzioni=istruzioni,
                     wiki=ha_struttura_wiki(base) if wiki is None else bool(wiki),
+                    # Le regole raccolte prima di registrarla restano.
+                    memoria=corrente.memoria,
                 ),
             )
     if leggi_config(base).wiki:
@@ -713,10 +727,14 @@ class EsitoMemoria:
         }
 
 
-# Tetto alle operazioni di un solo giro: un turno che vuole cambiare dieci
+# Tetto alle operazioni di un solo giro: un turno che vuole cambiare venti
 # voci non sta distillando, sta riscrivendo la memoria. Le prime passano, le
 # altre si scartano dicendolo.
-MAX_OPERAZIONI_PER_GIRO = 6
+MAX_OPERAZIONI_PER_GIRO = 12
+
+# Cio' che si tiene nelle cartelle non registrate, dove le chat possono parlare
+# di cose diverse: le regole, non lo stato dei lavori.
+TIPI_REGOLA = ("convenzione", "decisione")
 
 
 def applica_operazioni(
@@ -726,6 +744,7 @@ def applica_operazioni(
     autore: str = "harness",
     chat: str = "",
     titolo_chat: str = "",
+    solo_regole: bool = False,
 ) -> EsitoMemoria:
     """Applica un giro di operazioni in una lettura e una scrittura sola.
 
@@ -737,6 +756,10 @@ def applica_operazioni(
     corrente = leggi_config(workspace)
     memoria = list(corrente.memoria)
     adesso = _adesso()
+
+    if solo_regole and not is_registrato(workspace):
+        # Il file, se nasce qui, non fa della cartella un progetto.
+        corrente = replace(corrente, solo_regole=True)
 
     def rifiuta(op: Mapping[str, Any], motivo: str) -> None:
         esito.rifiutate.append({
@@ -752,6 +775,9 @@ def applica_operazioni(
             rifiuta(op, f"oltre le {MAX_OPERAZIONI_PER_GIRO} operazioni di un giro")
             continue
         azione = str(op.get("azione") or op.get("action") or "").strip().lower()
+        if solo_regole and op.get("tipo") and _tipo(op["tipo"]) not in TIPI_REGOLA:
+            rifiuta(op, "qui si tengono solo le regole")
+            continue
         if azione in ("aggiungi", "add"):
             testo = _taglia_voce(_pulisci(op.get("testo")))
             if not testo:
@@ -764,7 +790,8 @@ def applica_operazioni(
                 rifiuta(op, f"memoria piena ({MAX_VOCI_MEMORIA} voci)")
                 continue
             voce = VoceMemoria(
-                id=_nuovo_id(v.id for v in memoria), testo=testo, tipo=_tipo(op.get("tipo")),
+                id=_nuovo_id(v.id for v in memoria), testo=testo,
+                tipo=_tipo(op.get("tipo") or (TIPI_REGOLA[0] if solo_regole else "")),
                 autore=autore, chat=str(chat or "")[:64], titolo_chat=_pulisci(titolo_chat)[:120],
                 creata=adesso, aggiornata=adesso,
             )
@@ -832,6 +859,16 @@ def blocco_memoria(config: ProgettoConfig, *, automatica: bool = True) -> str:
     """
     if not config.memoria:
         return ""
+    if config.solo_regole:
+        return "\n".join([
+            "<regole_di_questa_cartella>",
+            *(f"- {v.testo}" for v in config.memoria),
+            "</regole_di_questa_cartella>",
+            "",
+            "Regole date dall'utente in altre conversazioni in questa cartella. Segui quelle "
+            "che riguardano la richiesta, lascia stare le altre. Se la richiesta dice "
+            "diversamente, vale la richiesta.",
+        ])
     righe = [f'<memoria_del_progetto nome="{_attributo(config.nome)}">']
     for tipo in TIPI_MEMORIA:
         voci = [v for v in config.memoria if v.tipo == tipo]

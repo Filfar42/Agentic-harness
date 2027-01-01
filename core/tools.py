@@ -217,6 +217,8 @@ class ToolContext:
     # Il progetto in cui si sta lavorando, se il workspace ne e' uno. Vuoto
     # altrove.
     progetto_dir: str = ""
+    # Cartella non registrata: la memoria tiene solo le regole dell'utente.
+    progetto_solo_regole: bool = False
     # Il nome del progetto, per il blocco in coda (``<memoria_del_progetto
     # nome=...>``): e' quello scelto dall'utente, non quello della cartella.
     progetto_nome: str = ""

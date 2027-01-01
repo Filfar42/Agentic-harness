@@ -533,8 +533,8 @@ DEFAULTS: dict[str, Any] = {
     # numeri misurati. 0 = nessun tetto, torna al solo comportamento a
     # percentuale.
     "compact_max_tokens": COMPACT_MAX_TOKENS,
-    # A fine turno, nei progetti, l'harness aggiorna da solo la memoria del
-    # progetto: un passo in piu' in coda alla conversazione (senza pensiero,
+    # A fine turno l'harness aggiorna da solo la memoria del progetto (nelle
+    # cartelle non registrate, solo le regole dell'utente): un passo in piu' in coda alla conversazione (senza pensiero,
     # cache riusata) che torna aggiunte, correzioni e voci da togliere. Solo
     # dopo i turni che hanno lavorato: scritto file, lanciato comandi o chiuso
     # punti del piano. Vedi ``core/memoria_progetto.py``.

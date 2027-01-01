@@ -1116,6 +1116,7 @@ class _Turno:
         return progetto_mod.ProgettoConfig(
             nome=getattr(tool_ctx, "progetto_nome", "") or PurePath(tool_ctx.progetto_dir).name,
             memoria=tuple(tool_ctx.progetto_memoria),
+            solo_regole=tool_ctx.progetto_solo_regole,
         )
 
     def _blocco_memoria_progetto(self) -> str:
@@ -2655,7 +2656,7 @@ class _Turno:
         # Dal disco, non dal ToolContext: l'utente puo' averla corretta dalla
         # schermata del progetto mentre il turno girava, e le sue correzioni
         # sono proprio quelle che l'harness non deve scavalcare.
-        config = progetto_mod.leggi_config(cartella)
+        config = replace(progetto_mod.leggi_config(cartella), solo_regole=tool_ctx.progetto_solo_regole)
         aperti = [
             f"{p.id}. {p.text}" for p in (tool_ctx.plan.open_steps if tool_ctx.plan else [])
         ]
@@ -2705,6 +2706,7 @@ class _Turno:
         esito = progetto_mod.applica_operazioni(
             cartella, operazioni, autore="harness",
             chat=getattr(tool_ctx, "chat_id", ""), titolo_chat=getattr(tool_ctx, "chat_titolo", ""),
+            solo_regole=tool_ctx.progetto_solo_regole,
         )
         if esito.cambiata:
             tool_ctx.progetto_memoria = tuple(progetto_mod.leggi_config(cartella).memoria)
