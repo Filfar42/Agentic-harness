@@ -42,7 +42,11 @@ Da qui due profili:
     - il watchdog del pensiero e' spento: resta il tetto di generazione, e il
       prompt non dice piu' che l'harness interrompe il ragionamento;
     - niente ``senza_prova``, niente spinta al primo passo, niente nota che
-      chiede il piano, niente nota che ricorda la delega.
+      chiede il piano, niente nota che ricorda la delega;
+    - niente avviso quando rilegge o ripete una chiamata: senza, in 32 coppie di
+      corse di glimmer-1.5, 7 meglio e 3 peggio a parita' di tempo
+      (docs/esperimenti/WATCHDOG.md). Il monitor continua a contare: stallo,
+      cambio di strada e chiusura restano.
 
     In piu' il livello di pensiero resta quello configurato per tutto il
     turno, il codice finito lo rilegge un revisore (``core/revisore.py``) e il
@@ -76,6 +80,8 @@ class ProfiloAgente:
     # Note "dopo i tool".
     nota_piano: bool = True
     nota_delega: bool = True
+    # L'avviso del monitor su riletture e chiamate ripetute.
+    nota_rilettura: bool = True
     # Watchdog del pensiero (``agent._prepara``).
     watchdog_pensiero: bool = True
     # Il registro delle verifiche conta solo i comandi che misurano il progetto.
@@ -108,6 +114,7 @@ PROFILO_CAPACE = ProfiloAgente(
     senza_prova=False,
     nota_piano=False,
     nota_delega=False,
+    nota_rilettura=False,
     watchdog_pensiero=False,
     solo_verifiche_vere=True,
     revisore=True,

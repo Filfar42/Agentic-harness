@@ -502,6 +502,7 @@ class ContestoDopo:
     enable_nudge: bool = True
     abilita_delega: bool = True
     esempio_delega: Callable[[], str] = lambda: ""
+    avvisa_riletture: bool = True
 
 
 # I testi delle tre forme sono quelli di sempre: cambia chi decide quando
@@ -560,7 +561,8 @@ def note_dopo_tool(c: ContestoDopo) -> list[Nota]:
                 "ancora aperto e usa quanto hai visto per verificarlo ora, senza "
                 "ricominciare la ricognizione. Se manca codice cerca il solo simbolo necessario."
             )
-        note.append(Nota(diagnosi.forma, avviso))
+        if c.avvisa_riletture or diagnosi.forma not in ("rilettura", "ripetizione"):
+            note.append(Nota(diagnosi.forma, avviso))
     if (
         c.require_plan and c.enable_nudge and st.multi_step and not st.scattata("piano")
         and not c.tool_ctx.plan and ancora
