@@ -210,13 +210,12 @@ def test_la_goccia_del_modello_esiste_e_ha_una_sola_lista():
 
 def test_le_schede_lunghe_scorrono_invece_di_allungare_il_pannello():
     css = (WEB / "style.css").read_text(encoding="utf-8")
-    blocco = css[css.index("#plan, #notes {"):]
+    blocco = css[css.index("#plan {"):]
     blocco = blocco[: blocco.index("}") + 1]
     assert "max-height" in blocco and "overflow-y: auto" in blocco
 
     js = (WEB / "app.js").read_text(encoding="utf-8")
-    # la sfumatura va accesa da entrambe le schede, non solo dal piano
-    assert js.count("  segnalaScorrimento(root);") == 2  # le chiamate, non la definizione
+    assert js.count("  segnalaScorrimento(root);") == 1  # le chiamate, non la definizione
     # e l'ascoltatore si aggancia una volta sola per elemento
     assert "dataset.scrollBound" in js
 
@@ -232,7 +231,7 @@ def test_le_schede_lunghe_scorrono_invece_di_allungare_il_pannello():
 
 def test_la_barra_dice_a_che_punto_e_prima_di_leggere():
     html = (WEB / "index.html").read_text(encoding="utf-8")
-    scheda = html[html.index('id="plan-card"'): html.index('id="notes-card"')]
+    scheda = html[html.index('id="plan-card"'): html.index('id="files-card"')]
     assert 'id="plan-bar-done"' in scheda and 'id="plan-bar-skipped"' in scheda
     # sopra i punti, non in fondo: e' la prima cosa da leggere
     assert scheda.index('id="plan-bar"') < scheda.index('id="plan"')

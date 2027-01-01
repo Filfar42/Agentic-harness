@@ -623,7 +623,7 @@ ripartiva da capo. Ora la scrive l'harness:
   corrette a mano sono dell'utente e l'harness non le tocca.
 - **Dove si vede.** Nella chat, una riga "Memoria del progetto aggiornata +3"
   apribile; nella colonna di destra, la scheda della memoria. Nel prompt la
-  memoria sta nel blocco di coda, prima delle note della chat e del piano:
+  memoria sta nel blocco di coda, prima del piano:
   una voce nuova non invalida il prefisso.
 - Si spegne da **Impostazioni › Contesto e memoria** (`memoria_progetto`).
 
@@ -916,7 +916,7 @@ questo disco. Adesso il bootstrap risponde con `online: null`, la goccia dice
 "controllo…", e la sonda va per conto suo su `/api/backend` a pagina gia' viva.
 
 **I messaggi si scrivono in coda.** Una conversazione ora sono **due file**:
-`<id>.json` con i metadati (titolo, piano, note, allegati, e i due numeri che
+`<id>.json` con i metadati (titolo, piano, allegati, e i due numeri che
 servono alla sidebar) e `<id>.jsonl` con i messaggi, uno per riga, scritti in
 append. Prima la cronologia stava dentro il JSON dei metadati e salvare voleva
 dire riserializzare e riscrivere tutto: su una chat da 2,5 MB sono **23 ms** di

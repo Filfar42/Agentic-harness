@@ -14,7 +14,6 @@ PREVIEW_TOOL = "preview"
 PLAN_TOOL = "manage_plan"
 DELEGA_TOOL = "esplora"
 WIKI_SEARCH_TOOL = "wiki_search"
-NOTES_TOOL = "manage_notes"
 WEB_SEARCH_TOOL = "web_search"
 ASK_USER_TOOL = "ask_user_question"
 SCULTA_TOOL = sculta_mod.SCULTA_TOOL

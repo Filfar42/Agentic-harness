@@ -38,14 +38,12 @@ Sopravvivono, senza passare dal riassunto:
   specifica: un riassunto che le parafrasa e' un riassunto che puo' cambiare
   il compito. Le copia l'harness, non il modello, quindi non c'e' modo che si
   perdano;
-* le **note di lavoro** (``core/notes.py``) e il **piano**, che vivono nel
-  blocco di coda e non nella cronologia;
+* il **piano**, con le note di chiusura dei punti, che vive nel blocco di coda e
+  non nella cronologia;
 * la **coda recente** dei blocchi, intatta.
 
 Del resto -- il ragionamento, i comandi lanciati, gli errori incontrati --
-resta quello che il modello riesce a mettere in un riassunto. Che e' anche il
-motivo per cui le note esistono: sono la parte che l'agente ha deciso di
-salvare *mentre* capiva, non quella che ricostruisce alla fine.
+resta quello che il modello riesce a mettere in un riassunto.
 """
 
 from __future__ import annotations

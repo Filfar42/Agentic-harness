@@ -383,7 +383,6 @@ def build_api_messages(
     budgets: Budgets | None = None,
     plan_block: str = "",
     preview_block: str = "",
-    notes_block: str = "",
     skills_block: str = "",
     progetto_block: str = "",
     wiki_state_block: str = "",
@@ -543,8 +542,8 @@ def build_api_messages(
     # esplicito, nel punto piu' recente del prompt, che quelle risposte sono un
     # registro di comunicazione e non una bozza da parafrasare.
     # ``nota_comunicazione=False`` la toglie a chi non chiede un altro passo di
-    # lavoro: la memoria del progetto a fine turno, dove "se chiudi, aggiungi
-    # solo i residui nuovi" parlerebbe di un'altra risposta.
+    # lavoro: la memoria del progetto a fine turno, dove "il messaggio finale"
+    # parlerebbe di un'altra risposta.
     gia_comunicato = False
     for msg in reversed(ui_messages if nota_comunicazione else ()):
         if msg.get("role") == "user" and not msg.get("hidden"):
@@ -565,9 +564,8 @@ def build_api_messages(
     # eval completo per aggiornare tre parole.
     coda = [
         blocco
-        # La memoria del progetto sta **prima** del foglio della chat: dal piu'
-        # vecchio e stabile al piu' fresco, e il piu' fresco resta attaccato
-        # al piano, che e' l'ultima cosa che il modello legge prima di agire.
+        # Dal piu' vecchio e stabile al piu' fresco: il piano e' l'ultima cosa
+        # che il modello legge prima di agire.
         for blocco in (
             skills_block,
             preview_block,
@@ -577,7 +575,6 @@ def build_api_messages(
             # esiste. Prima della memoria del progetto perche' e' piu' volatile.
             wiki_state_block,
             progetto_block,
-            notes_block,
             # Le verifiche rosse subito prima del piano: e' il cammino critico,
             # e in coda -- l'ultima cosa letta -- non si perde in mezzo alla
             # cronologia ne' dentro un riassunto (vedi ``render_verifiche_aperte``).
@@ -594,9 +591,10 @@ def build_api_messages(
                 "<comunicazione_turno>\n"
                 "Hai gia' mostrato testo all'utente in questo turno. Le "
                 "risposte assistant precedenti sono il registro di cio' che "
-                "e' gia' stato detto: non ripeterle e non parafrasarle. Se il "
-                "lavoro continua, preferisci la sola tool call; se chiudi, "
-                "aggiungi soltanto risultati, verifiche o residui nuovi.\n"
+                "e' gia' stato detto: finche' il lavoro continua non ripeterle e "
+                "non parafrasarle, preferisci la sola tool call. Il messaggio "
+                "finale invece e' un resoconto completo, che si capisce da "
+                "solo.\n"
                 "</comunicazione_turno>"
                 if gia_comunicato else ""
             ),

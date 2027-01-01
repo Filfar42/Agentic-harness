@@ -612,6 +612,8 @@ def test_il_prompt_ricorda_che_il_testo_del_turno_e_gia_stato_comunicato():
     api = build_api_messages(storia, system_prompt="SYS", env_header=None)
     assert "<comunicazione_turno>" in api[-1]["content"]
     assert "non ripeterle" in api[-1]["content"]
+    # Il messaggio finale e' l'eccezione: l'utente vuole il resoconto intero.
+    assert "resoconto completo" in api[-1]["content"]
 
 
 def test_la_nota_di_comunicazione_non_compare_al_primo_passo():
