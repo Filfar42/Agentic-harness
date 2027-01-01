@@ -51,3 +51,37 @@ python scripts/prova_due_riletture.py --conferma CONFERMA --coppia COPPIA --revi
 ```
 
 Una corsa salvata non si rifà: rilanciare il comando riprende da dove era.
+
+## Esiti
+
+Prova del 1° gennaio 2027, dalle 13:20 alle 14:23: 22 correzioni valide su 22, nessun errore del server.
+
+**`due` raggiunge il criterio, ma esattamente sul limite.** Saldo +4,0 (ne serviva 4), 14 lavori giusti contro 13 (ne serviva uno in più), una bozza giusta rovinata (una era il massimo). Un solo lavoro finito diversamente avrebbe cambiato l'esito, quindi è un indizio e non una prova.
+
+| | Lavori giusti su 30 | Meglio della bozza | Peggio della bozza | Giusti rovinati | Rilettura e correzione, mediana e media |
+| --- | --- | --- | --- | --- | --- |
+| bozza | 10 | | | | |
+| `prima` | 13 | 7 | 0 | 0 | 88 s, 169 s |
+| `seconda` | 13 | 9 | 1 | 1 | 86 s, 132 s |
+| `due` | 14 | 13 | 2 | 1 | 165 s, 267 s |
+
+| Confronto | Meglio | Peggio | Pari |
+| --- | --- | --- | --- |
+| `due` contro `prima` | 6 | 2 | 22 |
+| `due` contro `seconda` | 5 | 1 | 24 |
+
+- **I due peggioramenti.** In `reti.oggi`, che era giusto, una segnalazione falsa ha fatto cambiare `sottoreti` su un indirizzo singolo. In `regex.leggero` una segnalazione vera ma marginale (`a{1000001}`) ha portato Glimmer a riscrivere le ripetizioni del motore, e si è rotto un caso semplice, `x{,2}y`.
+- **Segnalazioni false in `due`:** 19, e 15 hanno cambiato il codice. Una sola ha fatto fallire un caso nascosto, quella di `reti.oggi`.
+
+**Osservazione fatta dopo: il guadagno viene solo dai lavori in cui una delle due riletture non ha segnalato niente.** Negli 8 in cui hanno segnalato tutte e due, sommare non aiuta: contro `prima` un lavoro migliora e uno peggiora, contro `seconda` ne migliorano due e ne peggiora uno. Con le stesse corse si può calcolare un modo più economico, in cui la seconda rilettura parte solo se la prima non ha segnalato niente:
+
+| Ordine delle riletture | Saldo contro una sola | Lavori giusti | Giusti rovinati | Seconda rilettura fatta | Tempo, media |
+| --- | --- | --- | --- | --- | --- |
+| `prima`, poi `seconda` se serve | +4 | 14 | 1 | 15 volte su 30 | 246 s |
+| `seconda`, poi `prima` se serve | +3 | 14 | 1 | 16 volte su 30 | 209 s |
+
+Dà quasi lo stesso risultato con metà delle riletture in più. È stato visto dopo, sugli stessi dati, quindi va confermato anche questo.
+
+**Prossimo passo proposto.** Della stessa serie restano 18 bozze mai usate nelle prove sul revisore, 9 sbagliate e 9 giuste. Due riletture nuove e le correzioni bastano per confrontare una rilettura, due sempre, e la seconda solo se serve. Circa 2 ore di Glimmer. Il criterio si scrive prima di partire. Fino ad allora il revisore resta com'è.
+
+Controlli: `glimmer-campagna/due/` e `glimmer-campagna/analisi/revisore20/due.py`.
