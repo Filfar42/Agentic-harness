@@ -81,6 +81,9 @@ TIMEOUT_S = 60.0
 # Escluse sempre, oltre al .gitignore del progetto (che git rispetta da se').
 ESCLUSE = (
     ".deposito/",
+    # La memoria la scrive l'harness a turno finito: non e' un cambiamento da
+    # segnalare al modello, e un ripristino non deve cancellare le regole.
+    ".progetto.json",
     ".analisi/",
     ".memoria/",
     "node_modules/",

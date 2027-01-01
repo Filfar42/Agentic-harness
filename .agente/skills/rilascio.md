@@ -1,7 +1,7 @@
 ---
 nome: rilascio
 descrizione: come si taglia una versione di questo progetto
-termini: rilascio, release, versione, tag, changelog
+termini: rilascio, release, changelog
 ---
 Prima di dichiarare una versione pronta:
 

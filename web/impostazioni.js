@@ -365,9 +365,10 @@ const IMP_SEZIONI = [
           {
             k: 'memoria_progetto', tipo: 'interruttore',
             etichetta: 'Aggiorna la memoria del progetto a fine turno',
-            descr: 'Nei progetti, dopo un turno che ha scritto file, lanciato comandi o chiuso punti del '
-              + 'piano, l\'harness chiede al modello cosa deve restare per le prossime chat: decisioni, '
-              + 'convenzioni, strade scartate, lavori aperti. Un passo in più, senza pensiero, che riusa '
+            descr: 'Dopo un turno che ha scritto file, lanciato comandi o chiuso punti del '
+              + 'piano, l\'harness chiede al modello cosa deve restare per le prossime chat: nei progetti '
+              + 'decisioni, convenzioni, strade scartate e lavori aperti, nelle altre cartelle solo le regole '
+              + 'che hai dato. Un passo in più, senza pensiero, che riusa '
               + 'la cache. Le voci che scrivi o correggi tu non le tocca.',
             cerca: 'memoria_progetto memoria progetto continuita chat automatica',
           },

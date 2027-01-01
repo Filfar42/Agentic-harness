@@ -11,21 +11,20 @@ scritto una parola. (Il 31/08/2026 e' sceso a 2.822 togliendo una sezione che
 ripeteva quella sopra: il numero cala quando qualcuno guarda, e nel frattempo
 cresce da solo. E' il motivo per cui serve un meccanismo, non una potatura.)
 
-Una skill e' un pezzo di istruzioni con dei termini che la richiamano. I
-termini stanno sempre in contesto (una riga per skill); il corpo entra solo
-quando la richiesta li nomina.
+Una skill e' un pezzo di istruzioni con una riga che dice a cosa serve.
 
-## Perche' le carica l'harness e non il modello
+## Chi decide quando serve
 
-La strada ovvia sarebbe un tool ``use_skill``. E' quella che userei con un
-modello grande, ed e' sbagliata qui: in tutte le sessioni misurate di questo
-progetto ``manage_notes`` -- un tool che il system prompt raccomanda a chiare
-lettere -- e' stato chiamato **zero volte**. Un meccanismo che dipende
-dall'iniziativa del modello, su questo modello, non scatterebbe mai.
+Per quelle del progetto, il modello: vede nome, descrizione e percorso, e apre
+il file con lo strumento di lettura. Misurato con glimmer-1.5 il 31/12/2026
+(``docs/esperimenti/SKILL_E_MEMORIA.md``): aperta in 12 chat su 12, con gli
+stessi risultati di quando il testo era gia' in contesto. Le parole chiave, che
+decidevano prima, nelle sessioni di dicembre erano scattate due volte, tutte e
+due a sproposito.
 
-Quindi il riconoscimento lo fa l'harness sul testo della richiesta, prima che
-il turno cominci, e costa zero round-trip. E' la stessa regola che vale per il
-resto del progetto: quello che l'harness sa gia' deve essere gratis.
+Per quelle dell'harness restano i termini: stanno fuori dalla cartella di
+lavoro, dove gli strumenti del modello non leggono, e quindi il testo lo porta
+l'harness quando la richiesta ne nomina uno.
 
 ## Dove stanno
 
@@ -41,9 +40,11 @@ Formato: un file markdown con un'intestazione minima.
     ---
     nome: rilascio
     descrizione: come si taglia una release di questo progetto
-    termini: release, rilascio, tag, changelog, versione
+    termini: release, rilascio, changelog
     ---
-    Il corpo, che entra in contesto solo se la richiesta nomina un termine.
+    Il corpo.
+
+``termini`` serve solo a quelle dell'harness.
 """
 
 from __future__ import annotations
@@ -58,6 +59,11 @@ from pathlib import Path
 MAX_SKILL_CHARS = 4_000
 MAX_SKILL_ATTIVE = 2
 MAX_TOTALE_CHARS = 6_000
+# L'elenco costa a ogni passo: una riga per skill, e non piu' di queste.
+MAX_SKILL_IN_ELENCO = 20
+MAX_DESCRIZIONE_CHARS = 200
+
+DEL_PROGETTO = "progetto"
 
 _FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n?(.*)\Z", re.S)
 
@@ -69,6 +75,7 @@ class Skill:
     termini: list[str] = field(default_factory=list)
     corpo: str = ""
     origine: str = ""
+    file: str = ""
 
     def combacia(self, richiesta: str) -> bool:
         """La richiesta nomina uno dei termini di questa skill?
@@ -100,7 +107,7 @@ def _leggi(path: Path, origine: str) -> Skill | None:
     match = _FRONTMATTER.match(raw)
     if not match:
         # Senza intestazione non si sa quando caricarla: una skill che non
-        # dichiara i suoi termini sarebbe o sempre in contesto o mai.
+        # dice a cosa serve sarebbe o sempre in contesto o mai.
         return None
     testa, corpo = match.groups()
     campi: dict[str, str] = {}
@@ -112,7 +119,7 @@ def _leggi(path: Path, origine: str) -> Skill | None:
     nome = campi.get("nome") or path.stem
     descrizione = campi.get("descrizione", "").strip()
     termini = [t for t in re.split(r"[,;]", campi.get("termini", "")) if t.strip()]
-    if not descrizione or not termini:
+    if not descrizione or (not termini and origine != DEL_PROGETTO):
         return None
     return Skill(
         nome=nome,
@@ -120,6 +127,7 @@ def _leggi(path: Path, origine: str) -> Skill | None:
         termini=termini,
         corpo=corpo.strip()[:MAX_SKILL_CHARS],
         origine=origine,
+        file=path.name,
     )
 
 
@@ -154,13 +162,13 @@ def carica(cartelle: list[tuple[Path, str]]) -> list[Skill]:
 
 
 def scegli(skills: list[Skill], richiesta: str) -> list[Skill]:
-    """Le skill che la richiesta richiama, entro i tetti."""
+    """Le skill dell'harness che la richiesta richiama, entro i tetti."""
     if not richiesta:
         return []
     scelte: list[Skill] = []
     speso = 0
     for skill in skills:
-        if not skill.combacia(richiesta):
+        if skill.origine == DEL_PROGETTO or not skill.combacia(richiesta):
             continue
         if len(scelte) >= MAX_SKILL_ATTIVE:
             break
@@ -179,10 +187,7 @@ def render_blocco(attive: list[Skill]) -> str:
     """Il blocco da mettere in coda al contesto.
 
     Entra in contesto SOLO se ci sono skill attive, sollecitate dai termini
-    della richiesta dell'utente. Se nessuna combacia il blocco e' vuoto: sul
-    modello piccolo l'elenco delle procedure *non* caricate -- che questo
-    harness metteva in coda "perche' costa pochi token" -- si e' rivelato
-    rumore che gli entra nel ragionamento.
+    della richiesta dell'utente. Se nessuna combacia il blocco e' vuoto.
 
     In coda e non nell'``<environment>`` per la solita ragione: il prefisso
     (system + environment) resta byte-identico fra un passo e l'altro ed e'
@@ -199,3 +204,27 @@ def render_blocco(attive: list[Skill]) -> str:
         righe += [f"## {skill.nome} — {skill.descrizione}", skill.corpo, ""]
     righe.append("</istruzioni_per_questo_compito>")
     return "\n".join(righe).strip()
+
+
+def render_elenco(skills: list[Skill], cartella: str) -> str:
+    """Le skill del progetto da offrire al modello: a cosa servono e dove stanno.
+
+    ``cartella`` e' relativa al workspace, come i percorsi che il modello passa
+    agli strumenti. Senza skill del progetto il blocco e' vuoto.
+    """
+    del_progetto = [s for s in skills if s.origine == DEL_PROGETTO]
+    if not del_progetto:
+        return ""
+    righe = [
+        "<procedure_disponibili>",
+        "In questo progetto ci sono procedure scritte. Leggi il file di quelle che "
+        "riguardano la richiesta prima di lavorare.",
+    ]
+    righe += [
+        f"- {s.nome}: {s.descrizione[:MAX_DESCRIZIONE_CHARS]} ({cartella}/{s.file})"
+        for s in del_progetto[:MAX_SKILL_IN_ELENCO]
+    ]
+    if len(del_progetto) > MAX_SKILL_IN_ELENCO:
+        righe.append(f"- altre {len(del_progetto) - MAX_SKILL_IN_ELENCO} in {cartella}/")
+    righe.append("</procedure_disponibili>")
+    return "\n".join(righe)

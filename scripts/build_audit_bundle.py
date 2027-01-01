@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-SOURCE_DIRS = ("core", "server", "web", "web_mobile", "tests", "skills", "scripts")
+SOURCE_DIRS = ("core", "server", "web", "web_mobile", "tests", ".agente", "scripts")
 TOP_FILES = ("run.py", "run_mobile.py", "README.md", "requirements.txt", "pyproject.toml",
              "uv.lock", "Dockerfile.sandbox")
 EXCLUDE_DIRS = {"__pycache__", ".pytest_cache", ".ruff_cache", "node_modules", ".venv"}

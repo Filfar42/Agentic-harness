@@ -569,10 +569,10 @@ def test_le_operazioni_sbagliate_si_scartano_una_per_una(progetto):
 
 
 def test_un_giro_ha_un_tetto_di_operazioni(progetto):
-    ops = [{"azione": "aggiungi", "testo": f"voce {i}"} for i in range(10)]
+    ops = [{"azione": "aggiungi", "testo": f"voce {i}"} for i in range(progetto_mod.MAX_OPERAZIONI_PER_GIRO + 4)]
     esito = progetto_mod.applica_operazioni(progetto, ops)
     assert len(esito.aggiunte) == progetto_mod.MAX_OPERAZIONI_PER_GIRO
-    assert len(esito.rifiutate) == 10 - progetto_mod.MAX_OPERAZIONI_PER_GIRO
+    assert len(esito.rifiutate) == 4
 
 
 def test_un_giro_su_un_disco_che_dice_di_no_non_elenca_voci_fantasma(progetto, monkeypatch):
@@ -1062,6 +1062,23 @@ def test_il_turno_riceve_il_progetto_nel_contesto_dei_tool(client_progetti):
     assert ctx.progetto_dir == str(base) and ctx.progetto_nome == "Codice"
     assert [v.testo for v in ctx.progetto_memoria] == ["usiamo SQLite"]
     assert (ctx.chat_id, ctx.chat_titolo) == ("s1", "rifai il login")
+
+
+def test_una_cartella_qualsiasi_ha_la_memoria_delle_sole_regole(client_progetti):
+    _client, st, td = client_progetti
+    from server.main import AppState
+
+    base = td / "varie"
+    base.mkdir()
+    st.settings["workspace_dir"] = str(base)
+    st._sessions["s1"] = {"current_session_id": "s1", "messages": [], "titolo_utente": ""}
+    ctx = AppState.tool_ctx(st, "s1")
+    assert ctx.progetto_dir == str(base) and ctx.progetto_solo_regole
+    # Guardare non scrive niente nella cartella dell'utente.
+    assert list(base.iterdir()) == []
+    st.settings["memoria_progetto"] = False
+    ctx = AppState.tool_ctx(st, "s1")
+    assert ctx.progetto_dir == "" and not ctx.progetto_solo_regole
 
 
 def test_lo_stato_della_wiki_arriva_al_modello_in_coda(tmp_path, fake_ollama):

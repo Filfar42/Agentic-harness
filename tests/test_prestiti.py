@@ -176,6 +176,27 @@ def test_senza_skill_attive_il_blocco_e_vuoto(tmp_path):
     assert skills_mod.render_blocco([]) == ""
 
 
+def test_le_skill_del_progetto_si_offrono_in_elenco(tmp_path):
+    """Sceglie il modello: niente parole chiave, e i termini non servono piu'."""
+    (tmp_path / "paghe.md").write_text(
+        "---\nnome: regole-paghe\ndescrizione: come si contano le ore\n---\ncorpo segreto\n", encoding="utf-8")
+    scrivi_skill(tmp_path, "rilascio", "rilascio")
+    tutte = skills_mod.carica([(tmp_path, "progetto")])
+    assert skills_mod.scegli(tutte, "prepara il rilascio") == []
+    elenco = skills_mod.render_elenco(tutte, ".agente/skills")
+    assert "- regole-paghe: come si contano le ore (.agente/skills/paghe.md)" in elenco
+    assert "corpo segreto" not in elenco
+
+
+def test_l_elenco_c_e_solo_se_il_progetto_ha_skill_e_ha_un_tetto(tmp_path):
+    scrivi_skill(tmp_path / "h", "rilascio", "rilascio")
+    assert skills_mod.render_elenco(skills_mod.carica([(tmp_path / "h", "harness")]), "x") == ""
+    for i in range(skills_mod.MAX_SKILL_IN_ELENCO + 3):
+        scrivi_skill(tmp_path / "p", f"s{i:02}", "a")
+    elenco = skills_mod.render_elenco(skills_mod.carica([(tmp_path / "p", "progetto")]), "x")
+    assert elenco.count("procedura s") == skills_mod.MAX_SKILL_IN_ELENCO and "- altre 3 in x/" in elenco
+
+
 def test_il_numero_di_skill_attive_ha_un_tetto(tmp_path):
     for i in range(5):
         scrivi_skill(tmp_path, f"s{i}", "comune", corpo="x" * 100)
@@ -232,3 +253,17 @@ def test_la_soglia_del_cancello_lascia_passare_i_compiti_corti():
     """Sotto, rifare il lavoro costa meno che interromperlo. Sopra, un piano
     storto si paga per venti passi."""
     assert 4 <= PUNTI_PER_IL_CANCELLO <= 8
+
+
+def test_l_harness_non_porta_skill_sue_nei_progetti_degli_altri():
+    """Quella del rilascio parla di questo repository e stava in ``skills/``, che vale ovunque.
+
+    Il 21/12/2026 "la versione corta" di un'etichetta l'ha richiamata in una cartella
+    di fogli Excel, e il modello ci ha creato ``core/config.py``. Ora sta nel progetto.
+    """
+    radice = Path(__file__).resolve().parents[1]
+    assert skills_mod.carica([(radice / "skills", "harness")]) == []
+    [rilascio] = skills_mod.carica([(radice / ".agente" / "skills", "progetto")])
+    assert rilascio.combacia("prepara il rilascio")
+    assert not rilascio.combacia("tieni come etichetta la versione corta con i punti")
+    assert not rilascio.combacia("voglio mantenere i tag delle linee")

@@ -351,3 +351,64 @@ def test_il_riassunto_della_goccia():
     assert memoria_mod.riassunto_esito({"aggiunte": [1, 2], "modificate": [1], "tolte": [1, 2]}) \
         == "+2 · 1 modificata · 2 tolte"
     assert memoria_mod.riassunto_esito({}) == "nessun cambiamento"
+
+
+def test_la_richiesta_chiede_le_regole_dell_utente_per_intero():
+    """31/12/2026: «le regole sono definite ma non ancora implementate» non diceva quali."""
+    testo = memoria_mod.richiesta(progetto_mod.ProgettoConfig(nome="p"))
+    assert testo.index("regole che l'utente ha dato") < testo.index("Poi il resto")
+    assert "scrivere che esiste non basta" in testo
+
+
+# ---------------------------------------------------------------------------
+# Cartelle non registrate: solo le regole dell'utente
+# ---------------------------------------------------------------------------
+
+
+def _cartella_qualsiasi(tmp_path):
+    base = tmp_path / "varie"
+    base.mkdir()
+    return base
+
+
+def test_in_una_cartella_qualsiasi_restano_solo_le_regole(tmp_path):
+    base = _cartella_qualsiasi(tmp_path)
+    risposta = json.dumps({"operazioni": [
+        {"azione": "aggiungi", "tipo": "convenzione", "testo": "Le date si scrivono 31/12/2026."},
+        {"azione": "aggiungi", "testo": "Gli importi hanno la virgola."},
+        {"azione": "aggiungi", "tipo": "fatto", "testo": "a.py ha la funzione leggi."},
+        {"azione": "aggiungi", "tipo": "aperto", "testo": "manca il riepilogo."},
+    ]})
+    script = [*_script_che_lavora()[:-1], [_testo(risposta)]]
+    backend, _eventi, _m, ctx = _turno(base, script, ctx=_contesto(base, progetto_solo_regole=True))
+    richiesta = backend.requests[2]["messages"][-1]["content"]
+    assert "solo le regole dell'utente" in richiesta and "- aperto:" not in richiesta
+
+    config = progetto_mod.leggi_config(base)
+    assert [(v.tipo, v.testo) for v in config.memoria] == [
+        ("convenzione", "Le date si scrivono 31/12/2026."),
+        ("convenzione", "Gli importi hanno la virgola."),
+    ]
+    assert ctx.progetto_memoria == config.memoria
+    # Il file c'e', ma la cartella non e' diventata un progetto da sola.
+    assert config.solo_regole and not progetto_mod.is_registrato(base)
+
+
+def test_la_chat_dopo_riceve_le_regole_e_non_le_chiama_progetto(tmp_path):
+    base = _cartella_qualsiasi(tmp_path)
+    progetto_mod.applica_operazioni(
+        base, [{"azione": "aggiungi", "testo": "Il sensore S3 non si conta."}], solo_regole=True)
+    backend, _e, _m, _ctx = _turno(base, _script_che_lavora(), ctx=_contesto(base, progetto_solo_regole=True))
+    coda = backend.requests[0]["messages"][-1]["content"]
+    assert "<regole_di_questa_cartella>\n- Il sensore S3 non si conta." in coda
+    assert "vale la richiesta" in coda and "<memoria_del_progetto" not in coda
+
+
+def test_registrare_la_cartella_tiene_le_regole_gia_raccolte(tmp_path):
+    base = _cartella_qualsiasi(tmp_path)
+    progetto_mod.applica_operazioni(
+        base, [{"azione": "aggiungi", "testo": "Il sensore S3 non si conta."}], solo_regole=True)
+    progetto_mod.ensure_progetto(base, nome="Sensori")
+    config = progetto_mod.leggi_config(base)
+    assert progetto_mod.is_registrato(base) and config.nome == "Sensori" and not config.solo_regole
+    assert [v.testo for v in config.memoria] == ["Il sensore S3 non si conta."]
