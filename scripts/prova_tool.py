@@ -95,7 +95,7 @@ def nomi(prova: str) -> list[str]:
 # --- il giudizio ---------------------------------------------------------------------
 
 # Un pezzo si legge se il suo testo e' quello di prima, sta nella finestra, non
-# ha niente davanti (centro ed estremi) e il colore si stacca dallo sfondo.
+# ha niente davanti (centro e quattro lati) e il colore si stacca dallo sfondo.
 _CONTROLLO = r"""
 (() => {
   const num = (c) => (c.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number);
@@ -110,8 +110,8 @@ _CONTROLLO = r"""
     }
     window.scrollBy(0, el.getBoundingClientRect().top - innerHeight / 2);
     const zona = document.createRange(); zona.selectNodeContents(el);
-    const r = zona.getBoundingClientRect(), y = r.top + r.height / 2;
-    const libero = [r.left + 2, r.left + r.width / 2, r.right - 2].every((x) => {
+    const r = zona.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const libero = [[cx, cy], [r.left + 2, cy], [r.right - 2, cy], [cx, r.top + 3], [cx, r.bottom - 3]].every(([x, y]) => {
       const sopra = document.elementFromPoint(x, y);
       return sopra && (sopra === el || el.contains(sopra));
     });
@@ -131,7 +131,7 @@ _CONTROLLO = r"""
 """
 
 
-def giudica_pagina(nome: str, html: str) -> list[dict[str, Any]]:
+def giudica_pagina(attesi: dict[str, str], html: str, finestra: tuple[int, int] = (1280, 900)) -> list[dict[str, Any]]:
     import base64
 
     from core.strumenti.immagini import trova_browser
@@ -139,12 +139,12 @@ def giudica_pagina(nome: str, html: str) -> list[dict[str, Any]]:
     browser = trova_browser()
     if browser is None:
         raise SystemExit("Per giudicare le pagine serve Chrome, Edge o Chromium (HARNESS_BROWSER).")
-    controllo = _CONTROLLO.replace("ATTESI", json.dumps(PAGINE[nome]))
+    controllo = _CONTROLLO.replace("ATTESI", json.dumps(attesi))
     with tempfile.TemporaryDirectory(prefix="giudice-", ignore_cleanup_errors=True) as d:
         pagina = Path(d) / "pagina.html"
         pagina.write_text(f"{html}\n<script>addEventListener('load', () => {{{controllo}}});</script>", encoding="utf-8")
         r = subprocess.run(
-            [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--window-size=1280,900",
+            [browser, "--headless=new", "--disable-gpu", "--no-first-run", f"--window-size={finestra[0]},{finestra[1]}",
              f"--user-data-dir={Path(d) / 'profilo'}", *(["--no-sandbox"] if hasattr(os, "geteuid") and os.geteuid() == 0 else []),
              "--virtual-time-budget=3000", "--dump-dom", pagina.as_uri()],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL)
@@ -159,7 +159,7 @@ def giudica_risposta(prova: str, nome: str, risposta: str) -> bool:
 
 def giudica(prova: str, nome: str, d: Path) -> dict[str, Any]:
     if nome in PAGINE and prova == "immagini":
-        esiti = giudica_pagina(nome, (d / "consegna" / f"{nome}.html").read_text(encoding="utf-8", errors="replace"))
+        esiti = giudica_pagina(PAGINE[nome], (d / "consegna" / f"{nome}.html").read_text(encoding="utf-8", errors="replace"))
         return {"ok": all(e["ok"] for e in esiti), "esiti": esiti}
     return {"ok": giudica_risposta(prova, nome, json.loads((d / "turno.json").read_text(encoding="utf-8"))["risposta"])}
 
@@ -167,7 +167,13 @@ def giudica(prova: str, nome: str, d: Path) -> dict[str, Any]:
 # --- un turno ------------------------------------------------------------------------
 
 
-def turno(a: argparse.Namespace, nome: str) -> None:
+def file_di(nome: str) -> Path:
+    return DATI / (f"immagini/{nome}.png" if nome in IMMAGINI else f"pagine/{nome}.html")
+
+
+def turno(a: argparse.Namespace, nome: str, file: Path | None, testo: str, visione: bool = True) -> None:
+    """Un turno su ``testo``, con ``file`` nel workspace. Senza ``visione`` l'harness
+    si comporta come con un modello che non vede."""
     sys.path.insert(0, str(a.repo))
     import core
     from core import agent, prompts, sandbox, tools
@@ -181,22 +187,23 @@ def turno(a: argparse.Namespace, nome: str) -> None:
     state.memories = []
     state.settings.update(IMPOSTAZIONI, api_base=a.api, docker_image=a.image, sandbox=a.sandbox)
     backend = state.backend()
+    if file and not state.vision_enabled():
+        raise SystemExit("Il server non dichiara la visione: la prova sulle immagini non misurerebbe niente.")
+    if not visione:
+        state.vision_enabled = lambda: False  # type: ignore[method-assign]
     a.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="tool-", ignore_cleanup_errors=True) as d:
         ws = Path(d).resolve()
-        if not web:
-            f = DATI / (f"immagini/{nome}.png" if nome in IMMAGINI else f"pagine/{nome}.html")
-            shutil.copy(f, ws)
+        if file:
+            shutil.copy(file, ws)
         state.settings["workspace_dir"] = str(ws)
         schema = [t for t in state.tools_schema(web) if t["function"]["name"] not in SENZA | ({"preview"} if web else set())]
         elenco = [t["function"]["name"] for t in schema]
         vista = {"vede_immagini": state.vision_enabled()} if hasattr(tools.ToolContext, "vede_immagini") else {}
-        if not web and vista and not vista["vede_immagini"]:
-            raise SystemExit("Il server non dichiara la visione: la prova sulle immagini non misurerebbe niente.")
         ctx = tools.ToolContext(
             workspace=str(ws), sandbox=a.sandbox, docker_image=a.image, sandbox_network=False, timeout_s=60,
             tool_consentiti=frozenset(elenco), soglia_background_s=attesa.SOGLIA_S, web_search_enabled=web, **vista)
-        messaggi: list[dict[str, Any]] = [{"role": "user", "content": compito(a.prova, nome)}]
+        messaggi: list[dict[str, Any]] = [{"role": "user", "content": testo}]
         inizio, chiamate, fine = time.perf_counter(), [], None
         try:
             for ev in agent.run_turn(
@@ -227,6 +234,32 @@ def turno(a: argparse.Namespace, nome: str) -> None:
         "risposta": risposta}, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
 
 
+def esegui(a: argparse.Namespace, d: Path, *comando: str) -> str | None:
+    """Un turno in un processo suo, a server libero. Torna l'errore, se non e' valido."""
+    shutil.rmtree(d, ignore_errors=True)
+    for _ in range(60):
+        if libero(a.api):
+            break
+        time.sleep(10)
+    else:
+        raise SystemExit("Il server resta occupato o irraggiungibile: mi fermo.")
+    with tempfile.TemporaryDirectory(prefix="tool-cwd-", ignore_cleanup_errors=True) as cwd:
+        try:
+            r = subprocess.run(
+                [sys.executable, *comando, "--api", a.api, "--image", a.image, "--sandbox", a.sandbox, "--out", str(d)],
+                cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
+                env={**os.environ, "PYTHONUTF8": "1"}, timeout=MAX_SECONDI + 600)
+        except subprocess.TimeoutExpired:
+            return "il turno non si e' chiuso"
+    return None if r.returncode == 0 and (d / "turno.json").exists() else r.stderr[-1500:]
+
+
+def racconta(d: Path) -> None:
+    t, g = (json.loads((d / f).read_text(encoding="utf-8")) for f in ("turno.json", "giudizio.json"))
+    print(f"{d.name:22} {'RIUSCITO' if g['ok'] else 'FALLITO '} {t['secondi']:6.0f}s {t['passi']:3} passi  "
+          f"{' '.join(c['nome'] for c in t['chiamate'])}", flush=True)
+
+
 def corri(a: argparse.Namespace) -> None:
     repo = {"vecchio": a.vecchio.resolve(), "nuovo": QUI.parent}
     a.out = a.out.resolve()
@@ -235,27 +268,13 @@ def corri(a: argparse.Namespace) -> None:
         for braccio in ("vecchio", "nuovo") if n % 2 == 0 else ("nuovo", "vecchio"):
             d = a.out / f"{nome}.{braccio}"
             if not (d / "turno.json").exists():
-                shutil.rmtree(d, ignore_errors=True)
-                for _ in range(60):
-                    if libero(a.api):
-                        break
-                    time.sleep(10)
-                else:
-                    raise SystemExit("Il server resta occupato o irraggiungibile: mi fermo.")
-                with tempfile.TemporaryDirectory(prefix="tool-cwd-") as cwd:
-                    r = subprocess.run(
-                        [sys.executable, str(Path(__file__).resolve()), a.prova, "--figlio", nome, "--repo", str(repo[braccio]),
-                         "--api", a.api, "--image", a.image, "--sandbox", a.sandbox, "--out", str(d)],
-                        cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                        env={**os.environ, "PYTHONUTF8": "1"}, timeout=MAX_SECONDI + 600)
-                if r.returncode or not (d / "turno.json").exists():
-                    print(f"{d.name}: NON VALIDO\n{r.stderr[-1500:]}", flush=True)
+                errore = esegui(a, d, str(Path(__file__).resolve()), a.prova, "--figlio", nome, "--repo", str(repo[braccio]))
+                if errore is not None:
+                    print(f"{d.name}: NON VALIDO\n{errore}", flush=True)
                     continue
             if not (d / "giudizio.json").exists():
                 (d / "giudizio.json").write_text(json.dumps(giudica(a.prova, nome, d), ensure_ascii=False), encoding="utf-8")
-            t, g = (json.loads((d / f).read_text(encoding="utf-8")) for f in ("turno.json", "giudizio.json"))
-            print(f"{d.name:22} {'RIUSCITO' if g['ok'] else 'FALLITO '} {t['secondi']:6.0f}s {t['passi']:3} passi  "
-                  f"{' '.join(c['nome'] for c in t['chiamate'])}", flush=True)
+            racconta(d)
     esiti = {b: {p.name.rsplit(".", 1)[0]: json.loads(p.joinpath("giudizio.json").read_text(encoding="utf-8"))["ok"]
                  for p in a.out.glob(f"*.{b}") if (p / "giudizio.json").exists()} for b in repo}
     print(f"\n{a.prova}: main {sum(esiti['vecchio'].values())}/{len(esiti['vecchio'])}, "
@@ -450,7 +469,7 @@ def main() -> int:
     elif a.prova == "unione":
         unione(a)
     elif a.figlio:
-        turno(a, a.figlio)
+        turno(a, a.figlio, None if a.prova == "web" else file_di(a.figlio), compito(a.prova, a.figlio))
     elif a.vecchio is None:
         ap.error("serve --vecchio")
     else:

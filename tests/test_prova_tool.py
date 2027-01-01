@@ -25,16 +25,16 @@ AGGIUSTATE = {
 @pytest.mark.parametrize("nome", list(prova_tool.PAGINE))
 def test_ogni_pagina_parte_rotta_e_aggiustata_passa(nome) -> None:
     html = (prova_tool.DATI / "pagine" / f"{nome}.html").read_text(encoding="utf-8")
-    esiti = prova_tool.giudica_pagina(nome, html)
+    esiti = prova_tool.giudica_pagina(prova_tool.PAGINE[nome], html)
     assert any(not e["ok"] for e in esiti) and any(e["ok"] for e in esiti), esiti
     prima, dopo = AGGIUSTATE[nome]
     assert prima in html
-    esiti = prova_tool.giudica_pagina(nome, html.replace(prima, dopo))
+    esiti = prova_tool.giudica_pagina(prova_tool.PAGINE[nome], html.replace(prima, dopo))
     assert all(e["ok"] for e in esiti), esiti
     sel, testo = next(iter(prova_tool.PAGINE[nome].items()))
     if nome != "consumi":
         cambiata = html.replace(prima, dopo).replace(testo, "altro")
-        assert not all(e["ok"] for e in prova_tool.giudica_pagina(nome, cambiata)), sel
+        assert not all(e["ok"] for e in prova_tool.giudica_pagina(prova_tool.PAGINE[nome], cambiata)), sel
 
 
 def test_le_immagini_ci_sono_e_le_risposte_si_giudicano() -> None:
