@@ -13,10 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from .. import sculta as sculta_mod
+from ..plan import REGOLA_CHIUSURA
 from .nomi import (
     ASK_USER_TOOL,
     DELEGA_TOOL,
-    NOTES_TOOL,
     PLAN_TOOL,
     PREVIEW_TOOL,
     SCULTA_TOOL,
@@ -448,9 +448,7 @@ _SCHEMA_DI_BASE: list[dict[str, Any]] = [
                 "comando. Il primo punto si apre da solo, e ogni "
                 "action='complete' (o 'skip') apre il successivo: non serve "
                 "chiamare 'start' se non per saltare a un punto fuori "
-                "sequenza. Chiudi il punto NELLO STESSO PASSO dell'ultima "
-                "azione che lo conclude: e' una chiamata in piu' in quel "
-                "passo, non un passo in piu'. Rivedere il piano a meta' "
+                f"sequenza. {REGOLA_CHIUSURA} Rivedere il piano a meta' "
                 "lavoro e' normale: con action='set' passa SOLO cio' che resta "
                 "da fare -- i punti gia' fatti o saltati restano nel piano coi "
                 "loro numeri e non si possono ne' riscrivere ne' cancellare, "
@@ -632,59 +630,6 @@ _SCHEMA_DI_BASE: list[dict[str, Any]] = [
                     },
                 },
                 "required": ["progetto", "query"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": NOTES_TOOL,
-            "description": (
-                "Foglio di appunti del compito in corso, visibile all'utente. "
-                "action='add' con una riga NON APPENA capisci qualcosa che non "
-                "si ricava rileggendo un file: perche' un test falliva, quale "
-                "strada hai gia' provato e scartato, un vincolo detto "
-                "dall'utente, un numero misurato. Il piano dice a che punto "
-                "sei, le note dicono cosa hai capito: non mescolarli. "
-                "action='remove' per una nota diventata falsa -- una nota "
-                "sbagliata e' peggio di nessuna nota. Quando il contesto si "
-                "riempie la cronologia viene riassunta e i dettagli spariscono: "
-                "queste note restano parola per parola, e sono l'unica cosa "
-                "scritta da te che sopravvive."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "action": {
-                        "type": "string",
-                        "enum": ["add", "remove", "clear", "show"],
-                        "description": "Operazione da eseguire sul foglio.",
-                    },
-                    "text": {
-                        "type": "string",
-                        "description": (
-                            "La nota, una frase sola e autoconsistente (es. "
-                            "'i test vanno lanciati da /work o falliscono "
-                            "sull'import di core'). Per 'remove' passa il "
-                            "numero della nota."
-                        ),
-                    },
-                    "ambito": {
-                        "type": "string",
-                        "enum": ["chat", "progetto"],
-                        "description": (
-                            "Dove scrivere. 'chat' (di serie) e' il foglio di "
-                            "questa conversazione: muore con lei. 'progetto' e' "
-                            "la memoria del progetto: vale in TUTTE le sue chat "
-                            "e non muore mai. Usala per quello che varra' "
-                            "ancora fra un mese; comincia il testo con "
-                            "'decisione:', 'convenzione:', 'scartato:' o "
-                            "'aperto:' per dirne il tipo. Fuori da un progetto "
-                            "torna errore."
-                        ),
-                    },
-                },
-                "required": ["action"],
             },
         },
     },
@@ -1223,15 +1168,6 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
         "/work, e ne restituisce stdout, stderr ed exit code."
     ),
     "manage_memory": "Salva, elenca o rimuove un fatto stabile sul progetto.",
-    NOTES_TOOL: (
-        "Foglio di appunti del compito in corso. Scrivici quello che scopri "
-        "mentre lavori e che non si ricava rileggendo un file: perche' un test "
-        "falliva, quale strada hai gia' provato e scartato, un vincolo detto "
-        "dall'utente. Il piano dice a che punto sei, le note dicono cosa hai "
-        "capito. Quando il contesto si riempie, la cronologia viene riassunta "
-        "e i dettagli spariscono: le note restano, e sono l'unica cosa scritta "
-        "da te che sopravvive parola per parola."
-    ),
     PREVIEW_TOOL: (
         "Mostra qualcosa all'utente. action='file' con path per un documento "
         "del workspace: se e' una pagina HTML l'harness ne serve tutta la "
@@ -1254,8 +1190,7 @@ LEAN_TOOL_DESCRIPTIONS: dict[str, str] = {
         "CHIAMALO PER PRIMO quando la richiesta contiene piu' di una azione: "
         "action='set' con 3-8 punti verificabili. Il primo si apre da solo e "
         "ogni 'complete' (o 'skip') apre il successivo: 'start' serve solo per "
-        "saltare fuori sequenza. Chiudi il punto nello stesso passo "
-        "dell'ultima azione che lo conclude, non in un passo a parte. "
+        f"saltare fuori sequenza. {REGOLA_CHIUSURA} "
         "Il piano ti viene rimostrato ad ogni passo: leggilo e fai la mossa "
         "successiva, non ripianificare. Ogni punto comincia col tipo: "
         "'esegui: ', 'indaga: ', 'diagnosi: ' o 'progetta: '; nei punti di "

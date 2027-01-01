@@ -197,6 +197,17 @@ def test_assert_su_piu_righe_conta_come_uno():
     assert "assert calcola( [1, 2, 3], peso=0.5, ) == 2.0" in firme
 
 
+def test_le_parentesi_dentro_le_stringhe_non_aprono_niente():
+    prima = (
+        'assert impacchetta("<e", 65504.0) == b"\\xff{"\n'
+        "assert chiude(')') == '['  # una ( nel commento\n"
+        "assert altro() == 1\n"
+    )
+    assert len(assertion_signatures(prima)) == 3
+    aggiunto = prima + "\ndef test_nuovo():\n    assert altro() == 2\n"
+    assert not assertion_signatures(prima) - assertion_signatures(aggiunto)
+
+
 def test_i_commenti_non_sono_asserzioni():
     assert assertion_signatures("# assert media([1]) == 1\nx = 2\n") == {}
 
@@ -318,8 +329,8 @@ def test_ogni_evento_del_ciclo_ha_un_nome_sul_filo():
     Il primo è il contratto scritto, il secondo quello che viaggia davvero:
     ``event_to_sse`` traduce un evento sconosciuto in ``"unknown"`` e lo manda
     lo stesso, quindi un evento nuovo non rompe niente -- arriva al browser
-    come un tipo che nessun ramo gestisce, e sparisce. ``HistoryCompacted`` e
-    ``NotesUpdated`` mancavano dall'unione pur essendo emessi da sempre.
+    come un tipo che nessun ramo gestisce, e sparisce. ``HistoryCompacted``
+    mancava dall'unione pur essendo emesso da sempre.
     """
     from core import agent as agent_mod
     from server import main as server_main

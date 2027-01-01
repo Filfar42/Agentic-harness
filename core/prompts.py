@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .plan import REGOLA_CHIUSURA
 from .tools import platform_summary, workspace_snapshot
 
 from .system_prompt import PROMPT_DI_SERIE_PRECEDENTI, SYSTEM_PROMPT, SYSTEM_PROMPT_LEAN
@@ -306,6 +307,13 @@ TOOL_NUDGE = (
     "dillo in una riga e spiega perche'."
 )
 
+# La risposta finisce con "Ora implemento X" e nessuna chiamata.
+ANNUNCIO_NUDGE = (
+    "Hai annunciato il passo successivo, ma nel messaggio non c'era nessuna "
+    "chiamata: non e' stato eseguito niente. Fallo adesso con il tool adatto. "
+    "Se invece il lavoro e' finito, scrivi il riepilogo di cio' che hai fatto."
+)
+
 # Iniettato quando il modello ha fatto la cosa giusta -- fermarsi e chiedere --
 # ma l'ha fatta a parole. Il testo libero non arriva all'utente come domanda:
 # resta nel flusso e il turno si chiude senza risposta. Il tool si', e mette
@@ -470,7 +478,7 @@ RILETTURA_NUDGE = (
     "esempio i test di un solo modulo), eseguilo, poi aggiungi il resto con "
     "edit_files. Per ogni pezzo leggi solo le righe che servono a quel pezzo "
     "(search_files per trovarle). Le decisioni prese prima della "
-    "compattazione sono nel riassunto e in .memoria/: non rifarle."
+    "compattazione sono nel riassunto: non rifarle."
 )
 
 # Variante del riepilogo per un turno che si chiude comunque in rosso:
@@ -563,9 +571,7 @@ PLAN_NUDGE = (
     "ragionamento viene scartato dal contesto ad ogni turno, il piano no. "
     "Serve anche all'utente, che lo vede aggiornarsi mentre lavori.\n"
     "Solo la chiamata a manage_plan, senza altro testo: il primo punto si apre "
-    "da solo. Da li' in poi ogni action='complete' apre il successivo, quindi "
-    "chiudi ogni punto NELLO STESSO PASSO dell'ultima azione che lo conclude "
-    "-- una chiamata in piu' in quel passo, non un passo in piu'."
+    f"da solo, e ogni action='complete' apre il successivo. {REGOLA_CHIUSURA}"
 )
 
 # Il turno ha esaurito i passi senza scrivere una parola. Non e' un sollecito:
@@ -789,51 +795,6 @@ def render_ripresa(checkpoint: dict[str, Any], piano_aperto: list[str]) -> str:
         righe.append("File scritti nel turno precedente: " + ", ".join(scritti[:10]) + ".")
     righe.append("</ripresa>")
     return "\n".join(righe)
-
-
-# ---------------------------------------------------------------------------
-# Estratto del pensiero alla chiusura di un punto di piano
-# ---------------------------------------------------------------------------
-# Misurato il 23/08/2026 su quattro sessioni qwen3.8: 2.427.071 caratteri
-# pensati contro 108.970 di risposte -- 22 a 1 -- e tutto buttato a fine passo
-# (`strip_think_from_context`). Dentro non c'e' ripetizione (8-grammi ripetuti
-# 0,5%, somiglianza fra blocchi consecutivi 0,15): il modello **delibera**, e
-# quella deliberazione contiene fatti verificati che nessun altro posto
-# registra. Il 10,1% e' ripensamento ('wait', 'actually') e il 5,9%
-# auto-istruzioni: e' quello che va lasciato indietro.
-#
-# Perche' alla chiusura di un punto e non ad ogni passo: `manage_plan
-# action='complete'` **pretende** gia' una nota e ne ha ottenute 23 su 24 in
-# tre sessioni, mentre `manage_notes`, che la propone e basta, e' stato usato 0
-# volte su 42 conversazioni. Il rito batte l'invito: l'estratto si attacca al
-# rito che gia' funziona, e costa una chiamata per punto invece che per passo.
-#
-# In italiano, e non e' un dettaglio di gusto: 344 blocchi su 350 pensano in
-# inglese mentre i punti di piano sono in italiano, e `libreria.precarico`
-# ripesca incrociando **lessicalmente** le parole del punto aperto con i titoli
-# delle voci. Un estratto in inglese scriverebbe una libreria che nessun
-# precarico sa piu' ritrovare.
-PROMPT_ESTRATTO_PENSIERO = """\
-Ricevi il ragionamento grezzo di un agente di programmazione lungo un solo \
-punto di lavoro, che adesso e' chiuso. Quel ragionamento sta per essere \
-cancellato: e' l'unico posto in cui sono passati certi fatti.
-
-Tieni solo cio' che sarebbe costoso riscoprire. In italiano, senza preamboli, \
-in punti elenco brevi, sotto queste due voci (salta quella vuota):
-SCOPERTO: fatti tecnici verificati -- errori veri con il loro testo, versioni, \
-percorsi, firme di funzione, comandi che funzionano, vincoli dell'ambiente.
-SCARTATO: strade provate che non hanno funzionato, e perche'. Servono a non \
-rifarle.
-
-Butta senza pieta': i ripensamenti ('aspetta', 'in realta''), le \
-auto-istruzioni ('dovrei...'), i piani su cosa fare dopo, le riformulazioni \
-della richiesta, e tutto cio' che e' gia' evidente dal testo del punto.
-
-Regole: solo cose presenti nel ragionamento, mai dedotte e mai completate a \
-intuito. Un'ipotesi che il ragionamento non ha verificato non e' uno SCOPERTO: \
-o la ometti, o scrivi che era un'ipotesi. Se non resta niente che valga la \
-pena conservare, rispondi esattamente NIENTE e nient'altro.\
-"""
 
 
 # ---------------------------------------------------------------------------

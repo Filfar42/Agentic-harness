@@ -70,7 +70,7 @@ def _turno(base, script, *, ctx=None, messaggi=None, **extra):
         "system_prompt": "SYS", "env_header": "ENV", "max_steps": 4,
         "enable_nudge": False, "require_summary": False, "require_plan": False,
         "plan_gate": False, "compact_history": False, "auto_preview": False,
-        "estratto_pensiero": False, "libreria_attiva": False, "spec_delega": False,
+        "spec_delega": False,
         "think_watchdog": False, "initialize_workspace": False,
     }
     opzioni.update(extra)
@@ -191,16 +191,6 @@ def test_la_richiesta_porta_memoria_con_gli_id_e_segna_quelle_dell_utente(tmp_pa
     assert "aggiungere i test CRLF" in testo, "i punti aperti del piano aiutano i lavori aperti"
 
 
-def test_le_note_della_chat_entrano_nella_richiesta(tmp_path):
-    """Sono "cosa ha capito" il modello, e muoiono con la chat: la materia
-    prima migliore per la memoria."""
-    base = _progetto(tmp_path)
-    ctx = _contesto(base)
-    ctx.notes.add("il CRLF rompe il conteggio delle colonne")
-    backend, _e, _m, _ctx = _turno(base, _script_che_lavora('{"operazioni": []}'), ctx=ctx)
-    assert "il CRLF rompe il conteggio delle colonne" in backend.requests[2]["messages"][-1]["content"]
-
-
 def test_l_harness_non_scavalca_le_voci_dell_utente(tmp_path):
     base = _progetto(tmp_path)
     _c, mia = progetto_mod.aggiungi_voce(base, "mai toccare legacy/", autore="utente")
@@ -265,7 +255,7 @@ def test_dopo_uno_stop_non_scatta(tmp_path):
         ui_messages=[{"role": "user", "content": "sistema il parser"}],
         system_prompt="SYS", env_header=None, max_steps=4, require_summary=False,
         require_plan=False, plan_gate=False, compact_history=False, auto_preview=False,
-        estratto_pensiero=False, libreria_attiva=False, spec_delega=False,
+        spec_delega=False,
         think_watchdog=False, initialize_workspace=False,
         should_stop=lambda: fermato["si"],
     ))

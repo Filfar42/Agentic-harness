@@ -29,6 +29,7 @@ L'ordine, e perche'::
     piano_aperto  risposta finale con punti del piano ancora aperti
     copertura     verifica verde che non tocca il codice nuovo
     riepilogo     tool usati e nessuna parola
+    annuncio      "ora scrivo X" come ultima frase, e nessuna chiamata
     spinta        domanda fatta a parole / azione promessa e non eseguita
     senza_prova   "fatto" senza nessuna scrittura riuscita
     (nessuna)     risposta accettata
@@ -46,6 +47,7 @@ from typing import Any
 
 from ..plan import render_summary
 from ..prompts import (
+    ANNUNCIO_NUDGE,
     ASK_NUDGE,
     CANALE_NUDGE,
     COVERAGE_NUDGE,
@@ -74,6 +76,7 @@ from ..prompts import (
 )
 from ..tools import looks_like_verification, uncovered_symbols
 from .segnali import (
+    annuncia_e_si_ferma,
     chiede_modifiche,
     dichiara_completamento,
     looks_like_clarifying_question,
@@ -373,6 +376,18 @@ def rete_riepilogo(c: Contesto) -> Intervento | None:
                       servizio=False)
 
 
+def rete_annuncio(c: Contesto) -> Intervento | None:
+    """"Ora scrivo il modulo" e poi niente. In tutti e due i profili: senza, il turno
+    si chiude come completato a lavoro mai cominciato."""
+    if not (
+        c.enable_nudge and not c.stato.scattata("annuncio") and c.c_e_ancora_un_passo
+        and c.stato.servizio_disponibile and annuncia_e_si_ferma(c.risposta)
+    ):
+        return None
+    return Intervento(rete="annuncio", conteggio="annuncio", sollecito=ANNUNCIO_NUDGE,
+                      registra="se_detto", turno_assistente=True)
+
+
 def rete_spinta(c: Contesto) -> Intervento | None:
     """Una domanda fatta a parole, o un'azione promessa e non eseguita."""
     spingere = looks_like_unexecuted_action(c.risposta) or (
@@ -421,6 +436,7 @@ MOTIVI_RIAPERTURA = {
     "superata": "il codice e' cambiato dopo l'ultima verifica verde",
     "piano_aperto": "il piano ha ancora punti aperti",
     "copertura": "ci sono funzioni nuove che nessun test esercita",
+    "annuncio": "ha annunciato il passo dopo senza farlo",
     "spinta": "ha annunciato un'azione senza eseguirla",
     "senza_prova": "dice fatto ma non ha modificato nessun file",
     "canale": "ha scritto una chiamata a tool come testo",
@@ -445,6 +461,7 @@ RETI_SENZA_TOOL: tuple[Callable[[Contesto], Intervento | None], ...] = (
     rete_piano_aperto,
     rete_copertura,
     rete_riepilogo,
+    rete_annuncio,
     rete_spinta,
     rete_senza_prova,
 )
@@ -485,6 +502,7 @@ class ContestoDopo:
     enable_nudge: bool = True
     abilita_delega: bool = True
     esempio_delega: Callable[[], str] = lambda: ""
+    avvisa_riletture: bool = True
 
 
 # I testi delle tre forme sono quelli di sempre: cambia chi decide quando
@@ -543,7 +561,8 @@ def note_dopo_tool(c: ContestoDopo) -> list[Nota]:
                 "ancora aperto e usa quanto hai visto per verificarlo ora, senza "
                 "ricominciare la ricognizione. Se manca codice cerca il solo simbolo necessario."
             )
-        note.append(Nota(diagnosi.forma, avviso))
+        if c.avvisa_riletture or diagnosi.forma not in ("rilettura", "ripetizione"):
+            note.append(Nota(diagnosi.forma, avviso))
     if (
         c.require_plan and c.enable_nudge and st.multi_step and not st.scattata("piano")
         and not c.tool_ctx.plan and ancora

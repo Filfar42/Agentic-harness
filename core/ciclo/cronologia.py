@@ -14,7 +14,6 @@ import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from .. import libreria
 from ..backend import PREFISSO_NOTA_HARNESS
 from ..compaction import (
     CODA_DEFAULT,
@@ -58,7 +57,6 @@ def compatta_cronologia(
     strip_thinking: bool,
     soglia_coda: float = CODA_DEFAULT,
     finestra: int | None = None,
-    schedario: Any = None,
     should_stop: Callable[[], bool] | None = None,
 ) -> Compattazione | None:
     """Riassume il tratto vecchio della cronologia e ne toglie la vista al modello.
@@ -78,7 +76,7 @@ def compatta_cronologia(
     # con il tetto assoluto attivo quella non e' ``num_ctx`` ma la finestra
     # efficace, e usare qui quella vera terrebbe una coda piu' grande della
     # soglia che ha appena fatto compattare -- cioe' compattare per niente.
-    from ..compaction import limita_stato_attivo, riassunto_strutturato, stato_attivo
+    from ..compaction import limita_stato_attivo, stato_attivo
 
     if should_stop is not None and should_stop():
         return None
@@ -124,30 +122,18 @@ def compatta_cronologia(
     da_riassumere = list(vecchi)
     evidenze_precedenti = []
     stato_precedente = ""
-    fonte_precedente = ""
     if ultimo_riassunto >= 0:
         precedente = ui_messages[ultimo_riassunto]
         evidenze_precedenti = precedente.get("evidenze") or []
         testo_precedente = str(precedente.get("content") or "")
         stato_precedente = stato_attivo(str(precedente.get("active_state", testo_precedente) or ""))
-        percorso = precedente.get("archive_path")
-        archiviato = False
-        if schedario and isinstance(percorso, str):
-            # Stesso criterio del recupero: un file dietro symlink/junction o
-            # fuori dalla libreria non rende il checkpoint recuperabile.
-            archiviato = any(v.percorso == percorso.replace("\\", "/")
-                             for v in libreria.voci(schedario))
-            if archiviato:
-                fonte_precedente = percorso
-        # Vecchie sessioni o archiviazione fallita: non perdere il solo
-        # riassunto disponibile. Il fallback riassume quello, mai i raw vecchi.
-        if not archiviato or not riassunto_strutturato(testo_precedente):
-            da_riassumere.insert(0, precedente)
+        # Entra nel nuovo riassunto, o si perde: i messaggi grezzi che sostituiva non tornano.
+        da_riassumere.insert(0, precedente)
     trascritto = trascrizione(da_riassumere)
     if stato_precedente:
         trascritto = (
             "[STATO ATTIVO PRECEDENTE: confronta con i nuovi eventi]\n"
-            + limita_stato_attivo(numera_aperti(stato_precedente), fonte_precedente)
+            + limita_stato_attivo(numera_aperti(stato_precedente))
             + "\n\n[NUOVI EVENTI]\n" + trascritto
         )
     trascritto = nota_scritture(evidenze_precedenti) + trascritto
@@ -165,29 +151,9 @@ def compatta_cronologia(
         # almeno lo dichiara.
         return None
 
-    # Archiviare **prima** di inserire il messaggio: se il disco rifiuta, la
-    # compattazione avviene lo stesso (``archivia`` torna None e basta), ma il
-    # riassunto non deve mai finire in cronologia credendo di essere al sicuro
-    # su disco quando non c'e'.
-    stato_completo = stato_attivo(stato_precedente, riassunto)
-    archivio = riassunto
-    if stato_completo:
-        archivio += "\n\n<stato_attivo>\n" + stato_completo + "\n</stato_attivo>"
-    if fonte_precedente:
-        # Catena recuperabile anche quando uno stato eccedente il budget e'
-        # stato abbreviato nel checkpoint precedente.
-        archivio += f"\n[Stato precedente: read_files {fonte_precedente}]"
-    voce = libreria.archivia(
-        schedario, riassunto=archivio, richieste=richieste_utente(vecchi)
-    ) if schedario else None
-    stato = limita_stato_attivo(stato_completo, voce.percorso if voce else "")
-    if stato != stato_completo and voce is None:
-        # Senza un archivio vero non si puo' promettere di recuperare le
-        # verifiche tagliate: conserviamo la vista precedente.
-        return None
-
+    stato = limita_stato_attivo(stato_attivo(stato_precedente, riassunto))
     registro = registro_tool(evidenze_precedenti, vecchi, num_ctx)
-    testo = render_messaggio(riassunto, richieste, voce=voce, stato=stato)
+    testo = render_messaggio(riassunto, richieste, stato=stato)
     ui_messages.insert(
         cut,
         {
@@ -196,7 +162,6 @@ def compatta_cronologia(
             "replaced": cut - (ultimo_riassunto + 1),
             "source_start": inizio_attivo,
             "source_end": cut,
-            "archive_path": voce.percorso if voce is not None else None,
             "active_state": stato,
             "evidenze": registro,
             "ts": time.time(),

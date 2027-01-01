@@ -340,9 +340,7 @@ def esegui(
     ctx_figlio = replace(
         tool_ctx,
         plan=type(tool_ctx.plan)(),
-        notes=type(tool_ctx.notes)(),
         on_plan_changed=None,
-        on_notes_changed=None,
         on_memories_changed=None,
         read_cache={},
         new_symbols={},
@@ -428,10 +426,6 @@ def esegui(
         plan_gate=False,
         enable_nudge=False,
         abilita_delega=False,
-        # Il figlio non archivia: la libreria e' della conversazione del padre,
-        # e un esploratore che ci scrive dentro ci mette pezzi di un contesto
-        # che nessuno ha visto.
-        libreria_attiva=False,
         initialize_workspace=False,
         should_stop=should_stop,
     ):

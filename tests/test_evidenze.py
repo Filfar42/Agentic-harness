@@ -32,13 +32,13 @@ def test_prova_composta_non_confonde_test_e_git():
         assert "21 passed" in testo and "128" in testo and "not a git repository" in testo
 
 
-def test_chiusura_selettiva_con_id_e_motivazione(tmp_path):
+def test_chiusura_selettiva_con_id_e_motivazione():
     msgs = cronologia(14)
     be = FintoBackend("APERTO:\n- correggere cinque errori\n- verificare il mese")
-    assert _compatta(msgs, be, tmp_path)
+    assert _compatta(msgs, be)
     _continua(msgs, 14)
     be.testo = "CHIUSI:\n- [A1] 11 passed\n- [A2]\n- [A99] inesistente\nIPOTESI: sembra lento"
-    assert _compatta(msgs, be, tmp_path)
+    assert _compatta(msgs, be)
     assert "[A1] correggere cinque errori" in be.chiamate[-1][0][1]["content"]
     assert _ultimo(msgs)["active_state"] == "APERTO:\n- verificare il mese"
 

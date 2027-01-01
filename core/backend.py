@@ -2068,8 +2068,8 @@ class LlamaCppBackend(OpenAICompatBackend):
         """Lo slot per una chiamata con questo scopo, o None per lasciar fare
         al server.
 
-        Con un solo slot, ogni chiamata di servizio -- un riassunto, un
-        estratto del pensiero, i passi di una delega -- carica nello slot un
+        Con un solo slot, ogni chiamata di servizio -- un riassunto, i
+        passi di una delega -- carica nello slot un
         prompt diverso da quello della conversazione, e al passo dopo il server
         deve ritrovarlo: dalla RAM (``--cache-ram``) se ci sta, altrimenti
         ricalcolandolo. Su un modello ibrido e a contesto lungo sono decine di

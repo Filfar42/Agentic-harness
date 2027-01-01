@@ -84,4 +84,4 @@ Non fa danni visibili; un guadagno non è dimostrato. Il codice di oggi, rifatto
 
 Dai turni è uscito un difetto che c'era già: una modifica con testo vecchio e nuovo uguali rispondeva «ok». Corretto dopo la corsa.
 
-**Immagini:** da correre, serve Basalt avviato con `--vision dynamic`.
+**Immagini:** da correre, serve Basalt avviato con `--vision dynamic`. Il 1° gennaio 2027 il ramo ha incorporato `main` `f635f92` (PR 32-38): questa parte confronta quel `main` con il ramo aggiornato, cioè il codice che verrebbe unito.

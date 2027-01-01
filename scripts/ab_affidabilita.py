@@ -99,7 +99,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path) -> None
                 system_prompt=profilo.prompt_per_watchdog(state.system_prompt(), False),
                 env_header=prompts.build_env_header(str(ws), tool_names=nomi, sandbox="docker"),
                 max_steps=MAX_PASSI, profilo="capace", revisore=True, **accettate(agent.run_turn, livello_pensiero_fisso=True),
-                plan_gate=False, auto_preview=False, libreria_attiva=False, memoria_progetto=False,
+                plan_gate=False, auto_preview=False, memoria_progetto=False,
                 should_stop=lambda: time.perf_counter() - inizio > MAX_SECONDI,
             ):
                 if isinstance(ev, agent.ToolFinished):

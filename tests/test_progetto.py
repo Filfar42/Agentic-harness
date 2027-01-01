@@ -34,7 +34,7 @@ fake_ollama = _fake_loop.fake_ollama
 from core import progetto as progetto_mod
 from core import wiki_search
 from core.agent import AssistantTurn, StepStarted, ToolFinished
-from core.tools import NOTES_TOOL, TOOLS_SCHEMA, ToolContext, dispatch
+from core.tools import TOOLS_SCHEMA, ToolContext
 
 
 # ---------------------------------------------------------------------------
@@ -517,7 +517,7 @@ def test_la_frase_finale_del_blocco_dice_il_vero(progetto):
     config = progetto_mod.leggi_config(progetto)
     assert "la aggiorna l'harness" in progetto_mod.blocco_memoria(config, automatica=True)
     manuale = progetto_mod.blocco_memoria(config, automatica=False)
-    assert "la aggiorna l'harness" not in manuale and "ambito='progetto'" in manuale
+    assert "la aggiorna l'harness" not in manuale and "la aggiorna l'utente" in manuale
 
 
 # ---------------------------------------------------------------------------
@@ -584,64 +584,17 @@ def test_un_giro_su_un_disco_che_dice_di_no_non_elenca_voci_fantasma(progetto, m
     assert esito.errore and not esito.aggiunte and not esito.cambiata
 
 
-# ---------------------------------------------------------------------------
-# manage_notes ambito='progetto'
-# ---------------------------------------------------------------------------
-
-
-def test_il_tool_scrive_nel_progetto_solo_se_c_e_un_progetto(tmp_path, progetto):
-    fuori = ToolContext(workspace=str(tmp_path), sandbox="host")
-    esito = json.loads(dispatch(fuori, NOTES_TOOL, {
-        "action": "add", "text": "x", "ambito": "progetto"}))
-    assert "error" in esito and len(fuori.notes) == 0
-
-    dentro = ToolContext(workspace=str(progetto), sandbox="host", progetto_dir=str(progetto),
-                         chat_id="c7", chat_titolo="Prove")
-    esito = json.loads(dispatch(dentro, NOTES_TOOL, {
-        "action": "add", "text": "convenzione: i test si lanciano da /work",
-        "ambito": "progetto"}))
-    assert esito["status"] == "ok" and esito["ambito"] == "progetto"
-    voce = progetto_mod.leggi_config(progetto).memoria[0]
-    # Il tipo viaggia come prefisso del testo, non come parametro in piu'.
-    assert (voce.tipo, voce.testo, voce.autore, voce.chat) == (
-        "convenzione", "i test si lanciano da /work", "modello", "c7")
-    assert dentro.progetto_memoria and len(dentro.notes) == 0
-
-
-def test_un_prefisso_che_non_e_un_tipo_resta_nel_testo(progetto):
-    ctx = ToolContext(workspace=str(progetto), sandbox="host", progetto_dir=str(progetto))
-    dispatch(ctx, NOTES_TOOL, {"action": "add", "text": "Nota: il parser e' lento",
-                               "ambito": "progetto"})
-    voce = progetto_mod.leggi_config(progetto).memoria[0]
-    assert voce.testo == "Nota: il parser e' lento" and voce.tipo == "fatto"
-
-
-def test_la_memoria_del_progetto_non_si_svuota_in_blocco(progetto):
-    progetto_mod.aggiungi_voce(progetto, "da tenere")
-    ctx = ToolContext(workspace=str(progetto), sandbox="host", progetto_dir=str(progetto))
-    esito = json.loads(dispatch(ctx, NOTES_TOOL, {"action": "clear", "ambito": "progetto"}))
-    assert "error" in esito
-    assert [v.testo for v in progetto_mod.leggi_config(progetto).memoria] == ["da tenere"]
-
-
-def test_vault_come_ambito_lo_ferma_la_validazione_con_i_valori_giusti(progetto):
-    ctx = ToolContext(workspace=str(progetto), sandbox="host", progetto_dir=str(progetto))
-    esito = json.loads(dispatch(ctx, NOTES_TOOL, {"action": "add", "text": "x", "ambito": "vault"}))
-    assert "error" in esito and "progetto" in json.dumps(esito, ensure_ascii=False)
-
-
-def test_il_blocco_del_progetto_sta_in_coda_e_prima_di_quello_della_chat():
+def test_il_blocco_del_progetto_sta_in_coda_e_prima_del_piano():
     from core.agent import build_api_messages
 
     api = build_api_messages(
         [{"role": "user", "content": "ciao"}],
         system_prompt="SYS", env_header="ENV",
-        progetto_block="<memoria_del_progetto>", notes_block="<note_di_lavoro>",
-        plan_block="<piano>",
+        progetto_block="<memoria_del_progetto>", plan_block="<piano>",
     )
     coda = api[-1]
     assert coda["role"] == "user"
-    assert coda["content"].index("<memoria_del_progetto>") < coda["content"].index("<note_di_lavoro>")
+    assert coda["content"].index("<memoria_del_progetto>") < coda["content"].index("<piano>")
     assert "memoria_del_progetto" not in api[0]["content"]
 
 
@@ -843,7 +796,7 @@ def test_crea_apri_elenco_togli(client_progetti):
     assert st.settings["workspace_dir"] == str(kv.resolve())
     corpo = r.json()
     assert corpo["progetto"]["nome"] == "Mio" and corpo["sessions"] == []
-    assert corpo["riprendi"] is None and corpo["libreria"] == []
+    assert corpo["riprendi"] is None
     assert corpo["memoria_automatica"] is True
 
     voci = client.get("/api/progetti").json()["progetti"]
@@ -951,9 +904,8 @@ def test_la_memoria_si_scrive_corregge_e_toglie_dalla_schermata(client_progetti)
         "path": str(base), "testo": "  "}).status_code == 400
 
 
-def test_la_home_porta_riprendi_da_qui_e_libreria(client_progetti):
+def test_la_home_porta_riprendi_da_qui(client_progetti):
     client, _st, td = client_progetti
-    from core import libreria as libreria_mod
     from core import session as session_mod
 
     base = td / "vv"
@@ -966,7 +918,6 @@ def test_la_home_porta_riprendi_da_qui_e_libreria(client_progetti):
                       {"id": "2", "text": "sessione", "status": "todo", "note": ""}],
              "checkpoint": {"motivo": "max_steps"}}
     session_mod.save_session(stato, force=True)
-    libreria_mod.archivia(base, riassunto="Il login usa la sessione", richieste=["rifai il login"])
 
     corpo = client.get("/api/progetti/home", params={"path": str(base)}).json()
     riprendi = corpo["riprendi"]
@@ -975,12 +926,6 @@ def test_la_home_porta_riprendi_da_qui_e_libreria(client_progetti):
     assert riprendi["piano"] == {"totale": 2, "fatti": 1,
                                  "aperti": [{"id": "2", "text": "sessione", "status": "todo"}]}
     assert riprendi["ultima_risposta"] == "Fatto il form, manca la sessione."
-    assert len(corpo["libreria"]) == 1
-    nome = corpo["libreria"][0]["nome"]
-    letta = client.get("/api/progetti/libreria", params={"path": str(base), "nome": nome}).json()
-    assert "Il login usa la sessione" in letta["testo"]
-    assert client.get("/api/progetti/libreria", params={
-        "path": str(base), "nome": "../agent_settings.json"}).status_code == 404
     assert client.get("/api/progetti/home",
                       params={"path": str(td / "fantasma")}).status_code == 404
 

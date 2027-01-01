@@ -31,10 +31,8 @@ from core.agent import (
 )
 from core.backend import StreamEvent
 from core.config import Budgets, GenParams, budgets_for
-from core.notes import MAX_NOTES, NoteError, Notes
-from core.notes import render_block as render_notes
 from core.textutils import estimate_messages_tokens
-from core.tools import NOTES_TOOL, ToolContext, dispatch
+from core.tools import ToolContext
 
 
 # ---------------------------------------------------------------------------
@@ -322,81 +320,6 @@ def test_la_trascrizione_non_sfonda_la_finestra():
     )
     inviato = be.chiamate[0][0][1]["content"]
     assert len(inviato) < 4096 * 3.6
-
-
-# ---------------------------------------------------------------------------
-# Foglio di note
-# ---------------------------------------------------------------------------
-
-
-def test_le_note_non_si_duplicano():
-    """Riscrivere la stessa nota e' il sintomo di un modello che gira a vuoto:
-    non lo si premia con una riga in piu'."""
-    n = Notes()
-    n.add("i test vanno lanciati da /work")
-    n.add("i  test   vanno lanciati da /work")  # spaziatura diversa
-    assert len(n) == 1
-
-
-def test_il_foglio_pieno_chiede_di_fare_spazio():
-    n = Notes()
-    for i in range(MAX_NOTES):
-        n.add(f"nota {i}")
-    with pytest.raises(NoteError, match="pieno"):
-        n.add("una di troppo")
-
-
-def test_una_nota_si_toglie_anche_citandola_a_memoria():
-    """Un modello che cita una nota la tronca: rifiutare per una virgola
-    mancante costa un round-trip per niente."""
-    n = Notes()
-    n.add("il server va legato a 0.0.0.0, non a 127.0.0.1")
-    n.remove("il server va legato a 0.0.0.0")
-    assert len(n) == 0
-
-
-def test_le_note_sopravvivono_alla_compattazione():
-    """E' l'unico motivo per cui esistono: vivono nel blocco di coda, non
-    nella cronologia."""
-    msgs = cronologia(14)
-    compatta_cronologia(
-        msgs, backend=FintoBackend(), params=GenParams(num_ctx=8192),
-        budgets=budgets_for(8192), strip_thinking=True,
-    )
-    n = Notes()
-    n.add("il parser fallisce sui file senza newline finale")
-    api = build_api_messages(
-        msgs, system_prompt="", env_header=None, notes_block=render_notes(n)
-    )
-    assert "newline finale" in api[-1]["content"]
-
-
-def test_le_note_stanno_in_coda_e_non_nel_prefisso():
-    """In testa invaliderebbero il KV cache ad ogni nota scritta."""
-    n = Notes()
-    n.add("una nota")
-    api = build_api_messages(
-        [{"role": "user", "content": "ciao"}],
-        system_prompt="S", env_header="E", notes_block=render_notes(n),
-    )
-    assert api[0]["content"] == "S" and api[1]["content"] == "E"
-    assert api[-1]["role"] == "user" and "una nota" in api[-1]["content"]
-
-
-def test_il_tool_delle_note_passa_dal_dispatcher(tmp_path):
-    ctx = ToolContext(workspace=str(tmp_path))
-    cambi: list[int] = []
-    ctx.on_notes_changed = lambda n: cambi.append(len(n))
-
-    esito = json.loads(dispatch(ctx, NOTES_TOOL, {"action": "add", "text": "scoperta"}))
-    assert esito["status"] == "ok" and esito["count"] == 1
-    assert cambi == [1]
-
-    # Il tool non rimanda indietro tutte le note: sono gia' nel blocco di coda
-    # ad ogni passo, e ripeterle qui sarebbe pagarle due volte.
-    assert "notes" not in esito
-
-    assert json.loads(dispatch(ctx, NOTES_TOOL, {"action": "boh"})).get("error")
 
 
 # ---------------------------------------------------------------------------
@@ -951,3 +874,36 @@ def test_un_riassunto_tagliato_si_riprova_una_volta_col_tetto_pieno():
     assert testo
     assert len(be.chiamate) == 2
     assert be.chiamate[1][1].max_tokens == compaction.MAX_TOKEN_RIASSUNTO_TETTO
+
+
+# Quello che Glimmer ha scritto davvero il 30/12/2026 al posto di un riassunto.
+CONTINUA_IL_LAVORO = "Correggo i cinque difetti segnalati.filepath: foglio.py\nstart_line: 440\nend_line: 560"
+
+
+def test_una_risposta_che_non_e_un_riassunto_si_riprova_una_volta():
+    class ContinuaUnaVolta(FintoBackend):
+        def stream(self, messages, tools, params):
+            if not self.chiamate:
+                self.chiamate.append((messages, params))
+                yield StreamEvent(kind="content", text=CONTINUA_IL_LAVORO)
+                return
+            yield from super().stream(messages, tools, params)
+
+    be = ContinuaUnaVolta()
+    testo = compaction.costruisci_riassunto(
+        "riga di lavoro\n" * 200, backend=be, params=GenParams(num_ctx=65536, max_tokens=32768)
+    )
+    assert testo == be.testo
+    assert len(be.chiamate) == 2
+    assert be.chiamate[1][0][-1]["content"].endswith(compaction.FINE_TRASCRIZIONE)
+
+
+def test_se_non_arriva_un_riassunto_la_cronologia_resta_intera():
+    msgs = cronologia(14)
+    prima = list(msgs)
+    be = FintoBackend(CONTINUA_IL_LAVORO)
+    esito = compatta_cronologia(
+        msgs, backend=be, params=GenParams(num_ctx=8192), budgets=Budgets(), strip_thinking=True)
+    assert esito is None
+    assert msgs == prima
+    assert len(be.chiamate) == 2

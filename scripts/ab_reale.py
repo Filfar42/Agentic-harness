@@ -65,13 +65,13 @@ def esegui(h: dict[str, Any], sc: Any, backend: Any, params: Any, pensiero: bool
             if t > 0:
                 ui.append({"role": "user", "content": messaggio})
                 ctx = tools.ToolContext(workspace=str(ws), sandbox="host", timeout_s=120,
-                                        plan=ctx.plan, notes=ctx.notes,
+                                        plan=ctx.plan,
                                         known_files=set(ctx.known_files))
             max_passi = [sc.max_passi, *sc.max_passi_turni][t]
             kw = _kwargs_accettati(agent.run_turn, {
                 "backend": backend, "params": params, "tools_schema": schema, "tool_ctx": ctx,
                 "ui_messages": ui, "system_prompt": system, "env_header": env,
-                "max_steps": max_passi, "libreria_attiva": False, "estratto_pensiero": False,
+                "max_steps": max_passi, 
                 "spec_delega": False, "plan_gate": False, "abilita_delega": False,
                 "auto_preview": False, "checkpoint_precedente": checkpoint,
             })

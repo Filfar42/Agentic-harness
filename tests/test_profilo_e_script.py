@@ -119,7 +119,7 @@ def _gira(tmp_path: Path, steps: list[list[StreamEvent]], richiesta: str, **opzi
         "tools_schema": [*TOOLS_SCHEMA, *SCRIPT_TOOLS],
         "tool_ctx": ctx, "ui_messages": messaggi, "system_prompt": "SYS", "env_header": None,
         "max_steps": 12, "require_plan": False, "compact_history": False,
-        "auto_preview": False, "estratto_pensiero": False, "libreria_attiva": False,
+        "auto_preview": False, 
     }
     kwargs.update(opzioni)
     eventi = list(agent.run_turn(**kwargs))
@@ -167,6 +167,28 @@ def test_capace_niente_senza_prova(tmp_path):
                           profilo="capace")
     assert any("nessuna scrittura" in s for s in _solleciti(guidato))
     assert not any("nessuna scrittura" in s for s in _solleciti(capace))
+
+
+def test_l_avviso_di_rilettura_resta_solo_nel_guidato(tmp_path):
+    (tmp_path / "a.py").write_text("".join(f"x{i} = {i}\n" for i in range(40)), encoding="utf-8")
+    passi = [[_call("read_file", {"filepath": "a.py"}, f"r{i}")] for i in range(4)]
+    passi.append([StreamEvent("content", text="Il file assegna quaranta costanti.")])
+    _e, guidato, _ = _gira(tmp_path, list(passi), "che cosa fa a.py?")
+    _e, capace, _ = _gira(tmp_path, list(passi), "che cosa fa a.py?", profilo="capace")
+    forme = {"rilettura", "ripetizione"}
+    assert any(m.get("rete") in forme for m in guidato)
+    assert not any(m.get("rete") in forme for m in capace)
+
+
+def test_anche_il_capace_non_chiude_su_un_passo_solo_annunciato(tmp_path):
+    passi = [
+        [StreamEvent("content", text="Specifica chiara. Ora scrivo `a.py`.")],
+        [_call("write_file", {"filepath": "a.py", "content": "x = 1\n"}, "w1")],
+        [StreamEvent("content", text="Fatto: creato a.py.")],
+    ]
+    _e, messaggi, _ = _gira(tmp_path, passi, "crea a.py", profilo="capace")
+    assert any("Hai annunciato" in s for s in _solleciti(messaggi))
+    assert (tmp_path / "a.py").read_text(encoding="utf-8") == "x = 1\n"
 
 
 # ---------------------------------------------------------------------------

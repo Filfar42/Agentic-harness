@@ -92,10 +92,10 @@ def _read_metadata(path: Path) -> dict[str, Any] | None:
     try:
         with path.open(encoding="utf-8") as stream:
             data = loads_object(stream.read(64_000_001), max_chars=64_000_000, max_nodes=1_000_000)
-        for key in ("touched_files", "known_files"):
+        for key in ("touched_files", "known_files", "authored_tests"):
             if key in data and (not isinstance(data[key], list) or any(not isinstance(x, str) for x in data[key])):
                 raise JsonBoundaryError(f"Invalid storage field: {key}")
-        for key in ("messages", "attachments", "plan", "notes"):
+        for key in ("messages", "attachments", "plan"):
             if key in data and (not isinstance(data[key], list) or any(not isinstance(x, dict) for x in data[key])):
                 raise JsonBoundaryError(f"Invalid storage field: {key}")
         if data.get("preview") is not None and not isinstance(data["preview"], dict):
@@ -528,6 +528,10 @@ def save_session(state: Any, *, force: bool = False, riscrivi: bool = False) -> 
         "n_messages": conta_visibili(messages),
         "pending": bool(messages) and messages[-1].get("role") == "pending_question",
         "touched_files": sorted(state.get("touched_files", set())),
+        # Test creati dall'agente in questa conversazione. Senza, alla richiesta
+        # dopo la guardia li prendeva per test dell'utente e gli impediva di
+        # correggere una sua asserzione sbagliata.
+        "authored_tests": sorted(state.get("authored_tests", set())),
         # File di cui l'agente conosce il contenuto: sopravvive fra i turni,
         # cosi' non e' costretto a rileggere lo stesso file ad ogni richiesta.
         "known_files": sorted(state.get("known_files", set())),
@@ -541,7 +545,6 @@ def save_session(state: Any, *, force: bool = False, riscrivi: bool = False) -> 
         # Foglio di note del compito: come il piano sopravvive ai turni, e a
         # differenza della cronologia sopravvive anche alla compattazione --
         # e' esattamente il motivo per cui esiste.
-        "notes": list(state.get("notes", [])),
         # Ultima anteprima mostrata: riaprendo la conversazione il pannello
         # torna com'era. Le anteprime di applicazioni si ricontrollano al
         # momento -- un processo del turno di ieri non e' piu' vivo.
@@ -926,9 +929,9 @@ def load_session(state: Any, session_id: str) -> bool:
         state["messages"] = dalla_coda
     state["touched_files"] = set(data.get("touched_files", []))
     state["known_files"] = set(data.get("known_files", []))
+    state["authored_tests"] = set(data.get("authored_tests", []))
     state["plan"] = list(data.get("plan", []))
     state["contratto"] = dict(data.get("contratto") or {})
-    state["notes"] = list(data.get("notes", []))
     sidecar = _load_telemetry(session_id)
     inline = data.get("turn_telemetry")
     # Il campo inline esiste solo nelle sessioni legacy o nel fallback di un
@@ -972,9 +975,9 @@ def new_session(state: Any) -> str:
     state["messages"] = []
     state["touched_files"] = set()
     state["known_files"] = set()
+    state["authored_tests"] = set()
     state["plan"] = []
     state["contratto"] = {}
-    state["notes"] = []
     state["preview"] = None
     state["checkpoint"] = None
     state["attachments"] = []

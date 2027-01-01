@@ -260,6 +260,31 @@ def looks_like_unexecuted_action(text: str) -> bool:
     return any(token in lowered for token in intents)
 
 
+# "Ora implemento `motore.py`." come ultima frase, e nessuna chiamata: il lavoro
+# e' annunciato, non fatto (31/12/2026, un turno su 275 delle prove di glimmer,
+# chiuso come completato senza una riga scritta).
+_ANNUNCIO = re.compile(
+    r"\b(?:implemento|scrivo|riscrivo|creo|costruisco|correggo|aggiungo|modifico|aggiorno|"
+    r"sistemo|eseguo|lancio|procedo|passo\s+a|(?:i'll|i\s+will|let\s+me)\s+(?:now\s+)?"
+    r"(?:write|implement|create|fix|add|update|run))\b", re.I)
+# "Se vuoi correggo", "dimmi e sistemo", "non aggiungo altro": non e' un annuncio.
+_CONDIZIONATO = re.compile(
+    r"\?|\b(?:se|dimmi|dimmelo|quando|appena|conferm\w*|posso|non|if|once|let\s+me\s+know)\b", re.I)
+
+
+def annuncia_e_si_ferma(text: str) -> bool:
+    """L'ultima frase della risposta annuncia il passo dopo invece di farlo?
+
+    Si guarda solo l'ultima frase, e tace se la risposta dichiara anche del
+    lavoro fatto: un resoconto puo' nominare una mossa futura.
+    """
+    corpo = strip_think(text or "").strip()
+    if not corpo or dichiara_completamento(corpo):
+        return False
+    ultima = re.split(r"(?<=[.!?;])\s+", corpo.splitlines()[-1].strip())[-1]
+    return bool(_ANNUNCIO.search(ultima)) and not _CONDIZIONATO.search(ultima)
+
+
 # Verbi che, nella richiesta dell'utente, implicano un'operazione sul disco.
 _ACTION_VERBS = (
     "crea", "creare", "genera", "generare", "scrivi", "scrivere", "aggiungi",

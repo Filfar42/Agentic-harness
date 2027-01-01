@@ -68,7 +68,10 @@ def taglia_per_il_revisore(revisore: Any, caratteri: int) -> None:
 
 
 def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
-          partenza: Path | None = None, richiesta: str = "", braccio: str = "A") -> None:
+          partenza: Path | None = None, richiesta: str = "", braccio: str = "A",
+          cronologia: list[dict[str, Any]] | None = None) -> None:
+    """Un turno. ``cronologia`` lo fa ripartire da uno stato registrato, richiesta
+    compresa: rimettere a posto i file e il piano tocca a chi la passa."""
     scelta = BRACCI[braccio]
     sys.path.insert(0, str(repo))
     import core
@@ -103,6 +106,8 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
         )
         messaggi: list[dict[str, Any]] = [
             {"role": "user", "content": richiesta or (origine / "richiesta.md").read_text(encoding="utf-8")}]
+        if cronologia:
+            messaggi = [dict(m) for m in cronologia]
         prompt = profilo.prompt_per_watchdog(state.system_prompt(), False)
         # Quello che dev'essere uguale in tutti i turni: impostazioni (comprese
         # quelle salvate dall'utente), prompt di partenza e strumenti.
@@ -127,7 +132,7 @@ def turno(repo: Path, compito: str, api: str, immagine: str, dest: Path,
                 system_prompt=prompt,
                 env_header=prompts.build_env_header(str(ws), tool_names=nomi, sandbox="docker"),
                 max_steps=MAX_PASSI, profilo="capace", revisore=True,
-                compact_max_tokens=98304, plan_gate=False, auto_preview=False, libreria_attiva=False,
+                compact_max_tokens=98304, plan_gate=False, auto_preview=False, 
                 **accettate(agent.run_turn, livello_pensiero_fisso=True, controllo_regole=scelta["regole"]),
                 memoria_progetto=False, should_stop=lambda: time.perf_counter() - inizio > MAX_SECONDI,
             ):

@@ -186,9 +186,7 @@ def esegui(
     ctx_figlio = replace(
         tool_ctx,
         plan=type(tool_ctx.plan)(),
-        notes=type(tool_ctx.notes)(),
         on_plan_changed=None,
-        on_notes_changed=None,
         on_memories_changed=None,
         read_cache={},
         new_symbols={},
@@ -233,7 +231,6 @@ def esegui(
         plan_gate=False,
         enable_nudge=False,
         abilita_delega=False,
-        libreria_attiva=False,
         initialize_workspace=False,
         memoria_progetto=False,
         profilo=CAPACE,

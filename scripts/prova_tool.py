@@ -35,7 +35,7 @@ from typing import Any
 QUI = Path(__file__).resolve().parent
 DATI = QUI / "prova_tool"
 sys.path.insert(0, str(QUI))
-from ab_affidabilita import IMPOSTAZIONI, libero  # noqa: E402
+from ab_affidabilita import IMPOSTAZIONI, accettate, libero  # noqa: E402
 
 MAX_SECONDI = int(os.environ.get("MAX_SECONDI", "600"))
 SENZA = {"manage_memory", "processo", "sculta", "ask_user_question", "wiki_search",
@@ -205,7 +205,7 @@ def turno(a: argparse.Namespace, nome: str) -> None:
                 env_header=prompts.build_env_header(str(ws), tool_names=elenco, sandbox=a.sandbox),
                 should_stop=lambda: time.perf_counter() - inizio > MAX_SECONDI,
                 max_steps=60, profilo="capace", revisore=False, plan_gate=False, auto_preview=False,
-                libreria_attiva=False, memoria_progetto=False, abilita_delega=False,
+                memoria_progetto=False, abilita_delega=False, **accettate(agent.run_turn, libreria_attiva=False),
             ):
                 if isinstance(ev, eventi.ToolFinished):
                     chiamate.append({"nome": ev.name, "args": ev.args, "ok": ev.ok, "risultato": ev.result[:4000]})
